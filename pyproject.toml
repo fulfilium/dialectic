@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dialectic"
+version = "0.0.0"
+description = "Questions, claims, predictions and evidence, composed into sureties with Fulfillment Priority Logic."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["fulfillment-priority-logic"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6", "ty>=0.0.104"]
+
+[tool.uv.sources]
+fulfillment-priority-logic = { git = "https://github.com/fulfilium/fulfillment-priority-logic", rev = "4f370e10a8245363b1e5ae293a9ecb329eb0cceb" }
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dialectic"]
+
+[tool.pytest.ini_options]
+testpaths = ["validation"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

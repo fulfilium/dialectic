@@ -1,0 +1,35 @@
+# An invented claim tree: can a controller for a home heat pump be learned that keeps the home as warm as the stock
+# thermostat and uses less energy? The numbers are sureties a calibration rule gave each piece of evidence
+# (docs/design.typ). `uv run python -m dialectic examples/heat_pump.toml` prints every claim's surety.
+
+[evidence]
+energy_mild = 0.8   # three simulated houses in a mild climate agree
+energy_cold = 0.8   # three in a cold climate agree
+sim_hour = 0.4      # one run trained in under an hour of compute
+house_days = 0.6    # two real houses tuned it in under thirty days
+preheat_run = 0.6   # one population of learners, which supports two mechanisms
+
+[failures]
+cold_snap = 0.5     # "it saves energy through a cold snap" missed its line, not significantly
+
+[claim.question]
+all = ["saves_energy", "trains_in_an_hour", "few_real_days"]
+
+[claim.saves_energy]
+all = ["energy_mild", "energy_cold"]
+failed = ["cold_snap"]
+
+[claim.trains_in_an_hour]
+all = ["sim_hour"]
+
+[claim.few_real_days]
+all = ["house_days"]
+
+[claim.mechanism]
+any = ["preheats", "cycles_less"]
+
+[claim.preheats]
+all = ["preheat_run"]
+
+[claim.cycles_less]
+all = ["preheat_run"]
