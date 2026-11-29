@@ -1,0 +1,17 @@
+[package]
+name = "dialectic-cli"
+description = "A command line that reads a dialectic tree and prints its beliefs, its open tests and its forecast scores"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "dialectic"
+path = "src/main.rs"
+# The library is the documentation; the binary of the same name would overwrite its page.
+doc = false
+
+[dependencies]
+dialectic.workspace = true
