@@ -1,5 +1,7 @@
-"""Questions, claims, predictions and evidence, composed into sureties with Fulfillment Priority Logic."""
+"""Questions, claims, predictions and evidence, weighed into beliefs by Bayes' rule, with usefulness
+and urgency composed by Fulfillment Priority Logic."""
 
-from dialectic.tree import Claim, Rule, Tree, formula, read, surety
+from dialectic.belief import Claim, Evidence, belief, generality, word
+from dialectic.tree import Goal, Tree, price, read, usefulness
 
-__all__ = ["Claim", "Rule", "Tree", "formula", "read", "surety"]
+__all__ = ["Claim", "Evidence", "Goal", "Tree", "belief", "generality", "price", "read", "usefulness", "word"]

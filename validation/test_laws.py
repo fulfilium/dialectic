@@ -1,24 +1,33 @@
-"""The laws a claim tree keeps."""
+"""The laws a claim's belief keeps."""
 
 import itertools
 from dataclasses import replace
-from pathlib import Path
 
-from dialectic.tree import read, surety
+from dialectic.belief import Claim, Evidence, belief
 
-EXAMPLE = Path(__file__).parent.parent / "examples" / "heat_pump.toml"
-SLACK = 1e-6
+PRIOR = Claim(0.3, "a tester", "a neutral start", ())
 
 
-def test_a_failure_does_not_average_away() -> None:
-    """A failure of strength f caps its claim, and every claim that needs it, at 1 - f, whatever the evidence says.
+def test_a_run_counts_once_in_each_direction() -> None:
+    """Evidence from one group of runs moves a belief once for and once against, whatever its order or repetition.
 
-    The case that motivates it: seven agreeing runs and one failure average to 0.71 under an arithmetic mean, and to
-    0.62 under a geometric one, so the failure would almost vanish (docs/design.typ, question 5).
+    The guard is against counting one run many times: several predictions read from the same seed group, or eight
+    learners that share data, are one piece of evidence (docs/design.typ, question 4).
     """
-    example = read(EXAMPLE.read_text())
-    for evidence, strength in itertools.product((0.0, 0.3, 0.8, 1.0), (0.0, 0.5, 0.9, 1.0)):
-        tree = replace(example, evidence=dict.fromkeys(example.evidence, evidence), failures={"cold_snap": strength})
-        for claim in ("saves_energy", "question"):
-            value = surety(tree, claim)
-            assert value <= 1 - strength + SLACK, f"{claim} at evidence {evidence}, failure {strength}: {value}"
+    base = (
+        Evidence("for", "mild", "runs", 5.0),
+        Evidence("against", "mild", "runs", 1 / 2),
+        Evidence("elsewhere", "cold", "other-runs", 20.0),
+    )
+    expected = belief(replace(PRIOR, evidence=base))
+    extras = (
+        Evidence("repeat", "mild", "runs", 5.0),
+        Evidence("weaker", "mild", "runs", 2.0),
+        Evidence("weaker-against", "mild", "runs", 1 / 2),
+        Evidence("blank", "mild", "runs", 1.0),
+    )
+    for k in range(len(extras) + 1):
+        for added in itertools.combinations(extras, k):
+            for order in itertools.permutations(base + added):
+                value = belief(replace(PRIOR, evidence=order))
+                assert abs(value - expected) < 1e-12, f"{[e.id for e in order]}: {value} against {expected}"

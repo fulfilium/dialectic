@@ -1,413 +1,384 @@
-// Science as FPL: the design of dialectic. A note for review.
-#set document(title: "Science as FPL")
+// The design of dialectic: belief by established practice, usefulness and urgency by FPL. A note for review.
+#set document(title: "Belief and usefulness")
 #set page(margin: 2.2cm, numbering: "1")
 #set text(size: 10.5pt)
 #set par(justify: true)
-
 #show heading.where(level: 1): set block(above: 1.6em, below: 0.8em)
 #show table: set text(size: 9.5pt)
 
 #let tbl(..args) = table(stroke: 0.4pt + gray, inset: 5pt, ..args)
 
 #align(center)[
-  #text(size: 17pt, weight: "bold")[Science as FPL] \
+  #text(size: 17pt, weight: "bold")[Belief and usefulness] \
   #text(fill: gray)[The design of dialectic: a note for review, 2026-11-28]
 ]
 
 = What this note is for
 
 A research project holds questions, the claims that would answer them, predictions registered before experiments,
-and the runs that test them. Most projects keep these as prose. Dialectic keeps them as records, and computes from
-them one number per claim, its _surety_, and one number per proposed experiment, its _price_: how much it could change
-the answer to a question.
+and the runs that test them. Dialectic keeps them as records and computes three things from them:
 
-Writing science down as a formula is attractive, and it is easy to get wrong. A formula that rewards the wrong thing
-will be optimized like any other objective. So this note works through seven questions before any code is written
-beyond a small prototype. Each section gives small invented examples with their numbers, a recommendation, and what
-is left to decide. The numbers were computed with the FPL package's `p_mean` (its default slack, $10^(-7)$).
+- *belief*: the probability that a claim is true within its scope;
+- *confidence*: how much evidence, and how good, stands behind that belief;
+- *usefulness and urgency*: how much a claim matters to a question, and which experiment is most worth running next.
+
+The main proposal is that belief and confidence follow practice that large communities already use and have kept
+consistent for years, adapted and not invented: the IPCC's calibrated language, GRADE's certainty ratings, the Analysis
+of Competing Hypotheses, Bayes' rule in log-odds, and scored forecasting. Usefulness and urgency are what Fulfillment
+Priority Logic (FPL) models well: a goal composed of requirements, each met to a degree. A later section compares a
+reading in which FPL also composes belief, and says where FPL still fits on the belief side.
+
+Every number in the examples is computed. The examples are invented.
 
 == The running example
 
-A team wants to know: _can a controller for a home heat pump be learned that keeps the home as warm as the stock
-thermostat and uses less energy?_ The stock thermostat is the *control*: every claim compares against it.
-
-The team works in two *realms*. Realm 1 is one real house. It cannot be controlled (the weather is what it is), and
-every day of experience is one sample, so samples are what binds. Realm 2 is many simulated houses, where anything
-can be set (climate, insulation, occupants), so wall clock is what binds. Each claim is about one of four *metrics*,
-each measured against the control and never added to another:
-
-- *samples*: the days of experience a learner needs;
-- *wall clock*: the hours of computing a learner needs;
-- *tokens*: what it costs an agent to write the controller's specification;
-- *quality*: comfort and energy, against the stock thermostat.
+A team asks: _can a controller for a home heat pump be learned that keeps the home as warm as the stock thermostat and
+uses less energy?_ The stock thermostat is the *control*. The team works in two *realms*. Realm 1 is one real house:
+it cannot be controlled, and every day is one sample, so samples bind. Realm 2 is many simulated houses, where anything
+can be set, so wall clock binds. Each claim is about one *metric* against the control, and metrics are never added:
+samples (days of experience), wall clock (hours of computing), tokens (an agent's cost of writing the controller's
+specification) and quality (comfort and energy).
 
 = The kinds of record
 
 #tbl(
   columns: (auto, 1fr),
   [*Kind*], [*What it holds*],
-  [Question], [What the project wants to know, its scope, and the claims that would answer it. A question has a
-    usefulness that people set.],
-  [Claim], [A statement, its scope (the cells where it is meant to hold), how its parts compose (`all` or `any`),
-    its parts (other claims), and its evidence (runs and predictions).],
-  [Prediction], [A line written before a run: what will be measured and what result would count as held. It names
-    the claims it bears on, and whether it supports a claim or tests a limit of it. It may carry a forecast: the
-    probability that it holds. Its outcome is written once: held or failed.],
+  [Question], [What the project wants to know, its scope, its goal tree over claims (an FPL formula), and a usefulness
+    that people set.],
+  [Claim], [A statement; its scope (the *cells* where it is meant to hold: a climate, a house type, a realm); a prior
+    with who set it and why; its rival explanations; its evidence.],
+  [Prediction], [A line written before a run: what will be measured, what result counts as held, the claims it bears
+    on, the rival each one is tested against, and two probabilities: that it holds if the claim is true, and that it
+    holds if the rival is. Its outcome is written once.],
+  [Paper], [Evidence from outside the project: what it found, in which cells, and how far those cells are from the
+    claim's.],
   [Experiment], [A document (Typst) that registers predictions, names its runs and reports what was read.],
-  [Run], [One launch: the command, the commit, the machine, its seed group, the experiment, and the hashes of its
-    outputs (records, curves, checkpoints, videos). The outputs live outside the store, named by their SHA-256.],
+  [Run], [One launch: command, commit, machine, *seed group* (the runs that move together, such as learners sharing
+    data), the experiment, and the SHA-256 of each output. Outputs live outside the store, named by hash.],
 )
 
-A *cell* is one point on the axes a scope ranges over: here a climate, a house type, a realm. A claim's scope is a
-set of cells. The words "reliably" and "possibly" name the two ways a claim can range over its cells: it holds in
-every cell (an "and") or in some cell (an "or").
+= Belief and confidence: the practice this adapts
 
-= Question 1: what a surety means
+== Two scales, kept apart (IPCC)
 
-There are two honest readings.
+The IPCC's guidance for its fifth assessment (Mastrandrea et al., 2010) uses two scales and never merges them.
+*Likelihood* is a probability, reported in fixed words: _virtually certain_ 99--100%, _very likely_ 90--100%,
+_likely_ 66--100%, _about as likely as not_ 33--66%, _unlikely_ 0--33%, _very unlikely_ 0--10%, _exceptionally
+unlikely_ 0--1% (and, in limited circumstances, _extremely likely_ 95--100%, _more likely than not_ over 50%,
+_extremely unlikely_ 0--5%). *Confidence* is qualitative, one of _very low_, _low_, _medium_, _high_ and _very high_,
+and it synthesizes the amount of evidence (_limited_, _medium_, _robust_) and the agreement within it (_low_, _medium_,
+_high_). Dialectic reports a claim the same way: a belief in the likelihood words, with its probability, and a
+confidence beside it.
 
-*A fulfillment.* The surety says how fully a claim is established within its scope: 1 is "established as well as
-this project establishes anything", 0 is "nothing supports it". FPL composes fulfillments with power means. An "and"
-of several parts is their power mean with exponent $p <= 0$; at $p = -infinity$ it is the minimum, so a claim is only
-as established as its weakest part. An "or" is $1 - M_p (1 - x)$, which at $p = -infinity$ is the maximum.
+== Belief: Bayes in log-odds against named rivals (ACH)
 
-*A probability.* The surety is the probability that the claim is true within its scope. Then an "and" of independent
-parts is a product, an "or" of independent parts is $1 - product (1 - x_i)$, and evidence updates a prior by Bayes'
-rule.
+The Analysis of Competing Hypotheses (Heuer, 1999, chapter 8) lists every reasonable hypothesis, puts the evidence
+down the side of a matrix, and asks of each cell how consistent the evidence is with each hypothesis. Evidence that is
+consistent with every hypothesis has no _diagnostic value_ and is deleted. The analyst tries to disprove hypotheses,
+because "the most probable hypothesis is usually the one with the least evidence against it, not the one with the most
+evidence for it". Heuer suggests refining the matrix with numbers, by asking: "If this hypothesis is true, what is the
+probability that I would be seeing this item of evidence?"
 
-The same facts read differently under the two:
+Those numbers are likelihoods, so the matrix is Bayes' rule. Dialectic writes it in log-odds:
+
+$ log "odds"(H | E_1, ..., E_n) = log "odds"(H) + sum_i log (P(E_i | H) / P(E_i | R_i)) $
+
+where $R_i$ is the rival named for that evidence. A claim's prior is recorded with who set it and why. Each prediction
+names its rival and states, before the run, the probability that it holds under the claim and under the rival. That
+answers the worry that a probability with no model is empty: the model is the rival, written down before the outcome.
+A test that the rival also passes has a likelihood ratio near 1 and moves nothing, which is ACH's deletion of
+non-diagnostic evidence. A paper is evidence like a run, with its ratio discounted for the distance between its cells
+and the claim's: dialectic multiplies its logarithm by a weight $w$ in [0, 1].
+
+Ratios are written on a coarse scale, against false precision: 1 (no diagnostic value), 2, 5, 20 and 100, and their
+inverses. Jeffreys (1961) and Kass and Raftery (1995) give verbal grades of the same kind; in Kass and Raftery's,
+ratios of 1 to 3 are barely worth a mention, 3 to 20 positive, 20 to 150 strong and above 150 very strong. (Those bands
+are taken from secondary sources; the scanned original could not be read here.)
+
+*Example.* The team lead sets the prior that the controller saves energy in a mild climate at 0.3, because the one
+study found was in another climate. Prediction A says the controller uses at least 10% less energy than the control at
+equal comfort. Its rival: the savings come from a lower set point, not from better control. The team writes
+$P("held" | H) = 0.8$ and $P("held" | R) = 0.3$. Prediction B says the controller does not use _more_ energy than the
+control; under the rival it holds too, so $P("held" | H) = 0.9$ and $P("held" | R) = 0.85$. The study found savings in
+a cold climate with a ratio of 5 in its own cell, discounted to the mild climate with $w = 0.5$.
+
+#tbl(
+  columns: (2fr, auto, auto, auto),
+  align: (left, right, right, right),
+  [*Step*], [*Ratio*], [*Belief, exact*], [*Belief, coarse ratios*],
+  [Prior (team lead: a study in another climate)], [], [0.300], [0.300],
+  [A held], [2.67 (coarse 2)], [0.533], [0.462],
+  [B held: the rival passes it too], [1.06 (coarse 1)], [0.548], [0.462],
+  [The study, $5^0.5$], [2.24 (coarse 2)], [0.730], [0.632],
+)
+
+The belief is _likely_ (0.73) with exact ratios and _about as likely as not_ (0.63) with coarse ones. B, a test any
+controller passes, moved nothing.
+
+== Confidence: GRADE's ratings, mapped to experiments
+
+GRADE, which the WHO and Cochrane use for health evidence, rates the certainty of a conclusion as high, moderate, low
+or very low. Randomized trials start high and observational studies low. Five things lower the rating by one or two
+levels: risk of bias, inconsistency, indirectness, imprecision and publication bias. Three raise it: a large effect, a
+dose-response gradient, and confounding that could only have shrunk the effect (GRADE handbook, 2013). In a research
+project they read as follows:
+
+#tbl(
+  columns: (auto, 1fr),
+  [*GRADE*], [*In an experiment*],
+  [Starting level], [A pre-registered comparison against a control in the same runs starts high. An observation, a
+    report of someone's own experience, or a result read without a registered line starts low.],
+  [Risk of bias], [An asymmetry in the setup: arms on different machines or budgets, a handicapped control, a scorer
+    that differs between arms.],
+  [Inconsistency], [Cells or seeds that disagree in direction.],
+  [Indirectness], [Evidence from another cell, another learner or another realm than the claim's scope; a paper in
+    another domain.],
+  [Imprecision], [Few independent units: few seeds, or learners that share data and move as one sample.],
+  [Publication bias], [Selective reporting: arms that were not run or not explained, predictions written after the
+    outcome, a reading chosen among several.],
+  [Large effect, gradient], [A ratio of 100 or more; an effect that grows with the dose (a rate, a budget, a ring).],
+)
+
+Dialectic computes the level from the record (the start, minus one for each downgrade, plus one for each upgrade) and
+reports it in the IPCC's five words, keeping _very high_ for a high rating that was also upgraded.
+
+*Generality as trials.* A claim about where something holds is tested cell by cell. Each tested cell is one trial of
+"it holds here", and a Beta distribution over the share of cells where it holds carries both numbers: its mean is the
+belief that the claim holds in the next cell of its scope, and its concentration counts the evidence. Each cell adds
+its own belief as a fractional success, starting from the prior with the weight of two cells. In the example, the
+prior 0.3 gives Beta(0.6, 1.4); the mild climate at 0.63 and the cold one at 0.81 make the mean 0.511 with
+concentration 4. Adding the hot climate, where a strong failure (ratio 1/20) leaves 0.02, makes it 0.413 with
+concentration 5. The probability that the claim holds in all three, if the cells were
+independent, is 0.011.
+
+== Scored forecasting
+
+The Good Judgment Project won IARPA's forecasting tournament by training forecasters, putting them in teams, tracking
+the best and aggregating statistically, and it scored every forecast by its Brier score (Mellers et al., 2014; Brier,
+1950). Dialectic does the same with predictions. A registered prediction implies a forecast:
+
+$ P("held") = p dot P("held" | H) + (1 - p) dot P("held" | R) $
+
+which is 0.45 for prediction A above. When the outcome is recorded, the forecast gets its Brier score
+$(P("held") - o)^2$ and its log score, per person and per agent. So the people and agents who set priors and ratios
+are measured for calibration, and a forecaster who claims diagnostic value that is not there is found out.
+
+A project that already holds many registered predictions with recorded outcomes but no stated probabilities should not
+back-fill probabilities, because they would be written knowing the answers. Instead:
+
++ Its base rate is a reference-class forecast. If 71% of its predictions held, a constant forecast of 0.71 has a Brier
+  score of 0.206, and every forecaster must beat that on new predictions.
++ The base rate split by the kind of line (an improvement, no cost, an order between arms) shows which lines are
+  informative: a kind of line that almost always holds has little diagnostic value.
++ New predictions state $P("held" | H)$ and $P("held" | R)$ at registration, which makes the forecast a by-product of
+  the model.
+
+= Higher-level conclusions
+
+A question rests on claims, and a claim on narrower ones. A parent's belief comes from its children's by probability.
+For an "and" of children $p_1, ..., p_n$, the Fréchet bounds hold whatever the correlation:
+
+$ max(0, sum p_i - (n - 1)) <= P("all") <= min p_i $
+
+with the product in between when the children are independent. For children at 0.9, 0.8 and 0.6 this is 0.300 to
+0.600, and the product is 0.432. For an "or", the bounds are the largest child (0.900) and $min(1, sum p_i)$ (1), with
+0.992 if the children are independent. A record marks children that share runs or seed groups as correlated, and the
+parent then reports its belief near the upper bound of an "and" (the minimum), not the product, so that a shared run
+does not lower the parent twice. Dialectic reports the interval, and the point estimate that the marks allow.
+
+The upper bound of an "and" is FPL's "and" at $p = -infinity$. This is one place where the two agree exactly: when the
+children are perfectly correlated, the probability that all of them hold is the weakest one's.
+
+A parent's _usefulness_ comes from FPL, through the goal tree of the next section. Belief and usefulness are kept
+apart: how likely a claim is to be true is a separate thing from how helpful it is to the task.
+
+= Usefulness and urgency: FPL
+
+A question's goal is a tree in FPL. Its leaves are what each claim delivers if it holds, calibrated as a fulfillment:
+"saves 20% of the energy" may fulfil the energy requirement at 0.8. Its edges say how the goal ranges over its parts:
+"reliably" is an "and" (in every realm or cell the question asks about), "possibly" an "or". Metrics are separate
+leaves, never added.
+
+The *usefulness* of a claim is how much its holding adds to the goal: the goal with the claim delivering, less the
+goal without it, with the other claims at their expected delivery (belief times delivery). In the example, the goal is
+the minimum over energy (belief 0.533, delivers 0.8), training in an hour (belief 0.4, delivers 1.0) and fewer than
+thirty real days (belief 0.6, delivers 0.7). The expected deliveries are 0.426, 0.400 and 0.420, and the usefulness of
+the hour claim is 0.420.
+
+The *price* of a test is its value of information: the claim's usefulness times the expected movement of its belief.
+The movement comes from the registered likelihoods, so it needs no separate guess:
 
 #tbl(
   columns: (1.6fr, auto, auto, auto, auto, auto),
   align: (left, right, right, right, right, right),
-  [*Case*], [*min*], [*$p = -4$*], [*$p = 0$*], [*$p = 1$*], [*product*],
-  [Saves energy in three climates: 0.8, 0.8, and 0.35 (one run)], [0.350], [0.453], [0.607], [0.650], [0.224],
-  [A question resting on four parts at 0.8], [0.800], [0.800], [0.800], [0.800], [0.410],
-  [The same, with one part refined into two parts at 0.8], [0.800], [0.800], [0.800], [0.800], [0.328],
+  [*Test of the hour claim (belief 0.4)*], [*P(held)*], [*Belief if held*], [*If failed*], [*Expected movement*],
+  [*Price*],
+  [Strong: $P("held"|H) = 0.9$, $P("held"|R) = 0.2$], [0.480], [0.750], [0.077], [0.336], [0.859],
+  [Weak: $P("held"|H) = 0.9$, $P("held"|R) = 0.8$], [0.840], [0.429], [0.250], [0.048], [0.980],
 )
+
+The price is $1 - u dot "movement"$, so low is urgent, as in Prodrome. The strong test comes first. The price says how
+much a test could teach about what matters; its cost in samples, wall clock and tokens is weighed beside it, metric by
+metric. A decision-theoretic value of information (the expected gain of the best action after the test) is the exact
+form. It needs the decisions written down, and the expected movement stands in for it until they are.
+
+= The seven questions under this proposal
+
+== 1. What belief means
+
+A probability that the claim is true within its scope. Confidence is reported beside it, and usefulness is kept apart.
+
+== 2. Scope composes
+
+A claim's scope is a set of cells. A prediction bears on the cells it ran in. Evidence from another cell is indirect
+(a GRADE downgrade), and a paper's ratio is discounted. An untested cell inside a scope reads as the Beta mean of the
+tested ones, with low confidence; it never reads as "no value". A realm-2 result supports a realm-1 claim only through
+a claim of its own, _the simulated houses predict the real one_, which has its own belief.
+
+== 3. Two flows
+
+Belief flows up by probability (the Fréchet bounds, and products where independence is marked). Usefulness flows down
+by FPL. The price of a test combines them: usefulness times expected movement.
+
+== 4. No double counting
+
+Evidence from the same runs counts once in each direction: when several predictions read one seed group, a claim takes
+the strongest ratio for it and the strongest against it, not the product of all of them. Learners that share data are
+one unit. A paper that reuses a run's data is not a second source. A parent marks the children that share runs.
+
+== 5. Failures do not average away
+
+Bayes' rule does not average; it weighs. One strong failure (1/20) against seven agreeing results of ratio 2 still
+leaves 0.865 from a prior of 0.5, because seven independent, diagnostic results outweigh one. That is right only if
+they are independent and diagnostic, which is what ACH's sixth step checks: how sensitive the conclusion is to a few
+critical items. If the seven were tests that the rival also passes, their ratios are 1 and the failure leaves 0.048.
+And for a claim about generality, the failed cell stays a failed trial in the Beta, whatever the other cells say.
+
+== 6. Who sets the numbers
+
+People set priors, with their names and reasons. Registrants set likelihoods before the run, and their forecasts are
+scored. Outcomes are read from the run's records against the line written before it. Agents may do any of these as
+untrusted writers: Prodrome keeps their events as claims beside the confirmed reading until a person binds them, and a
+prediction an agent registers still proves its time, because its object exists in the history before the run's record.
+An override is recorded with its author and reason, beside the computed value.
+
+== 7. Goodhart
+
+A tree that prices experiments invites running whatever moves the number. What resists it: likelihoods registered
+before the outcome; the rival rule, which gives an easy test a ratio of 1; scoring every forecaster; GRADE's downgrade
+for selective reporting; a conjunction's belief, which can only fall when parts are added; and, in the usefulness tree,
+FPL's minimum, which padding with easy requirements does not raise. Before the tree's prices are trusted, rank a few
+states of a project by hand (everything replicated, one strong cell, contradicted in one cell, nothing run) and check
+that the computed beliefs and prices rank them the same way.
+
+= The alternative: FPL as the belief algebra
+
+An earlier draft composed belief itself with FPL: a "surety" in [0, 1], "and" as the minimum, "or" as the maximum, and
+a failure as a "not" that caps its claim. It has real merits, and the comparison shows where it breaks:
 
 #tbl(
   columns: (1.6fr, auto, auto, auto),
   align: (left, right, right, right),
-  [*An "or" of mechanisms*], [*max*], [*Or, $p = 0$*], [*independent "or"*],
-  [Pre-heating 0.5, fewer cycles 0.3, cooler water 0.3], [0.500], [0.374], [0.755],
-  [The same, with five guesses at 0.2 added], [0.500], [0.270], [0.920],
+  [*Case*], [*FPL, min or max*], [*FPL, $p = 0$*], [*Probability*],
+  [Saves energy in three climates: 0.8, 0.8, 0.35], [0.350], [0.607], [0.224 (independent)],
+  [Four parts at 0.8], [0.800], [0.800], [0.410],
+  [The same with one part split in two], [0.800], [0.800], [0.328],
+  [An "or" of mechanisms at 0.5, 0.3, 0.3], [0.500], [0.374], [0.755],
+  [The same with five guesses at 0.2 added], [0.500], [0.270], [0.920],
+  [Eight agreeing seeds, ratio 3 each], [by a rule, 0.9], [], [0.9998],
 )
 
-#tbl(
-  columns: (1.6fr, auto, auto, auto, auto),
-  align: (left, right, right, right, right),
-  [*Agreeing independent units, prior 0.5, likelihood ratio 3 each*], [*1*], [*2*], [*3*], [*8*],
-  [Probability by Bayes' rule], [0.750], [0.900], [0.964], [0.9998],
-  [An example calibration of the units into a fulfillment], [0.35], [0.60], [0.80], [0.90],
-)
+- FPL's minimum does not punish refining a claim, ignores a shared run, and does not let guesses add up. But it says
+  nothing about odds: four parts at 0.8 read 0.8, though all four hold with probability 0.41 if they are independent.
+- Probability punishes depth correctly when the parts are independent, and the Fréchet bounds say what is known when
+  they are not. Its known failure, counting correlated evidence many times, is answered by seed groups and by counting
+  a run once in each direction, not by changing the algebra.
+- The power means between the extremes ($p = 0$) are neither: they let a failure average away and let easy parts pad a
+  claim.
 
-What the numbers show:
-
-- *Depth.* Under the product, a question's surety falls every time someone refines a claim into finer parts, though
-  nothing new was learned: 0.410 becomes 0.328. Under a fulfillment it does not move. The product is right only if
-  each part's number is a calibrated probability and the parts are independent. A project's parts share code,
-  machines and runs, and the numbers people write are grades, not calibrated probabilities.
-- *Guesses.* An independent "or" climbs toward 1 as guesses are added (0.755 to 0.920). The maximum stays at the best
-  mechanism's 0.5. A list of guesses is only as sure as its best guess.
-- *Repetition.* Bayes' rule takes eight agreeing seeds to 0.9998. More seeds shrink the statistical error but not the
-  systematic one: a scorer that reads the wrong frame is wrong in every seed. A calibration that saturates (0.9 here)
-  says how much any amount of repetition can establish.
-- *The cost of the fulfillment reading.* Four parts at 0.8 read as 0.8 under the minimum. If all four must be true
-  and each fails one time in five, independently, the chance that all hold is 0.41. The fulfillment does not say
-  that. It says "the weakest part is established to grade 0.8", a statement about evidence, not about odds.
-
-*Recommendation.* Read a surety as a fulfillment, and compose evidence at FPL's extremes: "all" at
-$p = -infinity$ (the minimum) and "any" at $p = -infinity$ in the dual (the maximum). Both are idempotent, so a part
-counted twice changes nothing (question 4), and padding a claim with easy parts changes nothing (question 7). Keep
-probabilities where they belong: on a prediction's forecast, the probability that it holds, which is a bet that can
-be scored (by its Brier score) when the outcome is read. Then measure what a grade means: of the claims graded 0.8,
-how many survive a replication? That rate, recorded over time, gives each grade an empirical probability without
-multiplying grades through the tree.
-
-== The surety ladder is a composition
-
-A project that grades claims by hand usually has a ladder: one run is about 0.35, two agreeing seeds 0.6, three or
-more seeds on two cells 0.8, and a claim measured on one cell stays at 0.6 however many seeds it has. That ladder is
-not a power mean of cells: two cells at 0.6 each have a minimum of 0.6, not 0.8. It is a minimum of two things:
-
-- each tested cell, graded by its independent units (1: 0.35, 2: 0.6, 3: 0.8, 4 or more: 0.9);
-- a term for the untested rest of the scope, graded by how many distinct cells were tested (1: 0.6, 2: 0.8,
-  3 or more: 0.9). A claim whose scope is exactly the tested cells has no such term.
-
-#tbl(
-  columns: (1.6fr, auto, auto),
-  align: (left, left, right),
-  [*Evidence*], [*Composition*], [*Surety*],
-  [One run on one cell], [min(0.35, 0.6)], [0.35],
-  [Two seeds on one cell], [min(0.6, 0.6)], [0.6],
-  [Eight seeds on one cell], [min(0.9, 0.6)], [0.6],
-  [Three seeds on each of two cells], [min(0.8, 0.8, 0.8)], [0.8],
-)
-
-So a hand ladder of this shape can be written as a calibration rule for the leaves and a minimum above them.
-
-*Left to decide.* Fulfillment or probability. The note recommends the fulfillment, with forecasts as the only
-probabilities.
-
-= Question 2: scope composes
-
-A run supports a claim only where their scopes overlap. Each edge of the tree says how the parent ranges over the
-child's cells: "reliably" (an "and" over the cells) or "possibly" (an "or").
-
-Take _the learned controller saves energy in every climate_, over the cells mild, cold and hot, in realm 2. Mild and
-cold each have four agreeing seeds (0.9). Hot was never tried.
-
-#tbl(
-  columns: (1.6fr, auto),
-  align: (left, right),
-  [*How the untested hot climate reads*], [*Surety*],
-  [As no value (Prodrome's `Absent`, the identity of a conjunction)], [0.9],
-  [As the rule for untested ground (two cells tested: 0.8)], [0.8],
-  [As 0], [0.0],
-  [The claim restated for mild and cold only: a narrower claim], [0.9],
-  [_In some climate_ ("possibly", the maximum)], [0.9],
-)
-
-The first row is wrong: it calls the claim established in a climate nobody tried. No value is right for a cell
-_outside_ a claim's scope, where the claim says nothing. Inside the scope, an untested cell must read as low.
-Prodrome's `Absent` is the identity of composition, so dialectic must never write it for a cell inside a scope.
-
-*Realms.* A result in realm 2 supports a claim in realm 1 only through a claim of its own: _the simulated houses
-predict the real one_. If the realm-2 claim is at 0.9 and the transfer claim at 0.5, the realm-1 claim is at most
-min(0.9, 0.5) = 0.5. The transfer is a claim with evidence like any other, not an assumption hidden in an edge.
-
-*Metrics.* A question asks about some of the four metrics. Each metric is its own claim against the control. The
-question is an "and" over the metrics it asks about; a metric it does not ask about is outside its scope. Metrics
-are never added: a learner that is twice as fast and half as good is not "level".
-
-= Question 3: two flows
-
-Surety flows up: each claim's surety is computed from its parts. Usefulness flows down: a part is useful to the
-degree that the question's surety depends on it. The price of an experiment is how much it could move the question.
-
-Take a question with usefulness 0.9 that rests on three claims: saves energy (0.8), trains in under an hour (0.4),
-and needs under thirty real days (0.6). Two experiments are proposed:
-
-- E#sub[a] tests the hour claim. Its forecast is 0.5. If it holds the claim rises to 0.6; if it fails, to 0.1.
-- E#sub[b] tests the energy claim. Its forecast is 0.8. If it holds the claim rises to 0.9; if it fails, to 0.2.
-
-#tbl(
-  columns: (1fr, auto, auto, auto, auto),
-  align: (left, right, right, right, right),
-  [*Exponent of the "and"*], [*Question now*], [*E#sub[a]: held, failed*], [*E#sub[b]: held, failed*],
-  [*Gradient (energy, hour, days)*],
-  [$-infinity$ (min)], [0.400], [0.600, 0.100], [0.400, 0.200], [0, 1, 0],
-  [$-4$], [0.497], [0.640, 0.132], [0.499, 0.259], [0.031, 0.986, 0.130],
-  [$0$], [0.577], [0.660, 0.363], [0.600, 0.363], [0.240, 0.481, 0.320],
-  [product (probability)], [0.192], [0.288, 0.048], [0.216, 0.048], [],
-)
-
-The gradient of the minimum gives all the usefulness to the weakest part and none to the others, so E#sub[b] would
-look worthless. But E#sub[b] can fail, and then the energy claim becomes the weakest. A what-if over the outcomes sees
-that; the gradient does not. So the price of an experiment is the expected movement of the question, with the
-prediction's forecast as the probability of each outcome:
-
-$ "movement"(e) = q dot |Q_"held" - Q| + (1 - q) dot |Q_"failed" - Q| $
-
-Under the minimum, E#sub[a] moves the question by $0.5 dot 0.2 + 0.5 dot 0.3 = 0.25$ and E#sub[b] by
-$0.8 dot 0 + 0.2 dot 0.2 = 0.04$. Priced as a Prodrome price, where low is urgent, $1 - u dot "movement"$ gives
-E#sub[a] 0.775 and E#sub[b] 0.964: test the hour claim first.
-
-The forecast is the one place the recommendation uses a probability, and it is a bet the outcome scores. Without a
-forecast the movement can only be the swing $|Q_"held" - Q_"failed"|$ (0.5 and 0.2 here), which ranks the same in
-this example but treats a nearly certain outcome like a coin toss.
-
-The price says how much an experiment could teach, not what it costs. Cost (samples, wall clock, tokens) is the
-project's to weigh beside the price, metric by metric, as the realms already require.
-
-= Question 4: no double counting
-
-A leaf of the tree is a run, or a population of runs, named by its hash. Two claims that rest on the same run point
-at the same leaf, so the tree is a directed acyclic graph and the run is read once.
-
-Two things still count one piece of evidence twice:
-
-- *The same leaf under two siblings.* One population supports two mechanisms, pre-heating and fewer cycles, at 0.6
-  each. An independent "or" makes the pair 0.84, though only one run exists. The maximum gives 0.6. Under a finite
-  exponent the shared leaf is weighted twice: an "and" at $p = 0$ over (0.9, 0.9, 0.4), where both 0.9s are the same
-  run, gives 0.687 against 0.600 once deduplicated; at $p = -4$, 0.517 against 0.471. The minimum gives 0.4 either way.
-- *Correlated samples.* Eight learners in one population that share their data move together: they are one sample.
-  Counted as eight units the example calibration gives 0.9; counted as one, 0.35. A run record therefore names its
-  *seed group*, and the calibration counts groups, not learners or plots.
-
-So the leaf rule counts independent units, and the composition above the leaves is idempotent (minimum and
-maximum). A finite exponent belongs only where a person states a trade-off on purpose, and then the parts must not
-share leaves.
-
-= Question 5: a failure does not average away
-
-Seven runs agree with a claim at 0.8 and one registered prediction fails decisively (0.1). Averaged, the failure
-nearly vanishes:
-
-#tbl(
-  columns: (1fr, auto, auto, auto, auto),
-  align: (left, right, right, right, right),
-  [], [*$p = 1$*], [*$p = 0$*], [*$p = -4$*], [*min*],
-  [Seven at 0.8 and one at 0.1], [0.713], [0.617], [0.168], [0.100],
-)
-
-So a failed prediction enters as a "not" on its claim: the claim within the prediction's scope is
-$min("support", 1 - f)$, where $f$ is the failure's strength. The strength comes from a rule, as a leaf's surety
-does. For example: a result that missed its line but not significantly has $f = 0.5$, a ceiling of 0.5; one that
-missed it significantly, over three or more units, has $f = 0.9$, a ceiling of 0.1.
-
-Three details keep this honest:
-
-- *Scope.* A failure caps the cells it was measured on. If the saves-energy claim fails in the cold climate, the
-  claim over every climate is capped ("reliably" takes the minimum), and the claim _in some climate_ is not
-  (the maximum still sees mild).
-- *Direction.* A prediction that tests a limit of a claim (_below 10 days of data it stops saving energy_) supports
-  the claim when it fails. A prediction says which it does.
-- *Cause.* When the cause of a failure is measured and lies elsewhere (a broken scorer, a setting outside the claim's
-  conditions), the failure moves to the claim it bears on, with a recorded reason. Moving it is a write that people
-  read, never a silent edit.
-
-A claim with a failure inside its scope stays capped until someone restates it. Restating writes a new, narrower
-claim that supersedes the old one; the old claim and its failure stay in the store. The question keeps the scope it
-asked about, so if the narrower claim no longer covers it, the gap shows at the question.
-
-= Question 6: who sets the numbers
-
-- *Leaves, by rule.* A named, versioned rule turns evidence into a surety, as FPL's calibration turns a measurement
-  into a fulfillment: from a few landmarks (the example ladder above), not from a guess. The leaf records the rule's
-  version, so a change of rule shows as a change of number with a cause.
-- *Interior, by composition.* Nobody types an interior surety.
-- *People, by a recorded override.* A person may bound a number with a reason, for example "at most 0.2: the one run
-  used a scorer later found wrong". The reading shows both: 0.2, bound by that person for that reason, and 0.35
-  computed. A bound, not a replacement, so later evidence still shows in the computed value.
-- *Agents, untrusted until bound.* An agent may register predictions, propose claims, read outcomes and suggest
-  overrides. Prodrome keeps an untrusted writer's events as claims: stored, shown beside the confirmed reading, and
-  changing nothing until a trusted person's write binds them. A prediction an agent registers still proves its time:
-  its object, named by its hash, exists in the history before the run's record does, whoever binds it later.
-
-= Question 7: Goodhart
-
-A tree that prices experiments invites running whatever moves the number. The moves, and what stops each:
-
-#tbl(
-  columns: (1fr, 1.4fr),
-  [*Move*], [*What stops it*],
-  [Pad a claim with easy, sure parts], [Idempotent composition. An "and" at $p = 0$ over (0.4, 0.9) is 0.600; add four
-    easy parts at 0.9 and it is 0.765. At $p = -1$: 0.554 to 0.720; at $p = -4$: 0.471 to 0.577. The minimum stays at
-    0.400.],
-  [Add seeds to the strong cell], [A leaf rule that saturates, and a term for the untested scope: the eighth seed on
-    one cell moves nothing.],
-  [Register predictions that cannot fail], [Credit by risk: a held prediction counts as a unit only to the degree that
-    it could have failed, for example $min(1, 2(1 - q))$ of a unit at forecast $q$. A forecast is scored by its
-    outcome, so a forecaster who claims risk that is not there loses calibration.],
-  [Narrow a claim's scope to escape a failure], [The old claim keeps its failure, and the question keeps its scope: the
-    gap shows at the question.],
-  [Split a claim to raise the top], [Under the minimum, splitting cannot raise a claim unless the new parts are graded
-    higher, and grades come from rules.],
-)
-
-Then calibrate the tree as one calibrates a specification. Before trusting the tree's ranking, write down a few
-states of a project that a person can rank: everything replicated on two cells; one strong cell; contradicted on
-one cell; nothing run. Compute each, and check that the order matches the person's. Afterwards, keep auditing: the
-replication rate of each grade (question 1) and the Brier score of each forecaster. A tree whose 0.8 claims replicate
-half the time is inflated, whatever its prices say.
+So FPL is not the belief algebra. It still fits in four places: the goal tree and its usefulness; urgency, which is a
+Prodrome price; the calibration of a measurement into a fulfillment inside a prediction's line (worst, acceptable,
+good); and the bounds, where the minimum is the probability of an "and" of perfectly correlated parts.
 
 = Stores and kinds
 
-Each kind is a Prodrome store with a declared schema. Content is Typst. Unlike a store whose content comes from
-outside (mail, which must be read in a closed world), these documents are written by the project and its agents, so
-they may use Typst's HTML export: a run's video beside the number it backs, or an interactive plot of its curves.
+Each kind is a Prodrome store with a declared schema. Content is Typst. Because the project and its agents write it,
+documents may use Typst's HTML export: a run's video beside the number it backs, or an interactive plot.
 
 #tbl(
   columns: (auto, 1fr),
   [*Store*], [*Registers*],
-  [Questions], [statement (Typst), scope, usefulness (a number people set), claims (references), state (open,
-    answered, dropped).],
-  [Claims], [statement (Typst), scope (cells), rule (`all` or `any`) and exponent, parts (references to claims),
-    evidence (references to runs and predictions), overrides (bound, reason, actor), superseded-by. The surety is
-    computed, not stored as truth; a store may cache it as a price.],
-  [Predictions], [text (written once), claims with a direction (supports or limits), scope, forecast, line, and a
-    phase that only climbs: registered, then held or failed. Held and failed are incomparable, so two outcomes
-    written apart read as a conflict, never as a winner. Strength of a failure, by rule.],
-  [Experiments], [the document (Typst, revised as results land), its predictions and its runs. Its tables are computed
-    from the runs' records, so a number in the text can be traced and re-rendered.],
-  [Runs], [a record at launch (command, commit, machine, seed group, experiment, the predictions store's tip) and
-    one at the end (exit, wall time, the SHA-256 of each output). The outputs live in a directory named by hash,
-    replicated by plain copies; the store holds names only.],
+  [Questions], [statement, scope, goal tree (an FPL term over claims), usefulness, state.],
+  [Claims], [statement, scope (cells), prior with author and reason, rivals, evidence (references to predictions and
+    papers), overrides, superseded-by. Belief and confidence are computed, and cached as numbers a price can read.],
+  [Predictions], [text and line (written once), claims with their rivals, $P("held"|H)$ and $P("held"|R)$, cells, the
+    seed groups read, and a phase that only climbs: registered, then held or failed. Held and failed are incomparable,
+    so two outcomes written apart read as a conflict. Its score once read.],
+  [Papers], [citation, finding, cells, scope weight, ratio.],
+  [Experiments], [the document, its predictions and its runs; tables computed from the runs' records.],
+  [Runs], [launch and end records, seed group, the predictions store's tip at launch, outputs by SHA-256.],
 )
 
-"Registered before the run" is a fact of the history: the run's record names the predictions store's tip at launch,
-and the tip names every prediction that existed then.
+"Registered before the run" is a fact of the history: the run's record names the predictions store's tip at launch.
 
 = Prodrome and suzatary-core
 
-suzatary-core is the heaviest user of Prodrome, and dialectic can rely on its components now and move with them when
-they move into Prodrome.
+suzatary-core is Prodrome's heaviest user. Dialectic can rely on its components now and move with them when they move
+into Prodrome: the `stores!` table (one row per store, with its tier, files and writer); headed events (a decision is
+`Decided`, `Revised`, `Withdrawn` or `Governs`, and a claim's events have the same shape); the inbox's `Phase`, an
+inflationary register whose settled phases are incomparable, as a prediction's are; its text references (`todo:`,
+`mail:<hash>`, to which dialectic adds `claim:`, `prediction:` and `run:<hash>`); attachments named by SHA-256; and
+`prodrome pages`, which draws a store as Typst pages at one instant. Prodrome's standing (`Claims` or `Binds`) keeps an
+agent's writes untrusted until a person binds them.
 
-#tbl(
-  columns: (auto, 1fr),
-  [*Need*], [*Where it exists*],
-  [Stores declared once], [suzatary-core's `stores!` table: one row per store, with its tier (pushed, local, cache),
-    its files and its writer. Dialectic's five stores are five rows.],
-  [Typed events], [suzatary-core's headed events (`Event<Said>`): a decision is `Decided`, `Revised`, `Withdrawn`,
-    `Governs`. A claim's events have the same shape: stated, revised, superseded, scoped.],
-  [A lifecycle that only climbs], [The inbox's `Phase`, an inflationary register whose settled phases are pairwise
-    incomparable. A prediction's phase is the same construction.],
-  [Links], [`Ref` and `RefIn` in a price; suzatary-core's text references (`todo:`, `mail:<hash>`), parsed and
-    printed by one pair of functions. Dialectic adds `claim:`, `prediction:` and `run:<hash>`.],
-  [Blobs by hash], [suzatary-core's attachments, named by SHA-256, with only the name in the event.],
-  [Pages], [`prodrome pages` in suzatary-core: a store drawn as static Typst pages at one instant.],
-  [Untrusted writers], [Prodrome's standing: an event `Claims` or `Binds`, and both readings are kept.],
-)
+Prodrome's roadmap (its `roadmap-data` branch, read 2026-11-28) already holds most of the rest: gh-127 (a kernel of
+constructs and definitions stored by hash; its worked case is a claim's price computed in the store, and it names the
+missing complement), gh-125 (a loop of references must be repairable; a claim tree can loop by mistake), gh-114 (the
+command line prices a todo by another), gh-115 (JSON output), gh-83 (store primitives that programs keep writing),
+gh-91 (one viewer over several stores), lazy-content-by-hash (blobs fetched by hash) and revise-item-text.
 
-Prodrome's own roadmap (its `roadmap-data` branch, read 2026-11-28) already holds most of what dialectic needs:
-
-- *gh-127*, a kernel of constructs with definitions stored by hash. Its worked case is a claim's price,
-  `Or(s, not u)`, priced in the store rather than computed outside it. It names the missing complement (`Conj` is
-  the power mean; nothing negates), which dialectic needs for "or" at its maximum and for failures.
-- *gh-125*, a loop of references must be repairable. A claim tree can loop by mistake (A rests on B, B on A); a
-  loop must be refused where it is read and repairable by a write.
-- *gh-114* (the command line prices a todo by another), *gh-115* (JSON output), *gh-83* (store primitives programs
-  keep writing), *gh-91* (one viewer over several stores), *lazy-content-by-hash* (blobs fetched by hash) and
-  *revise-item-text* (a new content record replaces the old text).
-
-Beyond that roadmap, dialectic needs two things. Neither should become an issue until the prototype shows it:
-
-+ *A call whose arguments are read from registers.* Under gh-127, new evidence is "the same definition with new
-  arguments", so the host still writes a new call each time a surety moves. An argument that reads the entity's own
-  register (its surety, its failures) would let the price follow the record. This is a question for gh-127's design,
-  not a new issue.
-+ *Prices on declared schemas.* A declared schema has no price today (design-register-types §4). Claims and
-  predictions need one, to be listed most urgent first.
-
-One thing needs no change in Prodrome: `Absent` stays the identity of composition, and dialectic writes an explicit
-value for an untested cell inside a scope (question 2).
+Two needs lie beyond it, and neither should become an issue before the prototype shows it: a price that reads a number
+from the entity's own registers (a claim's belief, so that its urgency follows its evidence without the host rewriting
+the price; a question for gh-127's design), and prices on declared schemas, which have none today. Belief itself is
+not a price. It is a probability, computed outside Prodrome's FPL evaluator and stored as a number.
 
 = A staged plan
 
-+ *Decide.* This note, and worked examples on a real project's ledger. The maintainer decides the open questions below.
-+ *The reader.* The prototype here reads a claim tree from TOML and computes sureties with the FPL package. Next: the
-  leaf rule as a plugin (units, untested scope, failure strength), the expected movement of an experiment, and laws
-  for each (a failure caps its claim; a shared run counts once; sureties stay in [0, 1]).
-+ *A first user.* A project computes its sureties with dialectic beside the ones it sets by hand, for a few weeks.
-  Each disagreement is read and either changes a rule or a hand number. The disagreements are the calibration's
-  worked cases.
-+ *Records in Prodrome.* Declared schemas for the five kinds, on Prodrome 0.10; the host computes prices and writes
-  them as constants with the computation in the note. Run records carry their outputs' hashes.
-+ *Prices in the store.* When gh-127 and gh-125 land, a claim's price becomes a term in the store and the host stops
-  writing numbers.
-+ *Pages.* The site is the stores drawn at an instant, with each experiment's runs, plots and videos by hash.
-+ *Audit.* Replication rates per grade and forecast scores, reported beside the tree.
++ *Decide.* This note, and the same method run on a real project's ledger. The maintainer decides the questions below.
++ *The reader.* The prototype reads claims with priors and coarse ratios, and computes belief (in log-odds),
+  generality (the Beta), the likelihood word, and usefulness and price by FPL. Its laws: a run counts once in each
+  direction; the order of evidence does not matter; a test the rival passes moves nothing.
++ *A first user.* A project computes beliefs beside its hand-set numbers for a few weeks, registers new predictions
+  with their two probabilities, and scores them. Each disagreement is read, and changes a rule or a hand number.
++ *Records in Prodrome.* Declared schemas for the six kinds; prices written by the host.
++ *Prices in the store*, when gh-127 and gh-125 land.
++ *Pages and the audit*: forecast scores per person and per agent, and the base rate per kind of line.
 
 = Decisions left for the maintainer
 
-+ What a surety means: a fulfillment (recommended) or a probability.
-+ The exponents on evidence edges: the minimum and maximum (recommended), or a soft $p$ such as $-4$, which keeps a
-  gradient for the second-weakest part but lets padding and shared leaves count.
-+ What an untested cell inside a scope reads as: 0, or a rule for untested ground as in the ladder above.
-+ The rule for a failure's strength, and whether every prediction must say if it supports a claim or tests a limit.
-+ Whether predictions carry forecasts, who writes them, and whether held predictions are credited by risk.
-+ Whether an override is a bound (recommended) or a replacement.
-+ The repository's licence.
-+ Whether the reader stays in Python on the FPL package, or moves to Rust when prices move into Prodrome.
++ The likelihood words: the IPCC's seven core terms, or those and its three extra ones.
++ The coarse ratio scale (1, 2, 5, 20, 100), or exact ratios where a registrant can justify them.
++ GRADE's rules as mapped here, including which evidence starts high.
++ Whether a claim's reported belief is the posterior for its tested cells or the Beta mean for its whole scope, when
+  the two differ.
++ For parents: report the Fréchet interval, or a point estimate from correlation marks.
++ How papers are discounted for scope.
++ Whether every new prediction must state its two probabilities.
++ The repository's licence, and whether the reader stays in Python.
+
+= Sources
+
+Checked against the primary text here: the IPCC note's likelihood table, confidence qualifiers, and evidence and
+agreement terms (Mastrandrea, M. D., et al., 2010, _Guidance Note for Lead Authors of the IPCC Fifth Assessment Report
+on Consistent Treatment of Uncertainties_, IPCC); Heuer's eight steps, the two quotations above and his suggestion of
+probabilities in the matrix (Heuer, R. J., 1999, _Psychology of Intelligence Analysis_, CIA Center for the Study of
+Intelligence, chapter 8); GRADE's four levels, starting points and eight factors (Schünemann, H., et al., eds., 2013,
+_GRADE Handbook_, updated October 2013).
+
+From secondary sources only: Kass, R. E., and Raftery, A. E., 1995, "Bayes factors", _Journal of the American
+Statistical Association_ 90, 773--795 (the bands above); Jeffreys, H., 1961, _Theory of Probability_, third edition;
+Mellers, B., et al., 2014, "Psychological strategies for winning a geopolitical forecasting tournament", _Psychological
+Science_ 25, 1106--1115; Brier, G. W., 1950, "Verification of forecasts expressed in terms of probability", _Monthly
+Weather Review_ 78, 1--3. That the IPCC's sixth assessment kept the fifth's two scales was not checked against its own
+guidance here.

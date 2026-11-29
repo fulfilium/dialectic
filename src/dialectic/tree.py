@@ -1,14 +1,14 @@
-"""A claim tree, read from TOML and composed with Fulfillment Priority Logic.
+"""A question's goal tree, composed with Fulfillment Priority Logic, and the usefulness and price it gives a claim.
 
-A tree file has three tables. `evidence` maps a leaf to its surety, a number in [0, 1] that a rule outside this file
-computed from runs. `failures` maps a failed prediction to its strength, also in [0, 1]. `claim` holds the claims:
-each says `all = [...]` (it holds where every part holds) or `any = [...]` (it holds where one part holds), may set
-the mean's exponent `p`, and may name the failed predictions inside its scope in `failed`.
+A tree file has a `claim` table (each claim's prior and evidence, read by `belief.claim`, and `delivers`: the
+fulfillment the goal gets from the claim if it holds) and a `goal`: `all = [...]` (every part, reliably) or
+`any = [...]` (some part, possibly), with an optional exponent `p` (default -inf: the minimum or the maximum). A part
+is a claim's name or a nested goal table.
 
-A claim becomes an FPL formula: `And` for `all`, `Or` for `any`, both at p = -inf unless the file says otherwise, so
-`all` is the weakest part and `any` the strongest. Each failure is a `Not` joined to the claim by a minimum, so a
-failure of strength f caps the claim at 1 - f, however much evidence agrees with it (`docs/design.typ`, question 5).
-A part named twice is one input, read once, so evidence that two claims share is not counted twice.
+The goal is evaluated by the FPL package on each claim's expected delivery, its belief times what it delivers. A
+claim's usefulness is the goal with the claim delivering, less the goal without it. The price of a test is
+1 - usefulness x the expected movement of the claim's belief, the movement computed from the test's registered
+likelihoods: low is urgent, as in Prodrome (docs/design.typ, "Usefulness and urgency").
 """
 
 import math
@@ -16,105 +16,107 @@ import tomllib
 from dataclasses import dataclass
 from typing import Literal, assert_never
 
-from fulfillment_priority_logic import And, Formula, Not, Or, Var, evaluate
+from fulfillment_priority_logic import And, Formula, Or, Var, evaluate
+
+from dialectic.belief import Claim, belief, claim, posterior
 
 type Rule = Literal["all", "any"]
-"""How a claim's parts compose: `all` holds where every part holds, `any` where one does."""
+"""How a goal's parts compose: `all` reliably, `any` possibly."""
 
 RULES: tuple[Rule, ...] = ("all", "any")
-"""Every rule, in the order a reader looks for them."""
+"""Every rule."""
 
 
 @dataclass(frozen=True)
-class Claim:
-    """One claim: how its parts compose, the parts, the mean's exponent and the failed predictions it carries."""
+class Goal:
+    """A node of the goal tree."""
 
     rule: Rule
-    """How the parts compose."""
-    parts: tuple[str, ...]
-    """The names of the claims and evidence it rests on."""
+    """How its parts compose."""
+    parts: tuple["Goal | str", ...]
+    """Nested goals and claim names."""
     p: float
-    """The exponent of the mean; -inf makes `all` the minimum and `any` the maximum."""
-    failed: tuple[str, ...]
-    """The failed predictions inside its scope, each a key of the tree's `failures`."""
+    """The exponent of the mean."""
 
 
 @dataclass(frozen=True)
 class Tree:
-    """A checked claim tree: every name it uses is defined, and no claim rests on itself."""
+    """Claims, what each delivers, and the goal over them, checked once by `read`."""
 
-    evidence: dict[str, float]
-    """The surety of each evidence leaf."""
-    failures: dict[str, float]
-    """The strength of each failed prediction."""
     claims: dict[str, Claim]
     """The claims, by name."""
+    delivers: dict[str, float]
+    """The fulfillment each claim gives the goal if it holds."""
+    goal: Goal
+    """The goal."""
 
 
 def read(text: str) -> Tree:
-    """Reads a tree from TOML text and checks it once.
+    """Reads and checks a tree.
 
     Raises:
-        ValueError: a number outside [0, 1], a claim with no parts or two rules, an unknown name, or a loop.
+        ValueError: a bad claim (see `belief.claim`), a delivery outside [0, 1], or a goal naming an unknown claim.
     """
     data = tomllib.loads(text)
-    evidence = {name: float(x) for name, x in data.get("evidence", {}).items()}
-    failures = {name: float(x) for name, x in data.get("failures", {}).items()}
-    for name, x in (evidence | failures).items():
-        if not 0.0 <= x <= 1.0:
-            raise ValueError(f"{name}: {x} is outside [0, 1]")
-    if overlap := evidence.keys() & failures.keys():
-        raise ValueError(f"{sorted(overlap)} name both evidence and a failure")
-    claims = {name: claim(name, table) for name, table in data.get("claim", {}).items()}
-    for name, c in claims.items():
-        for part in c.parts:
-            if part not in evidence and part not in claims:
-                raise ValueError(f"{name} rests on {part}, which the tree does not define")
-        for failure in c.failed:
-            if failure not in failures:
-                raise ValueError(f"{name} names the failure {failure}, which the tree does not define")
-    tree = Tree(evidence, failures, claims)
-    for name in claims:
-        formula(tree, name)
-    return tree
+    tables = data["claim"]
+    claims = {name: claim(name, table) for name, table in tables.items()}
+    delivers = {name: float(table["delivers"]) for name, table in tables.items()}
+    for name, d in delivers.items():
+        if not 0.0 <= d <= 1.0:
+            raise ValueError(f"{name}: delivers {d}, outside [0, 1]")
+    return Tree(claims, delivers, goal(data["goal"], claims))
 
 
-def claim(name: str, table: dict) -> Claim:
-    """Reads one claim's table."""
-    rules: list[Rule] = [rule for rule in RULES if rule in table]
+def goal(table: dict, claims: dict[str, Claim]) -> Goal:
+    """Reads one goal node."""
+    rules = [rule for rule in RULES if rule in table]
     if len(rules) != 1:
-        raise ValueError(f"{name} must say exactly one of `all` and `any`")
+        raise ValueError("a goal must say exactly one of `all` and `any`")
     rule = rules[0]
-    parts = tuple(table[rule])
-    if not parts:
-        raise ValueError(f"{name} has no parts")
-    return Claim(rule, parts, float(table.get("p", -math.inf)), tuple(table.get("failed", ())))
+    parts: list[Goal | str] = []
+    for part in table[rule]:
+        if isinstance(part, dict):
+            parts.append(goal(part, claims))
+        elif part in claims:
+            parts.append(part)
+        else:
+            raise ValueError(f"the goal names {part}, which is not a claim")
+    return Goal(rule, tuple(parts), float(table.get("p", -math.inf)))
 
 
-def formula(tree: Tree, name: str, path: tuple[str, ...] = ()) -> Formula:
-    """The FPL formula of a claim or an evidence leaf, its parts expanded.
-
-    Raises:
-        ValueError: the claim rests on itself, with the loop's path.
-    """
-    if name in path:
-        raise ValueError(f"a loop: {' -> '.join((*path, name))}")
-    if name in tree.evidence:
-        return Var(name)
-    c = tree.claims[name]
-    parts = [formula(tree, part, (*path, name)) for part in c.parts]
-    match c.rule:
+def formula(g: Goal) -> Formula:
+    """The goal as an FPL formula over the claims' expected deliveries."""
+    parts = [Var(part) if isinstance(part, str) else formula(part) for part in g.parts]
+    match g.rule:
         case "all":
-            body: Formula = And(*parts, p=c.p, name=name)
+            return And(*parts, p=g.p)
         case "any":
-            body = Or(*parts, p=c.p, name=name)
+            return Or(*parts, p=g.p)
         case _:
-            assert_never(c.rule)
-    if not c.failed:
-        return body
-    return And(body, *(Not(Var(failure)) for failure in c.failed), p=-math.inf)
+            assert_never(g.rule)
 
 
-def surety(tree: Tree, name: str) -> float:
-    """The surety of a claim: its formula evaluated on the tree's evidence and failures."""
-    return float(evaluate(formula(tree, name), tree.evidence | tree.failures).value)
+def fulfillment(tree: Tree, deliveries: dict[str, float]) -> float:
+    """The goal's fulfillment for the given delivery of each claim."""
+    return float(evaluate(formula(tree.goal), deliveries).value)
+
+
+def expected(tree: Tree) -> dict[str, float]:
+    """Each claim's expected delivery: its belief times what it delivers."""
+    return {name: belief(c) * tree.delivers[name] for name, c in tree.claims.items()}
+
+
+def usefulness(tree: Tree, name: str) -> float:
+    """How much the claim's holding adds to the goal, the other claims at their expected delivery."""
+    base = expected(tree)
+    return fulfillment(tree, base | {name: tree.delivers[name]}) - fulfillment(tree, base | {name: 0.0})
+
+
+def price(tree: Tree, name: str, held_if_true: float, held_if_rival: float) -> float:
+    """The price of a test of a claim, from the probabilities that it holds under the claim and under its rival."""
+    p = belief(tree.claims[name])
+    held = p * held_if_true + (1 - p) * held_if_rival
+    if_held = posterior(p, held_if_true / held_if_rival)
+    if_failed = posterior(p, (1 - held_if_true) / (1 - held_if_rival))
+    movement = held * abs(if_held - p) + (1 - held) * abs(if_failed - p)
+    return 1 - usefulness(tree, name) * movement

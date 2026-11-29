@@ -1,9 +1,10 @@
 # AGENTS.md
 
-Dialectic keeps a research project's questions, claims, predictions, experiments and runs as data, and composes
-them into a surety for each claim with Fulfillment Priority Logic (FPL). The records will live in Prodrome stores.
-The design is `docs/design.typ`; read it before changing what a number means. The code is a prototype that reads a
-claim tree from TOML.
+Dialectic keeps a research project's questions, claims, predictions, papers, experiments and runs as data. It computes
+each claim's belief by Bayes' rule against named rivals, its confidence by GRADE's ratings, and its usefulness and the
+price of a test with Fulfillment Priority Logic (FPL). The records will live in Prodrome stores. The design is
+`docs/design.typ`; read it before changing what a number means. The code is a prototype that reads claims and a goal
+from TOML.
 
 ## Before you push
 
@@ -18,9 +19,10 @@ Never skip, loosen or delete a test to make it pass. Find the cause.
 
 These follow the FPL package's `AGENTS.md`, which is the model for every fulfilium repository.
 
-1. **One evaluator.** Every surety is computed by the FPL package (`evaluate`, `math.p_mean`), and later by
-   Prodrome's evaluator where a price lives in a store. Do not write a power mean, an "or" or a "not" here.
-2. **Variants are plugins.** A rule that turns evidence into a surety, or a semantics for composing claims, is a
+1. **One evaluator.** Usefulness and prices are computed by the FPL package (`evaluate`), and later by Prodrome's
+   evaluator where a price lives in a store. Do not write a power mean, an "or" or a "not" here. Bayes' rule lives
+   in `belief.py` and nowhere else.
+2. **Variants are plugins.** A rule that turns evidence into a ratio, or a way of composing claims, is a
    named function behind one interface. It is never a flag inside another function.
 3. **Closed sets are `Literal`s**, and a `match` over one ends with `case _: assert_never(x)`. Do not use `Enum`,
    and do not use a `bool` or `None` to mean a state.
@@ -29,8 +31,8 @@ These follow the FPL package's `AGENTS.md`, which is the model for every fulfili
 5. **Use the type parameter syntax** (`def f[T](...)`, `type Rule = ...`), not `TypeVar` or `Generic`.
 6. **Keep it simple.** Inline a one-line helper that has one caller. Do not add a parameter that no caller sets.
    Delete dead code.
-7. **Few tests: golden runs and laws.** A test states one law (a failure caps its claim; a shared run counts once;
-   the surety stays in [0, 1]) or guards one bug that nothing else would catch. Loop over the cases inside the
+7. **Few tests: golden runs and laws.** A test states one law (a run counts once in each direction; the order of
+   evidence does not matter; a test the rival passes moves nothing) or guards one bug that nothing else would catch. Loop over the cases inside the
    test, not with `parametrize`, and name the case in the assert message.
 8. **Docstrings give the contract; comments say why.** Never write history ("now", "used to") in either.
 
@@ -38,18 +40,16 @@ These follow the FPL package's `AGENTS.md`, which is the model for every fulfili
 
 These are what the design note argues for. Change one only together with the note.
 
-1. **A number has a source.** A leaf's surety comes from its evidence by a named, versioned rule. An interior
-   surety comes from composition. A person may override either, as a bound with a written reason, and the computed
-   value stays visible beside it. Nobody types a bare number into a tree.
-2. **Evidence counts once.** A leaf is a run or a population of runs, named by its hash. Runs that share data or
-   a seed group are one unit of evidence, however many learners or plots they hold.
-3. **A failure is a "not".** A failed prediction caps the claim it bears on within the prediction's scope. It is
-   never one more sample in an average.
-4. **A part outside a claim's scope reads as no value; a part inside it that nothing tested does not.** An untested
-   part inside the scope reads as the rule's value for untested ground, which is low.
-5. **Probabilities are for forecasts.** A registered prediction may carry the probability that it holds. A claim's
-   surety is a degree of establishment and is not multiplied like a probability. (This is the note's
-   recommendation, not yet a decision.)
+1. **Belief is a probability; usefulness is a fulfillment.** Never multiply a usefulness like a probability, and never
+   compose a belief with a power mean.
+2. **A number has a source.** A prior has an author and a reason. A likelihood ratio is registered with its
+   prediction before the run, on the coarse scale (1, 2, 5, 20, 100 and their inverses). A belief is computed. An
+   override has an author and a reason and is shown beside the computed value.
+3. **Every test names its rival.** A test that the rival would pass too has a ratio of 1.
+4. **Evidence counts once.** Runs that share data or a seed group are one unit. Evidence from one group of runs
+   counts once in each direction.
+5. **Report on the established scales.** Belief in the IPCC's likelihood words with its probability, and confidence
+   in its five words, computed by GRADE's rules as the note maps them.
 
 ## Writing
 
@@ -60,9 +60,9 @@ HTML export.
 
 | Do not write | Write |
 |---|---|
-| failures don't wash out | A failed prediction caps its claim, however many runs agreed with it. |
+| failures don't wash out | A failed prediction lowers the belief by its registered ratio, and a failed cell stays a failed trial. |
 | scope-aware composition | A run supports a claim only where the run's scope and the claim's scope overlap. |
-| surety flows up | A claim's surety is computed from the sureties of the claims and the evidence it rests on. |
+| belief flows up | A claim's belief is computed from its prior and the likelihood ratios of its evidence. |
 
 A commit has a title that names the change, then a short body that says what was wrong and what changed. It has no
 trailers and no session links, and its author and committer use the GitHub noreply address.

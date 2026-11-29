@@ -1,35 +1,32 @@
-# An invented claim tree: can a controller for a home heat pump be learned that keeps the home as warm as the stock
-# thermostat and uses less energy? The numbers are sureties a calibration rule gave each piece of evidence
-# (docs/design.typ). `uv run python -m dialectic examples/heat_pump.toml` prints every claim's surety.
-
-[evidence]
-energy_mild = 0.8   # three simulated houses in a mild climate agree
-energy_cold = 0.8   # three in a cold climate agree
-sim_hour = 0.4      # one run trained in under an hour of compute
-house_days = 0.6    # two real houses tuned it in under thirty days
-preheat_run = 0.6   # one population of learners, which supports two mechanisms
-
-[failures]
-cold_snap = 0.5     # "it saves energy through a cold snap" missed its line, not significantly
-
-[claim.question]
-all = ["saves_energy", "trains_in_an_hour", "few_real_days"]
+# An invented question: can a controller for a home heat pump be learned that keeps the home as warm as the stock
+# thermostat and uses less energy? `uv run python -m dialectic examples/heat_pump.toml` prints each claim's belief,
+# its IPCC likelihood word, its generality over cells, and its usefulness to the goal (docs/design.typ).
 
 [claim.saves_energy]
-all = ["energy_mild", "energy_cold"]
-failed = ["cold_snap"]
+prior = 0.3
+prior_by = "the team lead"
+prior_why = "the one study found was in another climate"
+delivers = 0.8
+evidence = [
+    # A: at least 10% less energy at equal comfort; rival: a lower set point. P(held|H) 0.8, P(held|R) 0.3.
+    { id = "A", cell = "mild", group = "mild-runs", ratio = 2 },
+    # B: no more energy than the control; the rival passes it too, so it has no diagnostic value.
+    { id = "B", cell = "mild", group = "mild-runs", ratio = 1 },
+    # A study in a cold climate (ratio 5 there), discounted to the mild climate.
+    { id = "study", cell = "mild", group = "study", ratio = 2 },
+]
 
 [claim.trains_in_an_hour]
-all = ["sim_hour"]
+prior = 0.4
+prior_by = "the team lead"
+prior_why = "similar controllers trained in one to three hours"
+delivers = 1.0
 
 [claim.few_real_days]
-all = ["house_days"]
+prior = 0.6
+prior_by = "the team lead"
+prior_why = "the simulated houses were fitted to this house's first week"
+delivers = 0.7
 
-[claim.mechanism]
-any = ["preheats", "cycles_less"]
-
-[claim.preheats]
-all = ["preheat_run"]
-
-[claim.cycles_less]
-all = ["preheat_run"]
+[goal]
+all = ["saves_energy", "trains_in_an_hour", "few_real_days"]
