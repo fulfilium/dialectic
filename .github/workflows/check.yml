@@ -1,0 +1,26 @@
+# `nix flake check` in the sandbox, as Prodrome's gate runs it: the format, clippy with warnings denied, the docs, the
+# tests, the flake's format and the design note. The public bmabsout.cachix.org cache serves what other repositories
+# already built; a push to it needs the CACHIX_AUTH_TOKEN secret, and without it the cache is read only.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  nix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: cachix/cachix-action@v17
+        with:
+          name: bmabsout
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      - run: nix flake check --print-build-logs
