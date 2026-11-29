@@ -10,5 +10,7 @@ rust-version.workspace = true
 [dependencies]
 prodrome-term.workspace = true
 prodrome-fpl.workspace = true
-serde.workspace = true
-toml.workspace = true
+prodrome-data.workspace = true
+prodrome-declared.workspace = true
+prodrome-dag.workspace = true
+prodrome-store.workspace = true

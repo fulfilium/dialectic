@@ -19,16 +19,42 @@ rule against the project's base rate.
 Usefulness and prices are terms of [Fulfillment Priority Logic](https://github.com/fulfilium/fulfillment-priority-logic)
 (FPL), the language of power means that turns several requirements, each met to a degree in [0, 1], into one score.
 Dialectic builds them with the term crates of [Prodrome](https://github.com/fulfilium/prodrome) and reads them with
-Prodrome's evaluator, so that a Prodrome store can hold them unchanged. The design, its worked example and its sources
-are in [`docs/design.typ`](docs/design.typ).
+Prodrome's evaluator.
+
+The records live in a Prodrome store from the first one written. A store only adds objects, each named by the hash of
+its bytes and resting on what its writer held, so it shows what a file cannot: that a prediction's probabilities were
+written before its outcome, that its outcome was written once, and that it was registered before its run. Each record
+is written by one command, under its writer's own actor name, and every number dialectic reports is computed from a
+reading of the store at an instant. The design, its worked example and its sources are in
+[`docs/design.typ`](docs/design.typ).
 
 ## Use
 
-A tree is a TOML file of claims, their evidence and a goal; [`examples/heat_pump.toml`](examples/heat_pump.toml) is a
-worked example, and the module documentation of `core/src/read.rs` lists every field.
+`dialectic init DIR` begins a store. Then each command appends one record, dated `--at` (the clock when absent) and
+written by `--actor`: `claim`, `compose` (a claim made of others), `predict`, `recall` (a prediction registered before
+probabilities were asked for, with its outcome), `outcome`, `count` (an outcome read run by run), `observe` (a result
+read without a registered line), `paper`, `run` and `goal`. A record that a reading of the store would refuse is not
+written: an unknown claim, a rival the claim does not name, a probability out of range, a second outcome. `dialectic`
+alone prints every command's flags.
 
 ```console
-$ nix run . -- show examples/heat_pump.toml
+$ dialectic init heat-pump
+$ dialectic claim saves_energy --store heat-pump --actor lead --at 2026-09-01T09:00:00 \
+    --says "the learned controller uses less energy than the stock thermostat at equal comfort" \
+    --prior 0.3 --why "the one study found was in another climate" \
+    --cell mild --cell cold --cell hot --rival "the savings come from a lower set point" --delivers 0.8
+$ dialectic predict A --store heat-pump --actor lead --at 2026-09-02T10:00:00 \
+    --claim saves_energy --cell mild --group mild-runs --seeds 4 \
+    --rival "the savings come from a lower set point" --held-if-claim 0.8 --held-if-rival 0.3
+$ dialectic outcome A held --store heat-pump --actor lead --at 2026-09-10T09:00:00
+```
+
+[`examples/heat_pump.console`](examples/heat_pump.console) is the worked example: a script of these commands with the
+outputs they print, which the golden test runs against a scratch store. At its end, `show` reads:
+
+```console
+$ dialectic show --store heat-pump
+read at 2026-09-16T09:00:00, trusting every writer
 claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
 few_real_days        0.429            about as likely as not  0.543      1/1    very low    0.400       low -imprecision
 saves_energy         0.632            about as likely as not  0.411      1/3    medium      0.300       high -indirectness
@@ -41,14 +67,15 @@ goal at the expected deliveries: 0.300
 The energy claim started at 0.3. A registered prediction against a rival (a lower set point) and a study from another
 climate raised it to 0.632; a second prediction that the rival would also pass moved nothing. Its generality is lower
 than its belief, because only one of its three climates was tested. `dialectic tests` lists the open predictions, most
-urgent first, and `dialectic score` prints each registrant's Brier score beside the base rate's.
-[`examples/heat_pump.out`](examples/heat_pump.out) holds all three outputs.
+urgent first, and `dialectic score` prints each registrant's Brier score beside the base rate's. Each reading takes
+`--at`, so `show --at 2026-09-11` says what was believed before the study was cited, and `--untrusted assistant` reads
+an agent's results as claims and prints the reading that trusts every writer where the two differ.
 
 ## Build
 
 `nix develop` gives the Rust toolchain and Typst, `nix build` builds the command line, and `nix flake check` runs the
-tests, the format and lint checks, and compiles the design note. Without Nix, `cargo test` and `cargo run -p
-dialectic-cli -- show examples/heat_pump.toml` work with a recent stable Rust.
+tests (the worked example among them), the format and lint checks, and compiles the design note. Without Nix, `cargo
+test` and `cargo run -p dialectic-cli -- show --store DIR` work with a recent stable Rust.
 
-The library is `core/` (the crate `dialectic`) and the command line is `cli/`. Dialectic is released under the MIT
-licence.
+The library is `core/` (the crate `dialectic`) and the command line is `cli/`. Dialectic depends on Prodrome's crates
+at exactly 0.10.2. Dialectic is released under the MIT licence.

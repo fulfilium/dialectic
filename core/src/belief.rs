@@ -40,7 +40,7 @@ pub fn ratio(evidence: &Evidence) -> Option<Ratio> {
         Source::Reading(step) => Some(Ratio::Coarse(*step)),
         Source::Paper(step, scope) => Some(Ratio::Coarse(step.toward_one(scope.steps()))),
         Source::Prediction(prediction) => match (prediction.forecast, prediction.outcome) {
-            (_, Outcome::Open) => None,
+            (_, Outcome::Open | Outcome::Contested) => None,
             (Forecast::Unstated(step), _) => Some(Ratio::Coarse(step)),
             (Forecast::Stated { held_if_claim: h, held_if_rival: r }, Outcome::Held) => {
                 Some(Ratio::Coarse(Step::nearest(h / r)))

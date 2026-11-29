@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Dialectic keeps a research project's claims, predictions, papers and runs as data. It computes each claim's belief by
-Bayes' rule against named rivals, its confidence by GRADE's ratings, and its usefulness and the price of a test as
-terms of Fulfillment Priority Logic (FPL) read by Prodrome's evaluator. The design is `docs/design.typ`; read it
-before changing what a number means. The code is Rust: the library `core/` (crate `dialectic`) and the command line
-`cli/`.
+Dialectic keeps a research project's claims, predictions, papers and runs as records in a Prodrome store. It computes
+each claim's belief by Bayes' rule against named rivals, its confidence by GRADE's ratings, and its usefulness and the
+price of a test as terms of Fulfillment Priority Logic (FPL) read by Prodrome's evaluator. The design is
+`docs/design.typ`; read it before changing what a number means or what a record holds. The code is Rust: the library
+`core/` (crate `dialectic`) and the command line `cli/`.
 
 ## Before you push
 
@@ -24,19 +24,27 @@ These follow the FPL package's `AGENTS.md`, which is the model for every fulfili
    construct Prodrome lacks is asked for there. Bayes' rule lives in `core/src/belief.rs` and nowhere else.
 2. **Variants are enums**, matched exhaustively, with no wildcard arm over a closed set. Do not use a `bool` or an
    `Option` to mean a state; `Option` means a value that may be absent.
-3. **Check a value once, where it is made, and trust it afterwards.** `read` checks a tree's names, ranges, kinds and
-   loops, and builds the goal term; nothing after it checks them again. A panic after `read` names the check that
-   makes it impossible.
-4. **Typed and functional.** Records are plain structs and enums with public fields; computations are functions of
+3. **Check a value once, where it is made, and trust it afterwards.** A tree is made in one place, `reading::tree`,
+   from a store's reading at an instant; it checks names, ranges, kinds, references, loops and the goal, and nothing
+   after it checks them again. A panic after it names the check that makes it impossible. `store::write` appends a
+   record only when every reading from the record's instant on still builds, so the same checks hold where a record
+   is written.
+4. **Records live in the store, and only commands write them.** Each command appends one event under its writer's
+   actor; no file format stands beside the store, and no record has a field for its author. The schema is declared in
+   `core/src/schema.rs`, and its name is pinned by a law test: changing an event's fields would leave stores already
+   written unreadable, so a new kind of data is a new event, and the old events stay as they are. Prodrome's crates are
+   pinned at one exact version.
+5. **Typed and functional.** Records are plain structs and enums with public fields; computations are functions of
    them. No trait objects or builders where a function will do.
-5. **Keep it simple.** Inline a one-line helper that has one caller. Do not add a parameter that no caller sets.
+6. **Keep it simple.** Inline a one-line helper that has one caller. Do not add a parameter that no caller sets.
    Delete dead code. Add a dependency only for what the standard library and Prodrome do not give.
-6. **Few tests: golden runs and laws.** A test states one law (a run counts once in each direction; a ratio of 1
+7. **Few tests: golden runs and laws.** A test states one law (a run counts once in each direction; a ratio of 1
    moves nothing; the parent interval contains every consistent assignment; the likelihood words partition [0, 1]) or
    guards one bug that nothing else would catch. Loop over the cases inside the test and name the case in the assert
-   message. `cli/tests/golden.rs` runs the worked example; when an output is meant to change, write the new output to
-   `examples/heat_pump.out` in the same commit as the change, and the design note's numbers with it.
-7. **Docs give the contract; comments say why.** Put a doc comment on every public item. Never write history ("now",
+   message. `cli/tests/golden.rs` runs the worked example, `examples/heat_pump.console`, a script of commands with
+   explicit instants and the outputs they print, against a scratch store. When an output is meant to change, write
+   the new output into the script in the same commit as the change, and the design note's numbers with it.
+8. **Docs give the contract; comments say why.** Put a doc comment on every public item. Never write history ("now",
    "used to") in either.
 
 ## Rules for the numbers
@@ -54,8 +62,11 @@ These are what the design note argues for. Change one only together with the not
 5. **Report on the established scales.** Belief in the IPCC's seven core likelihood words with its probability, and
    confidence in its five words, computed by GRADE's rules as the note maps them. A parent reports the Fréchet
    interval, and a point only where its parts' correlation is marked.
-6. **No back-filling.** A prediction registered without probabilities keeps its coarse ratio; its probabilities are
-   never written after the outcome.
+6. **No back-filling.** A prediction registered without probabilities is recalled with its outcome and its coarse
+   ratio; its probabilities are never written after the outcome, and the store refuses a second outcome.
+7. **Belief is computed in the reading, never stored.** A number written only because other events were written goes
+   stale. Where another store needs a claim's price, write an assessment that rests on the evidence it read and names
+   the tool's version (the design note's "Records in a store").
 
 ## Writing
 

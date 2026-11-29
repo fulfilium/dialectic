@@ -6,17 +6,25 @@ use std::fmt;
 /// The ratios of the coarse scale, from strongest against to strongest for. `Step(k)` is `RATIOS[k + 4]`.
 pub const RATIOS: [f64; 9] = [1.0 / 100.0, 1.0 / 20.0, 1.0 / 5.0, 1.0 / 2.0, 1.0, 2.0, 5.0, 20.0, 100.0];
 
+/// The ratios as they are written, in a command and in a stored record: `LABELS[k]` names `RATIOS[k]`.
+pub const LABELS: [&str; 9] = ["1/100", "1/20", "1/5", "1/2", "1", "2", "5", "20", "100"];
+
 /// A step of the coarse ratio scale: 0 is a ratio of 1, 4 is 100 and -4 is 1/100.
 ///
-/// A ratio typed by hand must be one of these. A ratio the tool computes from two registered probabilities is rounded
-/// to the nearest step in log space, against false precision.
+/// A ratio typed by hand must be one of these, written as in [`LABELS`]. A ratio the tool computes from two registered
+/// probabilities is rounded to the nearest step in log space, against false precision.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Step(i8);
 
 impl Step {
-    /// The step whose ratio is `ratio`, for a ratio typed by hand; `None` when it is off the scale.
-    pub fn typed(ratio: f64) -> Option<Step> {
-        (-4..=4).map(Step).find(|s| (s.ratio() / ratio - 1.0).abs() < 1e-9)
+    /// The step written `label`, one of [`LABELS`].
+    pub fn written(label: &str) -> Option<Step> {
+        LABELS.iter().position(|l| *l == label).map(|k| Step(k as i8 - 4))
+    }
+
+    /// How the step is written.
+    pub fn label(self) -> &'static str {
+        LABELS[(self.0 + 4) as usize]
     }
 
     /// The step nearest to `ratio` in log space. A ratio beyond 100 or below 1/100 takes the end of the scale.

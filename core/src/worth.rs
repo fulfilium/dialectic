@@ -10,54 +10,72 @@
 
 use std::collections::BTreeMap;
 
-use prodrome_fpl::fpl::{Env, FplError, Instant, fulfillment, link, mk_conj, mk_flat, mk_gate, mk_importance};
+use prodrome_fpl::fpl::{
+    Env, FplError, Instant, fulfillment, link, mk_conj, mk_flat, mk_gate, mk_importance, mk_least,
+};
 use prodrome_term::term::Term;
 
 use crate::bounds::beliefs;
-use crate::record::Tree;
+use crate::record::{Rule, Tree};
 
 /// The complement 1 - x of a term, as Prodrome's `Gate(x, Flat(0))`.
 pub fn not(term: Term) -> Result<Term, FplError> {
     mk_gate(term, mk_flat(0.0)?)
 }
 
-/// The value of a term that holds no `Ref` once `deliveries` are bound, each name to a constant.
+/// A goal over `parts`: "all" is the least of them without an exponent and their power mean with one (p in [-32, 0]);
+/// "any" is the complement of "all" over their complements.
 ///
-/// Every term here is built of constants, so the instant it is read at does not matter.
-pub fn value(term: &Term, deliveries: &BTreeMap<String, f64>) -> f64 {
+/// # Errors
+///
+/// No parts, or an exponent outside [-32, 0].
+pub fn goal(rule: Rule, parts: Vec<Term>, p: Option<f64>) -> Result<Term, FplError> {
+    let mean = |terms: Vec<Term>| match p {
+        None => mk_least(terms),
+        Some(p) => mk_conj(terms, p),
+    };
+    match rule {
+        Rule::All => mean(parts),
+        Rule::Any => not(mean(parts.into_iter().map(not).collect::<Result<Vec<_>, _>>()?)?),
+    }
+}
+
+/// The value at `at` of a term whose every `Ref` names one of `deliveries`, each bound to that constant.
+pub fn value(term: &Term, deliveries: &BTreeMap<String, f64>, at: Instant) -> f64 {
     let specs: BTreeMap<String, Term> = deliveries
         .iter()
         .map(|(name, d)| (name.clone(), mk_flat(d.clamp(0.0, 1.0)).expect("a clamped delivery is in [0, 1]")))
         .collect();
-    let closed = link(term, &specs).expect("`read` checked that the goal names only claims that deliver");
-    fulfillment(&closed, Instant::default(), &Env::new()).expect("a term of constants has a value")
+    let closed = link(term, &specs).expect("the reading checked that the goal names only claims that deliver");
+    fulfillment(&closed, at, &Env::new()).expect("a term of constants has a value")
 }
 
-/// Each delivering claim's expected delivery, with the claims in `fixed` held at the given belief.
+/// Each claim the goal names, with its expected delivery: the claims in `fixed` held at the given belief.
 pub fn expected(tree: &Tree, fixed: &BTreeMap<&str, f64>) -> BTreeMap<String, f64> {
     let known = beliefs(tree, fixed);
     tree.delivers
         .iter()
         .map(|(name, d)| {
-            let p = known[name].point.expect("`read` checked that the goal names only claims with a point belief");
+            let p = known[name].point.expect("the reading checked that the goal names only claims with a point belief");
             (name.clone(), p * d)
         })
         .collect()
 }
 
 /// How much a claim's holding adds to the goal, every claim it does not decide at its own belief. Zero for a claim
-/// the goal does not reach.
+/// the goal does not reach, and in a tree with no goal.
 pub fn usefulness(tree: &Tree, name: &str) -> f64 {
-    let at = |p: f64| value(&tree.goal, &expected(tree, &BTreeMap::from([(name, p)])));
+    let Some(goal) = &tree.goal else { return 0.0 };
+    let at = |p: f64| value(goal, &expected(tree, &BTreeMap::from([(name, p)])), tree.at);
     at(1.0) - at(0.0)
 }
 
-/// The price of a test: `1 - u m`, written as the term `Not(Importance(2, Conj([u, m], 0)))`, since the product of two
-/// numbers is the square of their geometric mean. Prodrome's mean reads a member below 0.001 as 0.001, so a test that
-/// cannot move the belief costs at least 0.999 and never quite 1.
-pub fn price(usefulness: f64, movement: f64) -> f64 {
+/// The price at `at` of a test: `1 - u m`, written as the term `Not(Importance(2, Conj([u, m], 0)))`, since the
+/// product of two numbers is the square of their geometric mean. Prodrome's mean reads a member below 0.001 as 0.001,
+/// so a test that cannot move the belief costs at least 0.999 and never quite 1.
+pub fn price(usefulness: f64, movement: f64, at: Instant) -> f64 {
     let term = || -> Result<Term, FplError> {
         not(mk_importance(2.0, mk_conj(vec![mk_flat(usefulness.clamp(0.0, 1.0))?, mk_flat(movement)?], 0.0)?)?)
     };
-    value(&term().expect("a usefulness and a movement are in [0, 1]"), &BTreeMap::new())
+    value(&term().expect("a usefulness and a movement are in [0, 1]"), &BTreeMap::new(), at)
 }

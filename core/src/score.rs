@@ -2,11 +2,11 @@
 //! outcome (docs/design.typ, "Scored forecasting").
 //!
 //! The forecast is P(held) = p P(held | claim) + (1 - p) P(held | rival), with p the claim's belief from the evidence
-//! recorded before the prediction. The bar is the base rate: the share of all read predictions that held, stated or
-//! not, as a constant forecast.
+//! read before the prediction was registered: the store's history says which came first. The bar is the base rate: the
+//! share of all read predictions that held, stated or not, as a constant forecast.
 
-use crate::belief::belief;
-use crate::record::{Forecast, Kind, Outcome, Source, Tree};
+use crate::belief::{belief, ratio};
+use crate::record::{Evidence, Forecast, Kind, Outcome, Source, Tree};
 
 /// One outcome of a stated prediction, with the forecast its registrant made.
 #[derive(Clone, Debug, PartialEq)]
@@ -31,7 +31,7 @@ pub fn brier(forecast: f64, held: bool) -> f64 {
 /// Whether each read run of a prediction held: a line read as a whole is one run.
 fn outcomes(outcome: Outcome) -> Vec<bool> {
     match outcome {
-        Outcome::Open => vec![],
+        Outcome::Open | Outcome::Contested => vec![],
         Outcome::Held => vec![true],
         Outcome::Failed => vec![false],
         Outcome::Runs { held, failed } => {
@@ -40,19 +40,21 @@ fn outcomes(outcome: Outcome) -> Vec<bool> {
     }
 }
 
-/// The scored outcomes of every stated prediction in the tree, in the order recorded.
+/// The scored outcomes of every stated prediction in the tree, by claim and by name.
 pub fn scored(tree: &Tree) -> Vec<Scored> {
     let mut all = Vec::new();
     for (claim, c) in &tree.claims {
         let Kind::Leaf(leaf) = &c.kind else { continue };
-        for (i, e) in leaf.evidence.iter().enumerate() {
+        for e in &leaf.evidence {
             let Source::Prediction(prediction) = &e.source else {
                 continue;
             };
             let Forecast::Stated { held_if_claim, held_if_rival } = prediction.forecast else {
                 continue;
             };
-            let p = belief(leaf.prior.p, &leaf.evidence[..i]);
+            let before: Vec<Evidence> =
+                leaf.evidence.iter().filter(|b| ratio(b).is_some() && b.at < prediction.registered).cloned().collect();
+            let p = belief(leaf.prior.p, &before);
             let forecast = p * held_if_claim + (1.0 - p) * held_if_rival;
             for held in outcomes(prediction.outcome) {
                 all.push(Scored { claim: claim.clone(), id: e.id.clone(), by: prediction.by.clone(), forecast, held });

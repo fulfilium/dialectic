@@ -149,7 +149,7 @@ pub fn confidence(tree: &Tree, name: &str) -> Confidence {
     match &tree.claims[name].kind {
         Kind::Leaf(leaf) => grade(leaf).confidence(),
         Kind::Parent(parent) => {
-            parent.parts.iter().map(|p| confidence(tree, p)).min().expect("`read` refuses a parent without parts")
+            parent.parts.iter().map(|p| confidence(tree, p)).min().expect("the reading refuses a parent without parts")
         }
     }
 }

@@ -1,0 +1,120 @@
+# An invented question: can a controller for a home heat pump be learned that keeps the home as warm as the stock
+# thermostat and uses less energy? Each record is written by one command, under its writer's actor and at an explicit
+# instant, into the store `heat-pump`; then `show`, `tests` and `score` read the store (docs/design.typ).
+#
+# `cli/tests/golden.rs` runs every command below in order in a fresh directory. A line that begins with `$ ` is a
+# command, and a line that ends with ` \` goes on to the next. The lines after a command are its output, and the
+# command must print exactly them. A command shown with no output must succeed: a write prints the name of its new
+# object, which differs in every new store. Lines that begin with `#` are comments.
+
+# The store, and its writers: `lead` and `engineer` are people, and `assistant` is an agent.
+$ dialectic init heat-pump
+
+# The claims, each with its prior, the reason for it, the cells of its scope and the rivals its tests name.
+$ dialectic claim saves_energy --store heat-pump --actor lead --at 2026-09-01T09:00:00 \
+    --says "the learned controller uses less energy than the stock thermostat at equal comfort" \
+    --prior 0.3 --why "the one study found was in another climate" \
+    --cell mild --cell cold --cell hot --rival "the savings come from a lower set point" --delivers 0.8
+$ dialectic claim trains_in_an_hour --store heat-pump --actor lead --at 2026-09-01T09:05:00 \
+    --says "a controller trains in under an hour of computing" \
+    --prior 0.4 --why "similar controllers trained in one to three hours" \
+    --cell simulated --rival "a lucky seed" --delivers 1
+$ dialectic claim few_real_days --store heat-pump --actor lead --at 2026-09-01T09:10:00 \
+    --says "fewer than thirty days in the real house are enough" \
+    --prior 0.6 --why "the simulated houses were fitted to this house's first week" \
+    --cell real --rival "the first week was unusually mild" --delivers 0.7
+$ dialectic compose worth_it --store heat-pump --actor lead --at 2026-09-01T09:15:00 \
+    --says "the controller is worth deploying" \
+    --rule all --part saves_energy --part trains_in_an_hour --part few_real_days
+$ dialectic goal heat_pump --store heat-pump --actor lead --at 2026-09-01T09:20:00 \
+    --rule all --part saves_energy --part trains_in_an_hour --part few_real_days
+
+# Two predictions on the energy claim, registered before the runs they read. A: at least 10% less energy at equal
+# comfort; its ratio, 0.8 / 0.3, rounds to 2. B: no more energy than the control; the rival passes it too.
+$ dialectic predict A --store heat-pump --actor lead --at 2026-09-02T10:00:00 \
+    --claim saves_energy --cell mild --group mild-runs --seeds 4 \
+    --rival "the savings come from a lower set point" --held-if-claim 0.8 --held-if-rival 0.3
+$ dialectic predict B --store heat-pump --actor engineer --at 2026-09-02T10:30:00 \
+    --claim saves_energy --cell mild --group mild-runs --seeds 4 \
+    --rival "the savings come from a lower set point" --held-if-claim 0.9 --held-if-rival 0.85
+
+# The runs, launched after both registrations: the run's record names their objects.
+$ dialectic run mild-1 --store heat-pump --actor engineer --at 2026-09-03T08:00:00 \
+    --group mild-runs --test A --test B --command "train --climate mild --seeds 4"
+
+# Both held. An outcome is written once: the phase only climbs, so the store refuses a second one.
+$ dialectic outcome A held --store heat-pump --actor lead --at 2026-09-10T09:00:00
+$ dialectic outcome B held --store heat-pump --actor engineer --at 2026-09-10T09:30:00
+$ dialectic outcome A failed --store heat-pump --actor engineer --at 2026-09-11T09:00:00
+dialectic outcome: phase: a write to an inflationary register must not fall below the reading it supersedes
+
+# A study in a cold climate found a ratio of 5 there; read into the mild climate, it moves one step toward 1.
+$ dialectic paper study --store heat-pump --actor lead --at 2026-09-12T09:00:00 \
+    --claim saves_energy --cell mild --group study --ratio 5 --scope near
+
+# Two tests of the hour claim, still open: a strong one that the rival rarely passes, and a weak one.
+$ dialectic predict strong --store heat-pump --actor engineer --at 2026-09-15T09:00:00 \
+    --claim trains_in_an_hour --cell simulated --group hour-runs --seeds 4 \
+    --rival "a lucky seed" --held-if-claim 0.9 --held-if-rival 0.2
+$ dialectic predict weak --store heat-pump --actor engineer --at 2026-09-15T09:05:00 \
+    --claim trains_in_an_hour --cell simulated --group hour-runs --seeds 4 \
+    --rival "a lucky seed" --held-if-claim 0.9 --held-if-rival 0.8
+
+# A pilot registered before probabilities were asked for. It failed, and its outcome as read carries the coarse ratio
+# 1/2. It is recorded with that outcome and ratio, counts toward the base rate, and has no forecast to score.
+$ dialectic recall pilot --store heat-pump --actor lead --at 2026-09-16T09:00:00 \
+    --claim few_real_days --cell real --group pilot-week \
+    --rival "the first week was unusually mild" --ratio 1/2 --outcome failed
+
+# What the records say now. The energy claim started at 0.3; prediction A and the study raised it, and B moved
+# nothing. Its generality is lower than its belief, because one of its three climates was tested.
+$ dialectic show --store heat-pump
+read at 2026-09-16T09:00:00, trusting every writer
+claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
+few_real_days        0.429            about as likely as not  0.543      1/1    very low    0.400       low -imprecision
+saves_energy         0.632            about as likely as not  0.411      1/3    medium      0.300       high -indirectness
+trains_in_an_hour    0.400            about as likely as not  0.400      0/1    very low    0.300       low -imprecision
+worth_it             [0.000, 0.400]   -                       -          -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
+goal at the expected deliveries: 0.300
+$ dialectic tests --store heat-pump
+read at 2026-09-16T09:00:00, trusting every writer
+price  movement  usefulness  claim                prediction   P(h|H)   P(h|R)   rival
+0.899  0.336     0.300       trains_in_an_hour    strong       0.90     0.20     a lucky seed
+0.986  0.048     0.300       trains_in_an_hour    weak         0.90     0.80     a lucky seed
+
+# Each forecast is made from the evidence read before its registration: both A and B from the prior alone.
+$ dialectic score --store heat-pump
+read at 2026-09-16T09:00:00, trusting every writer
+registrant           outcomes  brier
+engineer             1         0.018
+lead                 1         0.302
+base rate            3         0.222   (a constant forecast of 0.667: the bar to beat)
+
+# What was believed before the study was cited: a reading at an earlier instant.
+$ dialectic show --store heat-pump --at 2026-09-11T00:00:00
+read at 2026-09-11T00:00:00, trusting every writer
+claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
+few_real_days        0.600            about as likely as not  0.600      0/1    very low    0.369       low -imprecision
+saves_energy         0.462            about as likely as not  0.354      1/3    high        0.400       high
+trains_in_an_hour    0.400            about as likely as not  0.400      0/1    very low    0.369       low -imprecision
+worth_it             [0.000, 0.400]   -                       -          -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
+goal at the expected deliveries: 0.369
+
+# The assistant reads the strong test as held. A reader who does not trust the assistant's results reads the test as
+# open, and sees the reading that trusts every writer where it differs.
+$ dialectic outcome strong held --store heat-pump --actor assistant --at 2026-09-20T09:00:00
+$ dialectic show --store heat-pump --untrusted assistant
+read at 2026-09-16T09:00:00, not trusting assistant
+claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
+few_real_days        0.429            about as likely as not  0.543      1/1    very low    0.400       low -imprecision
+saves_energy         0.632            about as likely as not  0.411      1/3    medium      0.300       high -indirectness
+trains_in_an_hour    0.400            about as likely as not  0.400      0/1    very low    0.300       low -imprecision
+worth_it             [0.000, 0.400]   -                       -          -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
+goal at the expected deliveries: 0.300
+trusting every writer, it reads instead:
+few_real_days        0.429            about as likely as not  0.543      1/1    very low    0.505       low -imprecision
+trains_in_an_hour    0.769            likely                  0.523      1/1    high        0.300       high
+worth_it             [0.000, 0.429]   -                       -          -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
