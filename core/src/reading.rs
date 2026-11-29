@@ -1,0 +1,561 @@
+//! The one place a tree is built: a store's reading at an instant, under a reader's policy, checked once
+//! (docs/design.typ, "Records in a store").
+//!
+//! A command writes a record only when every reading of the store from the record's instant on still builds
+//! (`store::write`), so these checks also hold where a record is written: names, ranges, kinds, references, loops and
+//! the goal. A store can still hold what a command would refuse, when two copies are joined or another program writes
+//! it; then the reading names the first record that fails, and a later write settles it.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+
+use prodrome_dag::dag::Dag;
+use prodrome_dag::fold::{Product, read};
+use prodrome_dag::policy::Policy;
+use prodrome_dag::registers::fold;
+use prodrome_data::event::Envelope;
+use prodrome_data::instant::instant_of;
+use prodrome_data::schema::Schema;
+use prodrome_data::stamp::Stamp;
+use prodrome_declared::{Datum, Declared, Registers};
+use prodrome_fpl::fpl::{Instant, mk_ref, parse_term};
+use prodrome_term::term::{Term, TermF};
+
+use crate::bounds::beliefs;
+use crate::record::{
+    Claim, Concern, Correlation, Evidence, Forecast, Kind, Leaf, Outcome, Parent, Prediction, Prior, Rule, Scope,
+    Source, Tree,
+};
+use crate::scale::Step;
+use crate::schema::declaration;
+
+/// Why a reading does not build, or a record was refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Error(pub String);
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Error {}
+
+fn fail<T>(message: impl Into<String>) -> Result<T, Error> {
+    Err(Error(message.into()))
+}
+
+/// One entity's events as a reading admits them, and its registers.
+struct Entity<'a> {
+    name: &'a str,
+    admitted: Vec<&'a Stamp<Declared>>,
+    registers: Registers<'a>,
+}
+
+impl<'a> Entity<'a> {
+    /// The register's maximal writes.
+    fn reading(&self, register: &str) -> Vec<&'a Stamp<Declared>> {
+        self.registers.reading(declaration().register(register).expect("the schema declares every register named here"))
+    }
+
+    /// The register's one value, and the write that carries it. Two values are a conflict.
+    fn one(&self, register: &str) -> Result<(&'a Datum, &'a Declared), Error> {
+        let slot = declaration().register(register).expect("the schema declares every register named here");
+        match self.reading(register).as_slice() {
+            [stamp] => Ok((stamp.event.written(slot).expect("a register's write carries its value"), &stamp.event)),
+            [] => fail(format!("{}: its {register} is not written in this reading", self.name)),
+            several => {
+                let values: Vec<String> = several
+                    .iter()
+                    .map(|s| format!("{:?} by {}", s.event.written(slot), s.event.actor().as_str()))
+                    .collect();
+                fail(format!(
+                    "{}: its {register} is in conflict ({}); a write that has seen both settles it",
+                    self.name,
+                    values.join(", ")
+                ))
+            }
+        }
+    }
+
+    fn text(&self, register: &str) -> Result<String, Error> {
+        match self.one(register)?.0 {
+            Datum::Text(text) | Datum::Alternative(text) => Ok(text.clone()),
+            other => fail(format!("{}: its {register} is {other:?}, not a text", self.name)),
+        }
+    }
+
+    fn integer(&self, register: &str) -> Result<i64, Error> {
+        match self.one(register)?.0 {
+            Datum::Integer(n) => Ok(*n),
+            other => fail(format!("{}: its {register} is {other:?}, not an integer", self.name)),
+        }
+    }
+
+    /// The union of a set register's maximal values: a set that only grows reads every member written.
+    fn set(&self, register: &str) -> BTreeSet<String> {
+        let slot = declaration().register(register).expect("the schema declares every register named here");
+        self.reading(register)
+            .iter()
+            .filter_map(|s| match s.event.written(slot) {
+                Some(Datum::List(items)) => Some(items),
+                _ => None,
+            })
+            .flatten()
+            .filter_map(|d| match d {
+                Datum::Text(text) | Datum::Alternative(text) => Some(text.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// A share in thousandths as a number in [0, 1], refused outside (0, 1) where `open`, and outside [0, 1] otherwise.
+    fn share(&self, register: &str, open: bool) -> Result<f64, Error> {
+        let n = self.integer(register)?;
+        let inside = if open { n > 0 && n < 1000 } else { (0..=1000).contains(&n) };
+        if !inside {
+            let range = if open { "strictly between 0 and 1000" } else { "from 0 to 1000" };
+            return fail(format!("{}: its {register} is {n} thousandths; it must lie {range}", self.name));
+        }
+        Ok(n as f64 / 1000.0)
+    }
+
+    fn concerns(&self) -> Result<Vec<Concern>, Error> {
+        self.set("concerns")
+            .iter()
+            .map(|c| match c.as_str() {
+                "asymmetric" => Ok(Concern::Asymmetric),
+                "selective" => Ok(Concern::Selective),
+                other => fail(format!("{}: concern {other:?} is not asymmetric or selective", self.name)),
+            })
+            .collect()
+    }
+
+    fn step(&self) -> Result<Step, Error> {
+        let label = self.text("ratio")?;
+        Step::written(&label).ok_or_else(|| Error(format!("{}: ratio {label:?} is off the coarse scale", self.name)))
+    }
+
+    fn seeds(&self) -> Result<u32, Error> {
+        match u32::try_from(self.integer("seeds")?) {
+            Ok(n) if n >= 1 => Ok(n),
+            _ => fail(format!("{}: seeds counts at least one", self.name)),
+        }
+    }
+
+    /// The instant of the latest write among `stamps`.
+    fn latest(stamps: &[&Stamp<Declared>]) -> Instant {
+        stamps.iter().map(|s| instant_of(s.event.at())).max().expect("a reading of a written register has a write")
+    }
+}
+
+/// What one entity contributes to a tree.
+enum Built {
+    Claim(Claim, BTreeSet<String>, f64),
+    Evidence { claim: String, rival: Option<String>, evidence: Evidence },
+    Goal(Term),
+    Nothing,
+}
+
+/// The kinds of entity, each named by the events that write it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Entry {
+    Claim,
+    Parent,
+    Prediction,
+    Reading,
+    Paper,
+    Run,
+    Goal,
+}
+
+fn entry(constructor: &str) -> Entry {
+    match constructor {
+        "Claimed" => Entry::Claim,
+        "Composed" => Entry::Parent,
+        "Predicted" | "Recalled" | "Settled" | "Counted" => Entry::Prediction,
+        "Observed" => Entry::Reading,
+        "Cited" => Entry::Paper,
+        "Launched" => Entry::Run,
+        "Aimed" => Entry::Goal,
+        other => unreachable!("the schema has no event {other}"),
+    }
+}
+
+impl fmt::Display for Entry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Entry::Claim => "claim",
+            Entry::Parent => "parent claim",
+            Entry::Prediction => "prediction",
+            Entry::Reading => "reading",
+            Entry::Paper => "paper",
+            Entry::Run => "run",
+            Entry::Goal => "goal",
+        })
+    }
+}
+
+/// The tree a store reads at `at` (every write, when `None`) under `policy`, checked.
+///
+/// # Errors
+///
+/// An entity written as two kinds; a claim name that is not a Prodrome todo id; a prior, a probability or a delivery
+/// out of range; a leaf with no cells; a prediction registered twice, or whose phase its event may not write; an
+/// outcome over runs without stated probabilities; evidence on a claim that is not a leaf, or a rival the claim does
+/// not name; a run that names an object which is not a registration in its group; parts that name an unknown claim or
+/// loop; two goals; a goal that names an unknown claim, one that delivers nothing, or one whose belief is only an
+/// interval; a register in conflict.
+pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Declared>) -> Result<Tree, Error> {
+    let nodes = dag.nodes().map_err(|e| Error(e.to_string()))?;
+    let folded = fold(&nodes);
+    let mut claims = BTreeMap::new();
+    let mut rivals = BTreeMap::new();
+    let mut delivery = BTreeMap::new();
+    let mut evidence = Vec::new();
+    let mut goals = Vec::new();
+    let mut latest = None;
+    for (key, stream) in folded.entities() {
+        let admitted: Vec<&Stamp<Declared>> = stream
+            .iter()
+            .filter(|s| at.is_none_or(|t| instant_of(s.event.at()) <= t) && policy.standing(&s.name, &s.event).binds())
+            .collect();
+        let Some(first) = admitted.first() else { continue };
+        latest = latest.max(Some(Entity::latest(&admitted)));
+        let kind = entry(first.event.constructor());
+        let name = key.as_ref();
+        if let Some(other) = admitted.iter().find(|s| entry(s.event.constructor()) != kind) {
+            return fail(format!(
+                "{name}: written as a {kind} and as a {}; a name is one kind of record",
+                entry(other.event.constructor())
+            ));
+        }
+        let entity = Entity { name, admitted, registers: read(stream, at, policy) };
+        match build(&entity, kind, dag)? {
+            Built::Claim(claim, claim_rivals, delivers) => {
+                mk_ref(name.to_owned()).map_err(|e| Error(format!("{name}: {}", e.0)))?;
+                rivals.insert(name.to_owned(), claim_rivals);
+                delivery.insert(name.to_owned(), delivers);
+                claims.insert(name.to_owned(), claim);
+            }
+            Built::Evidence { claim, rival, evidence: e } => evidence.push((claim, rival, e)),
+            Built::Goal(term) => goals.push((name.to_owned(), term)),
+            Built::Nothing => {}
+        }
+    }
+    for (claim, rival, e) in evidence {
+        let Some(Claim { kind: Kind::Leaf(leaf), .. }) = claims.get_mut(&claim) else {
+            return fail(format!("{}: it bears on {claim}, which is not a claim tested directly", e.id));
+        };
+        if let Some(rival) = rival.filter(|r| !rivals[&claim].contains(r)) {
+            return fail(format!("{}: its rival {rival:?} is not one of {claim}'s rivals", e.id));
+        }
+        leaf.evidence.push(e);
+    }
+    check_parts(&claims)?;
+    let (delivers, goal) = match goals.as_slice() {
+        [] => (BTreeMap::new(), None),
+        [(name, term)] => (goal(name, term, &claims, &delivery)?, Some(term.clone())),
+        [(a, _), (b, _), ..] => return fail(format!("{a} and {b} are both goals; a store has one")),
+    };
+    let tree = Tree { at: at.or(latest).unwrap_or(Instant::MIN), claims, delivers, goal };
+    let known = beliefs(&tree, &BTreeMap::new());
+    if let Some(name) = tree.delivers.keys().find(|name| known[*name].point.is_none()) {
+        return fail(format!(
+            "{name}: the goal names it, but its belief is only an interval; mark its parts' correlation"
+        ));
+    }
+    Ok(tree)
+}
+
+fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built, Error> {
+    let name = entity.name;
+    Ok(match kind {
+        Entry::Claim => {
+            let (_, prior_by) = entity.one("prior")?;
+            let cells: Vec<String> = entity.set("cells").into_iter().collect();
+            if cells.is_empty() {
+                return fail(format!("{name}: a claim tested directly needs the cells of its scope"));
+            }
+            let prior = Prior {
+                p: entity.share("prior", true)?,
+                by: prior_by.actor().as_str().to_owned(),
+                why: entity.text("why")?,
+            };
+            Built::Claim(
+                Claim { says: entity.text("says")?, kind: Kind::Leaf(Leaf { prior, cells, evidence: Vec::new() }) },
+                entity.set("rivals"),
+                entity.share("delivers", false)?,
+            )
+        }
+        Entry::Parent => {
+            let rule = match entity.text("rule")?.as_str() {
+                "all" => Rule::All,
+                "any" => Rule::Any,
+                other => unreachable!("the schema's rule has no alternative {other}"),
+            };
+            let correlation = match entity.text("correlation")?.as_str() {
+                "unmarked" => Correlation::Unmarked,
+                "independent" => Correlation::Independent,
+                "correlated" => Correlation::Correlated,
+                other => unreachable!("the schema's correlation has no alternative {other}"),
+            };
+            let parts: Vec<String> = match entity.one("parts")?.0 {
+                Datum::List(items) => items
+                    .iter()
+                    .filter_map(|d| match d {
+                        Datum::Text(t) => Some(t.clone()),
+                        _ => None,
+                    })
+                    .collect(),
+                other => return fail(format!("{name}: its parts are {other:?}, not a list")),
+            };
+            if parts.is_empty() || parts.iter().any(|p| p == name) {
+                return fail(format!("{name}: a parent needs parts other than itself"));
+            }
+            Built::Claim(
+                Claim { says: entity.text("says")?, kind: Kind::Parent(Parent { rule, parts, correlation }) },
+                BTreeSet::new(),
+                entity.share("delivers", false)?,
+            )
+        }
+        Entry::Prediction => prediction(entity)?,
+        Entry::Reading | Entry::Paper => {
+            let source = match kind {
+                Entry::Paper => Source::Paper(
+                    entity.step()?,
+                    match entity.text("scope")?.as_str() {
+                        "same" => Scope::Same,
+                        "near" => Scope::Near,
+                        "far" => Scope::Far,
+                        other => unreachable!("the schema's scope has no alternative {other}"),
+                    },
+                ),
+                _ => Source::Reading(entity.step()?),
+            };
+            Built::Evidence {
+                claim: entity.text("claim")?,
+                rival: None,
+                evidence: Evidence {
+                    id: name.to_owned(),
+                    at: Entity::latest(&entity.reading("ratio")),
+                    cell: entity.text("cell")?,
+                    group: entity.text("group")?,
+                    units: entity.seeds()?,
+                    concerns: entity.concerns()?,
+                    source,
+                },
+            }
+        }
+        Entry::Run => {
+            let group = entity.text("group")?;
+            let Datum::List(tests) = entity.one("tests")?.0 else {
+                return fail(format!("{name}: its tests are not a list"));
+            };
+            let slot = declaration().register("group").expect("the schema declares it");
+            for test in tests {
+                let registration = match test {
+                    Datum::Reference(hash) => dag.get(hash),
+                    _ => None,
+                };
+                let tested = match registration {
+                    Some(Envelope::Change(change)) if change.event.constructor() == "Predicted" => {
+                        change.event.written(slot)
+                    }
+                    _ => return fail(format!("{name}: it tests {test:?}, which is not a registered prediction here")),
+                };
+                if tested != Some(&Datum::Text(group.clone())) {
+                    return fail(format!("{name}: it runs the group {group}, and tests a prediction of another group"));
+                }
+            }
+            Built::Nothing
+        }
+        Entry::Goal => {
+            let text = entity.text("term")?;
+            Built::Goal(parse_term(&text).map_err(|e| Error(format!("{name}: its term does not parse: {}", e.0)))?)
+        }
+    })
+}
+
+/// A prediction: its one registration, the phase its outcome reached, and what it bears on.
+fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
+    let name = entity.name;
+    let phase = declaration().register("phase").expect("the schema declares it");
+    for stamp in &entity.admitted {
+        let written = match stamp.event.written(phase) {
+            Some(Datum::Alternative(p)) => p.as_str(),
+            _ => "",
+        };
+        let allowed: &[&str] = match stamp.event.constructor() {
+            "Predicted" => &["registered"],
+            "Counted" => &["counted"],
+            _ => &["held", "failed"],
+        };
+        if !allowed.contains(&written) {
+            return fail(format!("{name}: a {} may not write the phase {written:?}", stamp.event.constructor()));
+        }
+    }
+    // Twins, one event written over two histories, are one registration.
+    let mut registrations: Vec<&Declared> = Vec::new();
+    for event in entity.admitted.iter().map(|s| &*s.event) {
+        if matches!(event.constructor(), "Predicted" | "Recalled") && !registrations.contains(&event) {
+            registrations.push(event);
+        }
+    }
+    let registration = match registrations.as_slice() {
+        // An outcome whose registration does not bind in this reading is left out of it.
+        [] => return Ok(Built::Nothing),
+        [one] => *one,
+        _ => return fail(format!("{name}: registered twice; a changed line is a new prediction")),
+    };
+    let field = |register: &str| {
+        registration.written(declaration().register(register).expect("the schema declares it")).cloned()
+    };
+    let integer = |register: &str| match field(register) {
+        Some(Datum::Integer(n)) => n,
+        _ => unreachable!("the schema types {register} as an integer"),
+    };
+    let text = |register: &str| match field(register) {
+        Some(Datum::Text(t) | Datum::Alternative(t)) => t,
+        _ => unreachable!("the schema types {register} as a text"),
+    };
+    let probability = |register: &str| {
+        let n = integer(register);
+        if n > 0 && n < 1000 {
+            Ok(n as f64 / 1000.0)
+        } else {
+            fail(format!("{name}: its {register} is {n} thousandths; it must lie strictly between 0 and 1000"))
+        }
+    };
+    let forecast = match registration.constructor() {
+        "Predicted" => Forecast::Stated {
+            held_if_claim: probability("held_if_claim")?,
+            held_if_rival: probability("held_if_rival")?,
+        },
+        _ => Forecast::Unstated(
+            Step::written(&text("ratio")).ok_or_else(|| Error(format!("{name}: its ratio is off the coarse scale")))?,
+        ),
+    };
+    let registered = instant_of(registration.at());
+    let reached = entity.reading("phase");
+    let phases: BTreeSet<&str> = reached
+        .iter()
+        .filter_map(|s| match s.event.written(phase) {
+            Some(Datum::Alternative(p)) => Some(p.as_str()),
+            _ => None,
+        })
+        .collect();
+    let outcome = match phases.iter().copied().collect::<Vec<_>>().as_slice() {
+        ["registered"] => Outcome::Open,
+        ["held"] => Outcome::Held,
+        ["failed"] => Outcome::Failed,
+        ["counted"] => {
+            let count = |register: &str| {
+                u32::try_from(entity.integer(register)?)
+                    .map_err(|_| Error(format!("{name}: its {register} is not a count")))
+            };
+            let (held, failed) = (count("runs_held")?, count("runs_failed")?);
+            if held + failed == 0 {
+                return fail(format!("{name}: an outcome over runs counts at least one run"));
+            }
+            if matches!(forecast, Forecast::Unstated(_)) {
+                return fail(format!("{name}: an exact ratio over runs needs the two registered probabilities"));
+            }
+            Outcome::Runs { held, failed }
+        }
+        _ => Outcome::Contested,
+    };
+    let units = match outcome {
+        Outcome::Runs { held, failed } => held + failed,
+        _ => match u32::try_from(integer("seeds")) {
+            Ok(n) if n >= 1 => n,
+            _ => return fail(format!("{name}: seeds counts at least one")),
+        },
+    };
+    Ok(Built::Evidence {
+        claim: text("claim"),
+        rival: Some(text("rival")),
+        evidence: Evidence {
+            id: name.to_owned(),
+            at: match outcome {
+                Outcome::Open => registered,
+                _ => Entity::latest(&reached),
+            },
+            cell: text("cell"),
+            group: text("group"),
+            units,
+            concerns: entity.concerns()?,
+            source: Source::Prediction(Prediction {
+                by: registration.actor().as_str().to_owned(),
+                registered,
+                rival: text("rival"),
+                forecast,
+                outcome,
+            }),
+        },
+    })
+}
+
+/// The claims a goal names, each with what it delivers. A goal names claims of this store that deliver something.
+fn goal(
+    name: &str,
+    term: &Term,
+    claims: &BTreeMap<String, Claim>,
+    delivery: &BTreeMap<String, f64>,
+) -> Result<BTreeMap<String, f64>, Error> {
+    let refs: Vec<Option<String>> = term.cata(|layer| match layer {
+        TermF::Ref { store: None, entity } => vec![Some(entity)],
+        TermF::Ref { store: Some(_), .. } => vec![None],
+        other => other.children().into_iter().flatten().cloned().collect(),
+    });
+    let mut delivers = BTreeMap::new();
+    for r in refs {
+        let Some(claim) = r else {
+            return fail(format!("{name}: the goal refers to another store's item; it names claims of this one"));
+        };
+        if !claims.contains_key(&claim) {
+            return fail(format!("{name}: the goal names {claim}, which is not a claim"));
+        }
+        if delivery[&claim] == 0.0 {
+            return fail(format!("{name}: the goal names {claim}, which delivers nothing to it"));
+        }
+        delivers.insert(claim.clone(), delivery[&claim]);
+    }
+    Ok(delivers)
+}
+
+/// Refuses parts that name unknown claims, and parts that loop.
+fn check_parts(claims: &BTreeMap<String, Claim>) -> Result<(), Error> {
+    fn walk<'a>(
+        claims: &'a BTreeMap<String, Claim>,
+        name: &'a str,
+        path: &mut Vec<&'a str>,
+        done: &mut BTreeSet<&'a str>,
+    ) -> Result<(), Error> {
+        if done.contains(name) {
+            return Ok(());
+        }
+        if path.contains(&name) {
+            return fail(format!("the parts loop: {} -> {name}", path.join(" -> ")));
+        }
+        let Kind::Parent(parent) = &claims[name].kind else {
+            done.insert(name);
+            return Ok(());
+        };
+        path.push(name);
+        for part in &parent.parts {
+            if !claims.contains_key(part) {
+                return fail(format!("{name}: its part {part} is not a claim"));
+            }
+            walk(claims, part, path, done)?;
+        }
+        path.pop();
+        done.insert(name);
+        Ok(())
+    }
+    let mut done = BTreeSet::new();
+    for name in claims.keys() {
+        walk(claims, name, &mut Vec::new(), &mut done)?;
+    }
+    Ok(())
+}

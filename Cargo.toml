@@ -11,9 +11,13 @@ rust-version = "1.85"
 
 [workspace.dependencies]
 dialectic = { path = "core" }
-# The terms of FPL and their evaluator. A goal and a price are Prodrome terms, so that a store can hold them; dialectic
-# computes no power mean of its own.
-prodrome-term = "0.10.2"
-prodrome-fpl = "0.10.2"
-serde = { version = "1", features = ["derive"] }
-toml = "0.8"
+# Prodrome, every crate at one exact version, as Prodrome's README asks, so that they resolve to one build of its
+# data crate. 0.11.0 changes `link` (loops heal, `LinkError` goes); the pin moves with that change (docs/design.typ).
+# The terms of FPL and their evaluator: a goal and a price are Prodrome terms, and dialectic computes no power mean.
+prodrome-term = "=0.10.2"
+prodrome-fpl = "=0.10.2"
+# The store: its events, a schema declared as text, the DAG and its readings, and the store on disk.
+prodrome-data = "=0.10.2"
+prodrome-declared = "=0.10.2"
+prodrome-dag = "=0.10.2"
+prodrome-store = "=0.10.2"

@@ -1,21 +1,25 @@
-//! The records of a tree, as `read` checks them: claims, their priors, their evidence, and the goal (docs/design.typ,
-//! "The kinds of record"). Nothing after `read` checks them again.
+//! A tree: the claims, their priors, their evidence and the goal, as a store reads at one instant (docs/design.typ,
+//! "The kinds of record"). Only `reading::tree` builds one, and it checks what it builds; nothing after it checks
+//! the tree again.
 
 use std::collections::BTreeMap;
 
+use prodrome_fpl::fpl::Instant;
 use prodrome_term::term::Term;
 
 use crate::scale::Step;
 
-/// Claims, what each delivers to the goal if it holds, and the goal over them.
+/// Claims, what each delivers to the goal if it holds, and the goal over them, at one instant.
 #[derive(Clone, Debug)]
 pub struct Tree {
+    /// The instant it was read at: every record in it is dated at or before it, and the goal is valued at it.
+    pub at: Instant,
     /// The claims, by name. A name is a Prodrome todo id, so that the goal can refer to it.
     pub claims: BTreeMap<String, Claim>,
-    /// The fulfillment in [0, 1] that the goal gets from each claim it names, if the claim holds.
+    /// The fulfillment in (0, 1] that the goal gets from each claim it names, if the claim holds.
     pub delivers: BTreeMap<String, f64>,
-    /// The goal: a Prodrome term whose `Ref(name)` leaves read each claim's expected delivery.
-    pub goal: Term,
+    /// The goal, if one is written: a Prodrome term whose `Ref(name)` leaves read each claim's expected delivery.
+    pub goal: Option<Term>,
 }
 
 /// A statement, and what its belief is computed from.
@@ -52,7 +56,7 @@ pub struct Leaf {
 pub struct Prior {
     /// The probability, in (0, 1).
     pub p: f64,
-    /// Who set it.
+    /// Who set it: the actor of the record that wrote it.
     pub by: String,
     /// Why.
     pub why: String,
@@ -94,6 +98,9 @@ pub enum Correlation {
 pub struct Evidence {
     /// The prediction or paper.
     pub id: String,
+    /// The instant of the record its ratio is read from: a prediction's outcome (its registration while it is open),
+    /// or the record of a reading or a paper.
+    pub at: Instant,
     /// The cell of the claim's scope it was measured in, or the cell it is read into for a paper.
     pub cell: String,
     /// The runs it reads. Evidence from one group counts once in each direction.
@@ -120,8 +127,10 @@ pub enum Source {
 /// A prediction registered before its run.
 #[derive(Clone, Debug)]
 pub struct Prediction {
-    /// Who registered it; its forecast is scored under this name.
+    /// Who registered it: the actor of its registration. Its forecast is scored under this name.
     pub by: String,
+    /// The instant of its registration. Its forecast is made from the evidence read before it.
+    pub registered: Instant,
     /// The rival explanation it is tested against.
     pub rival: String,
     /// What it stated about its own diagnostic value.
@@ -161,6 +170,9 @@ pub enum Outcome {
         /// The runs on which it failed.
         failed: u32,
     },
+    /// Two outcomes were written apart, neither seeing the other: held and failed, say, in two copies of a store. A
+    /// phase only climbs, so no later write settles it; it moves nothing and is not scored.
+    Contested,
 }
 
 /// How far a paper's scope is from the claim's.

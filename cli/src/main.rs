@@ -1,57 +1,262 @@
-//! `dialectic COMMAND TREE.toml`: reads a tree and prints what it computes (docs/design.typ).
+//! `dialectic COMMAND`: writes a project's records into a Prodrome store, and prints what a reading of the store
+//! computes (docs/design.typ).
 //!
-//! - `show`: each claim's belief, likelihood word, generality to the next cell, tested cells, confidence and
-//!   usefulness; then the goal as a Prodrome term and its value.
-//! - `tests`: each open prediction with its price, most urgent first.
-//! - `score`: the Brier score of each registrant's stated predictions, beside the base rate's.
+//! - `init DIR` begins a store.
+//! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `observe`, `paper`, `run` and `goal` each append one
+//!   event under `--actor`, dated `--at` (the clock when it is absent), and print the new object's name. A record that
+//!   a reading of the store would refuse is not written.
+//! - `show` prints each claim's belief, likelihood word, generality to the next cell, tested cells, confidence and
+//!   usefulness, then the goal as a Prodrome term and its value; `tests` prints each open prediction with its price,
+//!   most urgent first; `score` prints the Brier score of each registrant's stated predictions, beside the base rate's.
+//!   Each reads the store at `--at` (every write when it is absent). With `--untrusted ACTOR`, it reads that actor's
+//!   results as claims, and after the confirmed reading prints the lines of the reading that trusts every writer where
+//!   the two differ.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::process::ExitCode;
 
 use dialectic::belief::{belief, cell_log_ratios, generality, movement};
 use dialectic::bounds::beliefs;
 use dialectic::grade::{confidence, grade};
-use dialectic::record::{Correlation, Forecast, Kind, Outcome, Rule, Source, Tree};
-use dialectic::scale::Likelihood;
+use dialectic::reading::tree;
+use dialectic::record::{Concern, Correlation, Forecast, Kind, Outcome, Rule, Scope, Source, Tree};
+use dialectic::scale::{Likelihood, Step};
+use dialectic::schema::{On, Record, Verdict, event};
 use dialectic::score::{base_rate, brier, scored};
-use dialectic::worth::{expected, price, usefulness, value};
+use dialectic::store::{self, Trust};
+use dialectic::worth::{expected, goal, price, usefulness, value};
+use prodrome_data::event::Actor;
+use prodrome_fpl::fpl::{Instant, iso, mk_ref, parse_iso};
 
-const USAGE: &str = "usage: dialectic show|tests|score TREE.toml";
+const USAGE: &str = "usage:
+  dialectic init DIR
+  dialectic claim NAME --says TEXT --prior P --why TEXT --cell CELL... [--rival TEXT...] [--delivers D] WRITE
+  dialectic compose NAME --says TEXT --rule all|any --part CLAIM... [--correlation independent|correlated]
+            [--delivers D] WRITE
+  dialectic predict NAME --claim CLAIM --cell CELL --group GROUP [--seeds K] --rival TEXT --held-if-claim P
+            --held-if-rival P WRITE
+  dialectic recall NAME --claim CLAIM --cell CELL --group GROUP [--seeds K] --rival TEXT --ratio R
+            --outcome held|failed [--concern asymmetric|selective...] WRITE
+  dialectic outcome NAME held|failed [--concern ...] WRITE
+  dialectic count NAME --held K --failed K [--concern ...] WRITE
+  dialectic observe NAME --claim CLAIM --cell CELL --group GROUP [--seeds K] --ratio R [--concern ...] WRITE
+  dialectic paper NAME --claim CLAIM --cell CELL --group GROUP [--seeds K] --ratio R --scope same|near|far
+            [--concern ...] WRITE
+  dialectic run NAME --group GROUP --test PREDICTION... --command TEXT WRITE
+  dialectic goal NAME --rule all|any --part CLAIM... [--p P] WRITE
+  dialectic show|tests|score --store DIR [--at INSTANT] [--untrusted ACTOR...]
+where WRITE is --store DIR --actor ACTOR [--at INSTANT]; P and D are numbers in [0, 1] with at most three decimals,
+and R is a ratio of the coarse scale: 1/100, 1/20, 1/5, 1/2, 1, 2, 5, 20 or 100";
 
-fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let [command, path] = args.as_slice() else {
-        eprintln!("{USAGE}");
-        return ExitCode::from(2);
-    };
-    let tree = match std::fs::read_to_string(path)
-        .map_err(|e| e.to_string())
-        .and_then(|text| dialectic::read(&text).map_err(|e| e.to_string()))
-    {
-        Ok(tree) => tree,
-        Err(e) => {
-            eprintln!("{path}: {e}");
-            return ExitCode::FAILURE;
-        }
-    };
-    match command.as_str() {
-        "show" => show(&tree),
-        "tests" => tests(&tree),
-        "score" => score(&tree),
-        _ => {
-            eprintln!("{USAGE}");
-            return ExitCode::from(2);
-        }
-    }
-    ExitCode::SUCCESS
+/// A command's words: its positional arguments, and its flags, each with its values in order.
+struct Args {
+    positional: Vec<String>,
+    flags: BTreeMap<String, Vec<String>>,
 }
 
-fn show(tree: &Tree) {
+impl Args {
+    fn parse(words: &[String]) -> Result<Args, String> {
+        let mut args = Args { positional: Vec::new(), flags: BTreeMap::new() };
+        let mut words = words.iter();
+        while let Some(word) = words.next() {
+            match word.strip_prefix("--") {
+                Some(flag) => {
+                    let value = words.next().ok_or(format!("--{flag} needs a value"))?;
+                    args.flags.entry(flag.to_owned()).or_default().push(value.clone());
+                }
+                None => args.positional.push(word.clone()),
+            }
+        }
+        Ok(args)
+    }
+
+    fn many(&mut self, flag: &str) -> Vec<String> {
+        self.flags.remove(flag).unwrap_or_default()
+    }
+
+    fn maybe(&mut self, flag: &str) -> Result<Option<String>, String> {
+        match self.many(flag).as_slice() {
+            [] => Ok(None),
+            [one] => Ok(Some(one.clone())),
+            _ => Err(format!("--{flag} is given more than once")),
+        }
+    }
+
+    fn need(&mut self, flag: &str) -> Result<String, String> {
+        self.maybe(flag)?.ok_or(format!("--{flag} is needed"))
+    }
+
+    /// Refuses a flag or a word that the command did not read.
+    fn done(self, positional: usize) -> Result<(), String> {
+        if let Some(flag) = self.flags.keys().next() {
+            return Err(format!("--{flag} is not a flag of this command"));
+        }
+        match self.positional.get(positional) {
+            Some(word) => Err(format!("{word:?} is not an argument of this command")),
+            None => Ok(()),
+        }
+    }
+}
+
+/// A number in [0, 1] with at most three decimals, in thousandths.
+fn thousandths(text: &str) -> Result<i64, String> {
+    let refused = || format!("{text} is not a number from 0 to 1 with at most three decimals");
+    let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
+    if whole.is_empty() || fraction.len() > 3 || !(whole.chars().chain(fraction.chars())).all(|c| c.is_ascii_digit()) {
+        return Err(refused());
+    }
+    let n = whole.parse::<i64>().map_err(|_| refused())? * 1000 + format!("{fraction:0<3}").parse::<i64>().unwrap_or(0);
+    if n > 1000 { Err(refused()) } else { Ok(n) }
+}
+
+fn instant(text: &str) -> Result<Instant, String> {
+    parse_iso(text).map_err(|e| e.0)
+}
+
+fn count(flag: &str, text: &str) -> Result<u32, String> {
+    text.parse().map_err(|_| format!("--{flag} {text} is not a count"))
+}
+
+fn ratio(text: &str) -> Result<Step, String> {
+    Step::written(text).ok_or(format!("ratio {text} is not one of 1/100, 1/20, 1/5, 1/2, 1, 2, 5, 20, 100"))
+}
+
+fn concerns(args: &mut Args) -> Result<Vec<Concern>, String> {
+    args.many("concern")
+        .iter()
+        .map(|c| match c.as_str() {
+            "asymmetric" => Ok(Concern::Asymmetric),
+            "selective" => Ok(Concern::Selective),
+            other => Err(format!("concern {other} is not asymmetric or selective")),
+        })
+        .collect()
+}
+
+fn rule(text: &str) -> Result<Rule, String> {
+    match text {
+        "all" => Ok(Rule::All),
+        "any" => Ok(Rule::Any),
+        other => Err(format!("rule {other} is not all or any")),
+    }
+}
+
+fn verdict(text: &str) -> Result<Verdict, String> {
+    match text {
+        "held" => Ok(Verdict::Held),
+        "failed" => Ok(Verdict::Failed),
+        other => Err(format!("outcome {other} is not held or failed")),
+    }
+}
+
+fn on(args: &mut Args) -> Result<On, String> {
+    Ok(On {
+        claim: args.need("claim")?,
+        cell: args.need("cell")?,
+        group: args.need("group")?,
+        seeds: args.maybe("seeds")?.map_or(Ok(1), |s| count("seeds", &s))?,
+    })
+}
+
+/// The record a write command describes.
+fn record(command: &str, args: &mut Args, dag: &store::History) -> Result<Record, String> {
+    Ok(match command {
+        "claim" => Record::Claim {
+            says: args.need("says")?,
+            prior: thousandths(&args.need("prior")?)?,
+            why: args.need("why")?,
+            cells: args.many("cell"),
+            rivals: args.many("rival"),
+            delivers: args.maybe("delivers")?.map_or(Ok(0), |d| thousandths(&d))?,
+        },
+        "compose" => Record::Parent {
+            says: args.need("says")?,
+            rule: rule(&args.need("rule")?)?,
+            parts: args.many("part"),
+            correlation: match args.maybe("correlation")?.as_deref() {
+                None => Correlation::Unmarked,
+                Some("independent") => Correlation::Independent,
+                Some("correlated") => Correlation::Correlated,
+                Some(other) => return Err(format!("correlation {other} is not independent or correlated")),
+            },
+            delivers: args.maybe("delivers")?.map_or(Ok(0), |d| thousandths(&d))?,
+        },
+        "predict" => Record::Prediction {
+            on: on(args)?,
+            rival: args.need("rival")?,
+            held_if_claim: thousandths(&args.need("held-if-claim")?)?,
+            held_if_rival: thousandths(&args.need("held-if-rival")?)?,
+        },
+        "recall" => Record::Recall {
+            on: on(args)?,
+            rival: args.need("rival")?,
+            ratio: ratio(&args.need("ratio")?)?,
+            verdict: verdict(&args.need("outcome")?)?,
+            concerns: concerns(args)?,
+        },
+        "outcome" => {
+            let word = args.positional.get(1).ok_or("an outcome is held or failed")?.clone();
+            args.positional.remove(1);
+            Record::Outcome { verdict: verdict(&word)?, concerns: concerns(args)? }
+        }
+        "count" => Record::Count {
+            held: count("held", &args.need("held")?)?,
+            failed: count("failed", &args.need("failed")?)?,
+            concerns: concerns(args)?,
+        },
+        "observe" => Record::Reading { on: on(args)?, ratio: ratio(&args.need("ratio")?)?, concerns: concerns(args)? },
+        "paper" => Record::Paper {
+            on: on(args)?,
+            ratio: ratio(&args.need("ratio")?)?,
+            scope: match args.need("scope")?.as_str() {
+                "same" => Scope::Same,
+                "near" => Scope::Near,
+                "far" => Scope::Far,
+                other => return Err(format!("scope {other} is not same, near or far")),
+            },
+            concerns: concerns(args)?,
+        },
+        "run" => Record::Run {
+            group: args.need("group")?,
+            tests: args
+                .many("test")
+                .iter()
+                .map(|name| store::registration(dag, name).ok_or(format!("{name} is not a registered prediction")))
+                .collect::<Result<_, _>>()?,
+            command: args.need("command")?,
+        },
+        "goal" => {
+            let parts = args.many("part").into_iter().map(|p| mk_ref(p).map_err(|e| e.0)).collect::<Result<_, _>>()?;
+            let p = args.maybe("p")?.map(|p| p.parse::<f64>().map_err(|_| format!("--p {p} is not a number")));
+            Record::Goal { term: goal(rule(&args.need("rule")?)?, parts, p.transpose()?).map_err(|e| e.0)? }
+        }
+        other => return Err(format!("{other} is not a command\n{USAGE}")),
+    })
+}
+
+/// Appends the record a write command describes, and answers its object's name.
+fn write(command: &str, mut args: Args) -> Result<String, String> {
+    let name = args.positional.first().ok_or(format!("{command} needs the name of its record"))?.clone();
+    let dir = args.need("store")?;
+    let actor = args.need("actor")?;
+    let at = match args.maybe("at")? {
+        Some(text) => instant(&text)?,
+        None => chrono::Local::now().naive_local(),
+    };
+    let s = store::open(&dir);
+    let dag = s.dag().map_err(|e| e.to_string())?;
+    let record = record(command, &mut args, &dag)?;
+    args.done(1)?;
+    let written = store::write(&s, event(&name, at, &actor, &record).map_err(|e| e.0)?).map_err(|e| e.0)?;
+    Ok(written.as_str().to_owned())
+}
+
+fn show(tree: &Tree) -> Vec<String> {
     let known = beliefs(tree, &BTreeMap::new());
-    println!(
+    let mut lines = vec![format!(
         "{:<20} {:<16} {:<23} {:<10} {:<6} {:<11} {:<11} grade",
         "claim", "belief", "likelihood", "next cell", "cells", "confidence", "usefulness"
-    );
+    )];
     for (name, claim) in &tree.claims {
         let interval = known[name];
         let belief = match interval.point {
@@ -78,18 +283,28 @@ fn show(tree: &Tree) {
                 ("-".to_owned(), "-".to_owned(), format!("{rule} of {}, {correlation}", parent.parts.join(", ")))
             }
         };
-        println!(
+        lines.push(format!(
             "{name:<20} {belief:<16} {word:<23} {next:<10} {cells:<6} {:<11} {:<11.3} {notes}",
             confidence(tree, name).to_string(),
             usefulness(tree, name),
-        );
+        ));
     }
-    println!("goal: {}", dialectic::print_term(&tree.goal));
-    println!("goal at the expected deliveries: {:.3}", value(&tree.goal, &expected(tree, &BTreeMap::new())));
+    match &tree.goal {
+        Some(goal) => {
+            lines.push(format!("goal: {}", dialectic::print_term(goal)));
+            lines.push(format!(
+                "goal at the expected deliveries: {:.3}",
+                value(goal, &expected(tree, &BTreeMap::new()), tree.at)
+            ));
+        }
+        None => lines.push("goal: none written".to_owned()),
+    }
+    lines
 }
 
-fn tests(tree: &Tree) {
+fn tests(tree: &Tree) -> Vec<String> {
     let mut rows = Vec::new();
+    let mut contested = Vec::new();
     for (name, claim) in &tree.claims {
         let Kind::Leaf(leaf) = &claim.kind else {
             continue;
@@ -100,39 +315,126 @@ fn tests(tree: &Tree) {
             let Source::Prediction(prediction) = &e.source else {
                 continue;
             };
-            let (Outcome::Open, Forecast::Stated { held_if_claim, held_if_rival }) =
-                (prediction.outcome, prediction.forecast)
-            else {
-                continue;
-            };
-            let m = movement(p, held_if_claim, held_if_rival);
-            rows.push((price(u, m), m, u, name, &e.id, held_if_claim, held_if_rival, &prediction.rival));
+            match (prediction.outcome, prediction.forecast) {
+                (Outcome::Open, Forecast::Stated { held_if_claim, held_if_rival }) => {
+                    let m = movement(p, held_if_claim, held_if_rival);
+                    rows.push((
+                        price(u, m, tree.at),
+                        m,
+                        u,
+                        name,
+                        &e.id,
+                        held_if_claim,
+                        held_if_rival,
+                        &prediction.rival,
+                    ));
+                }
+                (Outcome::Contested, _) => contested.push(format!(
+                    "contested: {} on {name}: two outcomes were written apart, so it moves nothing",
+                    e.id
+                )),
+                _ => {}
+            }
         }
     }
     rows.sort_by(|a, b| a.0.total_cmp(&b.0));
-    println!(
+    let mut lines = vec![format!(
         "{:<6} {:<9} {:<11} {:<20} {:<12} {:<8} {:<8} rival",
         "price", "movement", "usefulness", "claim", "prediction", "P(h|H)", "P(h|R)"
-    );
+    )];
     for (price, m, u, name, id, h, r, rival) in rows {
-        println!("{price:<6.3} {m:<9.3} {u:<11.3} {name:<20} {id:<12} {h:<8.2} {r:<8.2} {rival}");
+        lines.push(format!("{price:<6.3} {m:<9.3} {u:<11.3} {name:<20} {id:<12} {h:<8.2} {r:<8.2} {rival}"));
     }
+    lines.extend(contested);
+    lines
 }
 
-fn score(tree: &Tree) {
+fn score(tree: &Tree) -> Vec<String> {
     let mut by: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
     let all = scored(tree);
     for s in &all {
         by.entry(s.by.as_str()).or_default().push(brier(s.forecast, s.held));
     }
-    println!("{:<20} {:<9} brier", "registrant", "outcomes");
+    let mut lines = vec![format!("{:<20} {:<9} brier", "registrant", "outcomes")];
     for (name, scores) in &by {
-        println!("{name:<20} {:<9} {:.3}", scores.len(), scores.iter().sum::<f64>() / scores.len() as f64);
+        lines.push(format!("{name:<20} {:<9} {:.3}", scores.len(), scores.iter().sum::<f64>() / scores.len() as f64));
     }
     let (rate, n) = base_rate(tree);
-    println!(
+    lines.push(format!(
         "{:<20} {n:<9} {:.3}   (a constant forecast of {rate:.3}: the bar to beat)",
         "base rate",
         rate * (1.0 - rate)
-    );
+    ));
+    lines
+}
+
+/// The lines a read command prints: the confirmed reading, then, where a writer is untrusted and the reading that
+/// trusts every writer differs, its lines that the confirmed reading does not have.
+fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
+    let render: fn(&Tree) -> Vec<String> = match command {
+        "show" => show,
+        "tests" => tests,
+        _ => score,
+    };
+    let dir = args.need("store")?;
+    let at = args.maybe("at")?.map(|t| instant(&t)).transpose()?;
+    let untrusted = args
+        .many("untrusted")
+        .into_iter()
+        .map(|a| Actor::new(a).map_err(|e| e.to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    args.done(0)?;
+    let dag = store::open(&dir).dag().map_err(|e| e.to_string())?;
+    let trust = Trust::except(untrusted);
+    let confirmed = tree(&dag, at, &trust).map_err(|e| e.0)?;
+    let names: Vec<&str> = trust.untrusted().iter().map(Actor::as_str).collect();
+    let whom = if names.is_empty() {
+        "trusting every writer".to_owned()
+    } else {
+        format!("not trusting {}", names.join(", "))
+    };
+    let mut lines = vec![format!("read at {}, {whom}", iso(confirmed.at))];
+    let shown = render(&confirmed);
+    if !names.is_empty() {
+        let claimed = render(&tree(&dag, at, &Trust::default()).map_err(|e| e.0)?);
+        let differing: Vec<String> = claimed.into_iter().filter(|line| !shown.contains(line)).collect();
+        lines.extend(shown);
+        if !differing.is_empty() {
+            lines.push("trusting every writer, it reads instead:".to_owned());
+            lines.extend(differing);
+        }
+    } else {
+        lines.extend(shown);
+    }
+    Ok(lines)
+}
+
+fn main() -> ExitCode {
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    let Some((command, rest)) = words.split_first() else {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
+    };
+    let result = Args::parse(rest).and_then(|args| match command.as_str() {
+        "init" => match args.positional.as_slice() {
+            [dir] if args.flags.is_empty() => {
+                store::init(Path::new(dir)).map(|genesis| vec![genesis.as_str().to_owned()]).map_err(|e| e.0)
+            }
+            _ => Err(USAGE.to_owned()),
+        },
+        "show" | "tests" | "score" => read(command, args),
+        _ => write(command, args).map(|name| vec![name]),
+    });
+    match result {
+        Ok(lines) => {
+            for line in lines {
+                println!("{line}");
+            }
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("dialectic {command}: {e}");
+            ExitCode::FAILURE
+        }
+    }
 }

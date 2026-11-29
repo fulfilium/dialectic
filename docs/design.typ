@@ -58,6 +58,12 @@ specification) and quality (comfort and energy).
     data), the experiment, and the SHA-256 of each output. Outputs live outside the store, named by hash.],
 )
 
+Every kind is kept in a Prodrome store from the first record, and each record is written by one command. The section
+"Records in a store" says how. Today the store holds the question's goal, claims, predictions, readings, papers and
+runs (a run with its group, the predictions it tests and its command); experiments, commits, machines and outputs are
+not records yet. Content is Typst, and because the project and its agents write it, a document may use Typst's HTML
+export: a run's video beside the number it backs, or an interactive plot.
+
 = Belief and confidence: the practice this adapts
 
 == Two scales, kept apart (IPCC)
@@ -174,7 +180,8 @@ the best and aggregating statistically, and it scored every forecast by its Brie
 
 $ P("held") = p dot P("held" | H) + (1 - p) dot P("held" | R) $
 
-where $p$ is the claim's belief from the evidence recorded before the prediction. It is 0.45 for prediction A above.
+where $p$ is the claim's belief from the evidence read before the prediction was registered, as the store's history
+dates them. It is 0.45 for prediction A above.
 When the outcome is recorded, the forecast gets its Brier score $(P("held") - o)^2$, per person and per agent
 (`dialectic score`; the log score is not computed yet). So the people and agents who set priors and ratios are
 measured for calibration, and a forecaster who claims diagnostic value that is not there is found out.
@@ -189,10 +196,13 @@ back-fill probabilities, because they would be written knowing the answers. Inst
 + New predictions state $P("held" | H)$ and $P("held" | R)$ at registration, which makes the forecast a by-product of
   the model.
 
-An old prediction is recorded with its outcome and a coarse ratio for that outcome. It moves the belief and counts
-toward the base rate, and it has no forecast to score. In the example, A (the team lead, 0.45) held and scores 0.302;
-B (an engineer, 0.87) held and scores 0.016; an old pilot prediction failed. Two of three held, so the base rate scores
-0.222: the engineer beat it and the team lead did not.
+An old prediction is recorded with its outcome and a coarse ratio for that outcome (`dialectic recall`). It moves the
+belief and counts toward the base rate, and it has no forecast to score. In the example, A and B were both registered
+before the runs they read, so both forecasts start from the prior 0.3: A (the team lead, 0.45) held and scores 0.302,
+and B (the engineer, 0.865) held and scores 0.018. An old pilot prediction failed. Two of three held, so the base rate
+scores 0.222: the engineer beat it and the team lead did not. (An earlier version of this example made B's forecast
+from A's outcome, 0.87, because B came after A in a file; but B reads A's runs, so it was registered before A's outcome
+was known, and the store's history says so.)
 
 = Higher-level conclusions
 
@@ -226,7 +236,8 @@ The goal is a Prodrome term, built from Prodrome's constructors and read by Prod
 hold it unchanged. Each leaf is `Ref(claim)`, bound to the claim's expected delivery when the goal is read. "All" is
 `Least` (the minimum) without an exponent and `Conj` (the power mean, $p$ in [-32, 0]) with one. Prodrome has no
 complement, but its gate does: `Gate(x, Flat(0))` reads $max(1 - x, 0) = 1 - x$, the implication of falsehood. "Any" is
-then the complement of "all" over the complements, by De Morgan's law. Dialectic writes no power mean of its own.
+then the complement of "all" over the complements, by De Morgan's law. Dialectic writes no power mean of its own. The
+goal is valued at the instant of the reading, so that a goal holding a deadline reads correctly.
 
 The *usefulness* of a claim is how much its holding adds to the goal: the goal with the claim holding, less the goal
 with it failing, with the other claims at their expected delivery (belief times delivery). A part of a parent the goal
@@ -250,7 +261,8 @@ The movement comes from the registered likelihoods, so it needs no separate gues
 The price is $1 - u dot "movement"$, so low is urgent, as in Prodrome. It is the term
 `Gate(Importance(2, Conj([u, m], 0)), Flat(0))`, since a product is the square of a geometric mean.
 Prodrome's mean reads a member below 0.001 as 0.001, so a test that cannot move a belief costs at least 0.999, not
-exactly 1. The strong test comes first (`dialectic tests`). The price says how
+exactly 1; a law test pins that floor, so that a change of Prodrome's clamp shows here. The strong test comes first
+(`dialectic tests`). The price says how
 much a test could teach about what matters; its cost in samples, wall clock and tokens is weighed beside it, metric by
 metric. A decision-theoretic value of information (the expected gain of the best action after the test) is the exact
 form. It needs the decisions written down, and the expected movement stands in for it until they are.
@@ -290,10 +302,11 @@ And for a claim about generality, the failed cell stays a failed trial in the Be
 == 6. Who sets the numbers
 
 People set priors, with their names and reasons. Registrants set likelihoods before the run, and their forecasts are
-scored. Outcomes are read from the run's records against the line written before it. Agents may do any of these as
-untrusted writers: Prodrome keeps their events as claims beside the confirmed reading until a person binds them, and a
-prediction an agent registers still proves its time, because its object exists in the history before the run's record.
-An override is recorded with its author and reason, beside the computed value.
+scored. Outcomes are read from the run's records against the line written before it. Each writes under an actor name
+of its own, and the actor of a record is its author. Agents may do any of these as untrusted writers: a reader that
+does not trust an agent reads its outcomes, recalls, readings and papers as claims, kept and shown beside the confirmed
+reading but moving no belief, and both readings are printed where they differ. A prediction an agent registers binds
+and still proves its time, because its object exists in the history before the run's record.
 
 == 7. Goodhart
 
@@ -333,26 +346,95 @@ So FPL is not the belief algebra. It still fits in four places: the goal tree an
 Prodrome price; the calibration of a measurement into a fulfillment inside a prediction's line (worst, acceptable,
 good); and the bounds, where the minimum is the probability of an "and" of perfectly correlated parts.
 
-= Stores and kinds
+= Records in a store
 
-Each kind is a Prodrome store with a declared schema. Content is Typst. Because the project and its agents write it,
-documents may use Typst's HTML export: a run's video beside the number it backs, or an interactive plot.
+The records live in a Prodrome store from the first one written. Three rules of this note are facts of history: a
+prediction's outcome is written once, its probabilities are written before its outcome, and it is registered before its
+run. A file edited in place keeps none of them, because nothing in it shows which line was written first. A store keeps
+all three: it only adds objects, each named by the SHA-256 of its bytes and resting on what its writer held, so a
+record cannot be changed afterwards and its place in the history cannot be faked.
+
+*One store per audience.* A store is the unit that a project shares, and an object cannot move to another store,
+because every object names the store's first object, its _genesis_. So a project keeps one store for each group of
+readers (the team, the public), and not one store per kind of record: inside one store a prediction names its claim and
+a run its predictions with nothing new. Prodrome's guide "A store you can share later" lists the choices that cannot
+change after the first object, and dialectic keeps them. `dialectic init DIR` writes the genesis, labelled by the
+directory's name, so the name should be one the project can publish. Each person and each agent writes under an actor
+name of its own from its first record, because the stored events never change and a reader can only tell writers apart
+by their names.
+
+*The schema.* A store is opened at a schema, and no object names it. Dialectic's schema is declared as text
+(`prodrome-declared`), `init` writes the text beside the objects (`schema.py`), and the schema's name is the SHA-256 of
+that text, which a law test pins. Each record is one event, written by one command:
 
 #tbl(
-  columns: (auto, 1fr),
-  [*Store*], [*Registers*],
-  [Questions], [statement, scope, goal tree (an FPL term over claims), usefulness, state.],
-  [Claims], [statement, scope (cells), prior with author and reason, rivals, evidence (references to predictions and
-    papers), overrides, superseded-by. Belief and confidence are computed, and cached as numbers a price can read.],
-  [Predictions], [text and line (written once), claims with their rivals, $P("held"|H)$ and $P("held"|R)$, cells, the
-    seed groups read, and a phase that only climbs: registered, then held or failed. Held and failed are incomparable,
-    so two outcomes written apart read as a conflict. Its score once read.],
-  [Papers], [citation, finding, cells, scope (same, near or far), ratio in its own scope.],
-  [Experiments], [the document, its predictions and its runs; tables computed from the runs' records.],
-  [Runs], [launch and end records, seed group, the predictions store's tip at launch, outputs by SHA-256.],
+  columns: (auto, auto, 1fr),
+  [*Command*], [*Event*], [*What it writes*],
+  [`claim`], [`Claimed`], [What the claim says, its prior and why, the cells of its scope, its rivals, and what it
+    delivers to the goal if it holds.],
+  [`compose`], [`Composed`], [A parent claim: all or any of its parts, and their correlation.],
+  [`predict`], [`Predicted`], [A prediction: its claim, cell, group of runs and seeds, the rival, $P("held"|H)$ and
+    $P("held"|R)$.],
+  [`recall`], [`Recalled`], [A prediction registered before probabilities were asked for, with its outcome and the
+    coarse ratio that outcome carries.],
+  [`outcome`], [`Settled`], [Held or failed.],
+  [`count`], [`Counted`], [Held on $k$ runs and failed on $m$, read one by one.],
+  [`observe`], [`Observed`], [A result read without a registered line, with a coarse ratio.],
+  [`paper`], [`Cited`], [A paper's ratio in its own scope, and how far that scope is from the claim's.],
+  [`run`], [`Launched`], [A launch: its group, the registrations it tests, and its command.],
+  [`goal`], [`Aimed`], [The goal, a Prodrome term over the claims.],
 )
 
-"Registered before the run" is a fact of the history: the run's record names the predictions store's tip at launch.
+Every event names its entity, the instant its writer gave it, and its actor. An entity is of one kind, the kind of its
+events. A command reads its record's instant from `--at`, or from the clock.
+
+*The writer is the event's actor.* No record has a field for its author. The author of a prior is the actor of the claim's
+event, and the registrant whose forecast is scored is the actor of the registration. A signature can later prove which
+events an actor wrote, which a typed field could not.
+
+*Before is the history.* A record is appended over the heads of its entity, so an outcome's event rests on its
+prediction's registration. A prediction's phase only climbs: `registered` is below `held`, `failed` and `counted`, and
+those three are incomparable (`Poset::Machine`, inflationary). So the store refuses a second outcome before it writes
+any object. Two outcomes written apart, in two copies of a store, read as a conflict that no later write settles; such a
+prediction moves nothing and is not scored. A claim's cells and rivals, and a record's concerns, are sets that only
+grow (`Inclusion`). Every other register takes the last write (`Discrete`), and two writes that did not see each other
+are a conflict until a write that has seen both. A forecast is scored from the evidence read before its registration,
+as the history dates them, and not from the order of lines in a file.
+
+*Checks where a record is written.* One function builds a tree from a reading, and it checks names, ranges, kinds,
+references, loops and the goal. A command writes a record only when every reading of the store, from the record's
+instant on, still builds. So a store that commands wrote never holds a record that a reading refuses. Joined copies of
+a store, or another program, can still bring one; the reading then names the first record that fails.
+
+*Readings at an instant, under a policy.* `show`, `tests` and `score` read the store at `--at` (every write, by
+default), so "what did we believe before the study" is a reading, not a search through old versions. A reader may name
+actors it does not trust (`--untrusted`). Their outcomes, recalls, readings and papers are then claims: kept and shown,
+but moving no belief. What they state before a result (a claim, a registration, a run, the goal) binds, because the
+result checks it and its forecast is scored. Where the reading that trusts every writer differs, both are printed.
+
+*Belief is computed in the reading, never stored.* A number written only because other events were written goes stale
+silently, and two writers who each compute it conflict on every claim. Where another store must read a claim's price
+without running dialectic (a roadmap item priced by the claims it tests), the design is an *assessment*: an event that
+holds the computed number, names the version of dialectic that computed it, and rests on the evidence events it read.
+A reader then sees when an assessment is older than the evidence, and anyone can compute it again. Assessments are not
+built yet, because no reader needs one; whether Prodrome should carry the pattern is an open question there.
+
+*What the declaration language cannot say yet.* Each is written here as the smallest record that shows it.
+
+- *A real number.* `Predicted(…, held_if_claim=0.8, …)` needs a field of a real type; the language has text, integers,
+  instants, references, enums and lists. Dialectic stores priors, probabilities and deliveries as integers in
+  thousandths (`held_if_claim=800`) and checks their ranges in the reading.
+- *A term.* `Aimed(…, term=Least(terms=(Ref(todo='saves_energy'), …)))` needs a field whose type is a Prodrome term.
+  Dialectic stores the term's printed text, and the reading parses it and checks its references.
+- *An edge to another entity.* A run must rest on the registrations it tests, but a change's deps name only earlier
+  writes to its own entity. So `Launched(…, tests=('<the object of A's registration>', …))` names the objects in a
+  list of references. Their hashes prove that the run was written after them, but `verify` does not read the list, and
+  only the reading refuses a reference to an object that is not a registration of the run's group.
+- *A count that only climbs.* `Register(name='runs_held', order=Total(), inflationary=True, …)` is refused, because an
+  inflationary register needs a bottom and the integers have none. A count of runs takes the last write instead.
+
+The language has no optional field either, so a prediction registered without probabilities is its own event
+(`Recalled`) and not a `Predicted` with two fields left out.
 
 = Prodrome and suzatary-core
 
@@ -361,38 +443,47 @@ into Prodrome: the `stores!` table (one row per store, with its tier, files and 
 `Decided`, `Revised`, `Withdrawn` or `Governs`, and a claim's events have the same shape); the inbox's `Phase`, an
 inflationary register whose settled phases are incomparable, as a prediction's are; its text references (`todo:`,
 `mail:<hash>`, to which dialectic adds `claim:`, `prediction:` and `run:<hash>`); attachments named by SHA-256; and
-`prodrome pages`, which draws a store as Typst pages at one instant. Prodrome's standing (`Claims` or `Binds`) keeps an
-agent's writes untrusted until a person binds them.
+`prodrome pages`, which draws a store as Typst pages at one instant.
 
-Prodrome's roadmap (its `roadmap-data` branch, read 2026-11-28) already holds most of the rest: gh-127 (a kernel of
-constructs and definitions stored by hash; its worked case is a claim's price computed in the store, and it names the
-missing complement), gh-125 (a loop of references must be repairable; a claim tree can loop by mistake), gh-114 (the
-command line prices a todo by another), gh-115 (JSON output), gh-83 (store primitives that programs keep writing),
-gh-91 (one viewer over several stores), lazy-content-by-hash (blobs fetched by hash) and revise-item-text.
+Dialectic links Prodrome's crates from crates.io, each at exactly 0.10.2, as Prodrome's README asks, so that they
+resolve to one build of its data crate: `prodrome-term` and `prodrome-fpl` for the terms, and `prodrome-data`,
+`prodrome-declared`, `prodrome-dag` and `prodrome-store` for the store. It builds the goal and the price with `mk_ref`,
+`mk_least`, `mk_conj`, `mk_importance`, `mk_gate` and `mk_flat`, binds the references with `link`, reads the result
+with `fulfillment` at the reading's instant, and prints the goal with `print_term`.
 
-The reader links Prodrome's term crates from crates.io (`prodrome-term` and `prodrome-fpl`, 0.10.2) instead of
-writing FPL again. It builds the goal and the price with `mk_ref`, `mk_least`, `mk_conj`, `mk_importance`, `mk_gate`
-and `mk_flat`, binds the references with `link`, reads the result with `fulfillment`, and prints the goal with
-`print_term`. The complement that gh-127 names as missing can already be written as `Gate(x, Flat(0))`; a named
-complement would still read better in a stored term.
+What changed upstream since the first version of this note:
 
-Two needs lie beyond it, and neither should become an issue before the prototype shows it: a price that reads a number
-from the entity's own registers (a claim's belief, so that its urgency follows its evidence without the host rewriting
-the price; a question for gh-127's design), and prices on declared schemas, which have none today. Belief itself is
-not a price. It is a probability, computed outside Prodrome's FPL evaluator and stored as a number.
+- *Loops (gh-125)* are decided and designed (Prodrome's `docs/design-loops-heal.md`): a reference follows a name, only
+  the pieces in force count, todos on a loop read absent at that instant, and a revision repairs the loop. It ships as
+  0.11.0 and changes `link`: `link` becomes total and returns a schedule of standings (a closed term, on a loop, or
+  unknown), and `LinkError` goes. `worth::value` calls `link` and expects a closed term, so it changes with 0.11.0.
+  Until that move every Prodrome crate stays pinned at exactly 0.10.2.
+- *The kernel (gh-127)* has its direction set: a definition is an event that carries a body, a call stores the hash of
+  the body, and calls expand to the kernel's terms. The complement is confirmed as a definition over `Gate`, as
+  `worth::not` writes it, and no new primitive is planned for it. `not`, the product `Importance(2, Conj([u, m], 0))`
+  and the price of a test are the natural first definitions, and this repository's price is the worked case that the
+  design is checked against.
+- *The two needs* that this note held back are recorded on gh-127 as requirements from a second user: a price that
+  reads a number from its entity's own registers (a claim's belief, so that its urgency follows its evidence), and
+  prices on declared schemas, which have none today. Belief itself is not a price: it is a probability, computed in
+  each reading outside Prodrome's FPL evaluator, and never stored.
 
 = A staged plan
 
 + *Decide.* This note, and the same method run on a real project's ledger. The decisions are recorded below.
-+ *The reader* (done, in Rust). It reads claims, evidence and a goal from TOML, and computes belief (in log-odds),
-  generality (the Beta), the likelihood word, GRADE's confidence, the Fréchet interval of parents, usefulness and the
-  price as Prodrome terms, and Brier scores against the base rate. Its laws: a run counts once in each direction, in
-  any order; a ratio of 1 moves nothing; the parent interval contains every consistent assignment; the likelihood
-  words partition [0, 1]; "any" is the dual of "all". A golden run fixes the worked example's output.
-+ *A first user.* A project computes beliefs beside its hand-set numbers for a few weeks, registers new predictions
-  with their two probabilities, and scores them. Each disagreement is read, and changes a rule or a hand number.
-+ *Records in Prodrome.* Declared schemas for the six kinds; prices written by the host.
-+ *Prices in the store*, when gh-127 and gh-125 land.
++ *The reader* (done, in Rust). It computes belief (in log-odds), generality (the Beta), the likelihood word, GRADE's
+  confidence, the Fréchet interval of parents, usefulness and the price as Prodrome terms, and Brier scores against the
+  base rate. Its laws: a run counts once in each direction, in any order; a ratio of 1 moves nothing; the parent
+  interval contains every consistent assignment; the likelihood words partition [0, 1]; "any" is the dual of "all";
+  the price floors each factor at 0.001; the schema is the one stores were written at.
++ *Records in a store, from the first user* (done). The declared schema, one command per record, readings at an instant
+  under a reader's trust, and the worked example as a script of commands (`examples/heat_pump.console`) that the golden
+  test runs against a scratch store, so that it also checks the order of the writes.
++ *A first user.* A project keeps its claims and predictions in a store, computes beliefs beside its hand-set numbers
+  for a few weeks, registers new predictions with their two probabilities, and scores them. Each disagreement is read,
+  and changes a rule or a hand number.
++ *Prices in the store*, when gh-127 and gh-125 land; assessments first, if another store needs a claim's price before
+  then.
 + *Pages and the audit*: forecast scores per person and per agent, and the base rate per kind of line.
 
 = Decisions (the maintainer, 2026-11-28)
@@ -421,6 +512,10 @@ not a price. It is a probability, computed outside Prodrome's FPL evaluator and 
 + *A Nix flake*: `nix develop` gives the toolchain and Typst, `nix build` the command line, and `nix flake check` runs
   the tests, the format, the lints and the note, as in the maintainer's other repositories, so that the checks run the
   same way on every machine and in CI.
++ *Records in a Prodrome store from the first one, and no TOML at all* (on issue 1). A file cannot show that an outcome
+  was written once, that probabilities came before the outcome, or that a prediction came before its run, and those are
+  the data the Brier scores rest on; nobody used the TOML form, so it was removed with nothing to migrate, and git keeps
+  it. A tree is built only from a store's reading, and records are written only by commands.
 
 = Sources
 

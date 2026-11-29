@@ -1,4 +1,4 @@
-//! The laws that belief, the parent bounds, the likelihood words and the goal's terms keep.
+//! The laws that belief, the parent bounds, the likelihood words, the goal's terms and the store's schema keep.
 
 use std::collections::BTreeMap;
 
@@ -6,18 +6,24 @@ use dialectic::belief::{belief, generality, movement, ratio};
 use dialectic::bounds::{Interval, frechet, point};
 use dialectic::record::{Correlation, Evidence, Forecast, Outcome, Prediction, Rule, Source};
 use dialectic::scale::{Likelihood, Step};
-use dialectic::worth::value;
+use dialectic::worth::{goal, price, value};
+use prodrome_fpl::fpl::{Instant, mk_ref, parse_iso};
 
 const PRIOR: f64 = 0.3;
 
-fn reading(id: &str, cell: &str, group: &str, r: f64) -> Evidence {
+fn at() -> Instant {
+    parse_iso("2026-09-01T09:00:00").expect("an instant")
+}
+
+fn reading(id: &str, cell: &str, group: &str, r: &str) -> Evidence {
     Evidence {
         id: id.into(),
+        at: at(),
         cell: cell.into(),
         group: group.into(),
         units: 1,
         concerns: vec![],
-        source: Source::Reading(Step::typed(r).expect("a coarse ratio")),
+        source: Source::Reading(Step::written(r).expect("a coarse ratio")),
     }
 }
 
@@ -44,16 +50,16 @@ fn permutations<T: Clone>(items: &[T]) -> Vec<Vec<T>> {
 #[test]
 fn a_run_counts_once_in_each_direction() {
     let base = [
-        reading("for", "mild", "runs", 5.0),
-        reading("against", "mild", "runs", 0.5),
-        reading("elsewhere", "cold", "other", 20.0),
+        reading("for", "mild", "runs", "5"),
+        reading("against", "mild", "runs", "1/2"),
+        reading("elsewhere", "cold", "other", "20"),
     ];
     let expected = belief(PRIOR, &base);
     let extras = [
-        reading("repeat", "mild", "runs", 5.0),
-        reading("weaker", "mild", "runs", 2.0),
-        reading("weaker-against", "mild", "runs", 0.5),
-        reading("blank", "mild", "runs", 1.0),
+        reading("repeat", "mild", "runs", "5"),
+        reading("weaker", "mild", "runs", "2"),
+        reading("weaker-against", "mild", "runs", "1/2"),
+        reading("blank", "mild", "runs", "1"),
     ];
     for mask in 0..(1 << extras.len()) {
         let added: Vec<Evidence> =
@@ -74,13 +80,13 @@ fn a_run_counts_once_in_each_direction() {
 fn a_ratio_of_one_moves_nothing() {
     let cases = [
         vec![],
-        vec![reading("a", "mild", "g", 5.0)],
-        vec![reading("a", "mild", "g", 0.05), reading("b", "cold", "h", 2.0)],
+        vec![reading("a", "mild", "g", "5")],
+        vec![reading("a", "mild", "g", "1/20"), reading("b", "cold", "h", "2")],
     ];
     for (k, evidence) in cases.iter().enumerate() {
         for cell in ["mild", "hot"] {
             let mut more = evidence.clone();
-            more.push(reading("blank", cell, "fresh", 1.0));
+            more.push(reading("blank", cell, "fresh", "1"));
             assert_eq!(belief(PRIOR, &more), belief(PRIOR, evidence), "case {k}, a blank in {cell}: belief");
             assert_eq!(
                 generality(PRIOR, &more),
@@ -93,12 +99,13 @@ fn a_ratio_of_one_moves_nothing() {
         for outcome in [Outcome::Held, Outcome::Failed, Outcome::Runs { held: 3, failed: 2 }] {
             let e = Evidence {
                 source: Source::Prediction(Prediction {
-                    by: "a tester".into(),
+                    by: "tester".into(),
+                    registered: at(),
                     rival: "chance".into(),
                     forecast: Forecast::Stated { held_if_claim: q, held_if_rival: q },
                     outcome,
                 }),
-                ..reading("p", "mild", "g", 1.0)
+                ..reading("p", "mild", "g", "1")
             };
             let ln = ratio(&e).expect("a read outcome").ln();
             assert!(ln.abs() < 1e-12, "P(held) = {q} under both, {outcome:?}: log ratio {ln}");
@@ -178,25 +185,44 @@ fn the_likelihood_words_partition_the_unit_interval() {
 #[test]
 fn any_is_the_dual_of_all() {
     let deliveries = [[0.0, 0.0], [0.2, 0.7], [0.5, 0.5], [1.0, 0.3], [0.999, 0.0005]];
+    let parts = || vec![mk_ref("a".to_owned()).expect("an id"), mk_ref("b".to_owned()).expect("an id")];
     for p in [None, Some(0.0), Some(-1.0), Some(-4.0)] {
-        let exponent = p.map_or(String::new(), |p| format!("p = {p}"));
-        let text = |rule: &str| {
-            format!(
-                "[claim.a]\nsays = \"a\"\nprior = 0.5\nprior_by = \"t\"\nprior_why = \"t\"\ncells = [\"c\"]\ndelivers = 1.0\n\
-                 [claim.b]\nsays = \"b\"\nprior = 0.5\nprior_by = \"t\"\nprior_why = \"t\"\ncells = [\"c\"]\ndelivers = 1.0\n\
-                 [goal]\n{rule} = [\"a\", \"b\"]\n{exponent}\n"
-            )
-        };
-        let all = dialectic::read(&text("all")).expect("a goal over a and b");
-        let any = dialectic::read(&text("any")).expect("a goal over a and b");
+        let all = goal(Rule::All, parts(), p).expect("a goal over a and b");
+        let any = goal(Rule::Any, parts(), p).expect("a goal over a and b");
         for [a, b] in deliveries {
-            let at = |x: f64, y: f64| BTreeMap::from([("a".to_owned(), x), ("b".to_owned(), y)]);
-            let dual = 1.0 - value(&all.goal, &at(1.0 - a, 1.0 - b));
-            let read = value(&any.goal, &at(a, b));
-            assert!((read - dual).abs() < 1e-12, "{exponent:?} at ({a}, {b}): any {read}, 1 - all(1 - x) {dual}");
+            let pair = |x: f64, y: f64| BTreeMap::from([("a".to_owned(), x), ("b".to_owned(), y)]);
+            let dual = 1.0 - value(&all, &pair(1.0 - a, 1.0 - b), at());
+            let read = value(&any, &pair(a, b), at());
+            assert!((read - dual).abs() < 1e-12, "{p:?} at ({a}, {b}): any {read}, 1 - all(1 - x) {dual}");
             if p.is_none() {
                 assert!((read - a.max(b)).abs() < 1e-12, "any at ({a}, {b}) is {read}, not the greatest");
             }
         }
     }
+}
+
+/// The price of a test is 1 - u m, except that Prodrome's mean reads a member below 0.001 as 0.001: a test that cannot
+/// move a belief costs 1 - 0.001 u, never 1. The guard is against a change of that clamp in Prodrome, which would move
+/// every price of a weak test without a word here (docs/design.typ, "Usefulness and urgency").
+#[test]
+fn a_price_floors_each_factor_at_a_thousandth() {
+    for u in [0.001, 0.3, 0.5, 1.0] {
+        for m in [0.0, 0.0002, 0.001, 0.05, 0.336, 1.0] {
+            let expected = 1.0 - u * f64::max(m, 0.001);
+            let read = price(u, m, at());
+            assert!((read - expected).abs() < 1e-12, "u {u}, m {m}: price {read}, not {expected}");
+        }
+    }
+}
+
+/// The schema a store is opened at is pinned by its name, the SHA-256 of its text. Changing an event's fields would
+/// leave every store already written unreadable, so a change of schema must be a new name, made on purpose: new events
+/// in a new text that keeps every old event unchanged (docs/design.typ, "Records in a store").
+#[test]
+fn the_schema_is_the_one_stores_were_written_at() {
+    let name = dialectic::schema::declaration().name().as_str().to_owned();
+    assert_eq!(
+        name, "ad7ae9ea73940a49970d776073be3390c08e22486b0b073d41166a83fa4bf5b1",
+        "the schema's text changed; old stores' events must still parse under the new one"
+    );
 }

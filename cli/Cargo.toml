@@ -1,6 +1,6 @@
 [package]
 name = "dialectic-cli"
-description = "A command line that reads a dialectic tree and prints its beliefs, its open tests and its forecast scores"
+description = "A command line that writes a project's records into a Prodrome store and prints their beliefs, open tests and forecast scores"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,3 +15,8 @@ doc = false
 
 [dependencies]
 dialectic.workspace = true
+# Actor names, instants and term references, as Prodrome writes them.
+prodrome-data.workspace = true
+prodrome-fpl.workspace = true
+# The clock, for a record written without `--at`.
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
