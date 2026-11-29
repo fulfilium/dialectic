@@ -69,7 +69,9 @@ unlikely_ 0--1% (and, in limited circumstances, _extremely likely_ 95--100%, _mo
 _extremely unlikely_ 0--5%). *Confidence* is qualitative, one of _very low_, _low_, _medium_, _high_ and _very high_,
 and it synthesizes the amount of evidence (_limited_, _medium_, _robust_) and the agreement within it (_low_, _medium_,
 _high_). Dialectic reports a claim the same way: a belief in the likelihood words, with its probability, and a
-confidence beside it.
+confidence beside it. It uses the seven core terms only, each read as the narrowest that applies, so that they
+partition [0, 1]: _virtually certain_ from 0.99, _very likely_ from 0.90, _likely_ from 0.66, _about as likely as not_
+from 0.33, _unlikely_ from 0.10, _very unlikely_ from 0.01, and _exceptionally unlikely_ below.
 
 == Belief: Bayes in log-odds against named rivals (ACH)
 
@@ -88,33 +90,41 @@ where $R_i$ is the rival named for that evidence. A claim's prior is recorded wi
 names its rival and states, before the run, the probability that it holds under the claim and under the rival. That
 answers the worry that a probability with no model is empty: the model is the rival, written down before the outcome.
 A test that the rival also passes has a likelihood ratio near 1 and moves nothing, which is ACH's deletion of
-non-diagnostic evidence. A paper is evidence like a run, with its ratio discounted for the distance between its cells
-and the claim's: dialectic multiplies its logarithm by a weight $w$ in [0, 1].
+non-diagnostic evidence. A paper is evidence like a run, with an indirectness discount: when its scope differs from
+the claim's, its ratio moves one step of the scale toward 1 for a near scope (another climate) and two for a far one
+(another domain).
 
 Ratios are written on a coarse scale, against false precision: 1 (no diagnostic value), 2, 5, 20 and 100, and their
-inverses. Jeffreys (1961) and Kass and Raftery (1995) give verbal grades of the same kind; in Kass and Raftery's,
-ratios of 1 to 3 are barely worth a mention, 3 to 20 positive, 20 to 150 strong and above 150 very strong. (Those bands
-are taken from secondary sources; the scanned original could not be read here.)
+inverses. A ratio typed by hand must be one of these. A ratio computed from a prediction's two registered
+probabilities is rounded to the nearest step in log space. An exact ratio appears only when the tool computes it from
+runs read one by one: $k$ runs held and $m$ failed give $(P("held"|H) slash P("held"|R))^k ((1 - P("held"|H)) slash
+(1 - P("held"|R)))^m$, each run an independent unit. Jeffreys (1961) and Kass and Raftery (1995) give verbal grades
+of the same kind; in Kass and Raftery's, ratios of 1 to 3 are barely worth a mention, 3 to 20 positive, 20 to 150
+strong and above 150 very strong. (Those bands are taken from secondary sources; the scanned original could not be
+read here.)
 
 *Example.* The team lead sets the prior that the controller saves energy in a mild climate at 0.3, because the one
 study found was in another climate. Prediction A says the controller uses at least 10% less energy than the control at
 equal comfort. Its rival: the savings come from a lower set point, not from better control. The team writes
 $P("held" | H) = 0.8$ and $P("held" | R) = 0.3$. Prediction B says the controller does not use _more_ energy than the
-control; under the rival it holds too, so $P("held" | H) = 0.9$ and $P("held" | R) = 0.85$. The study found savings in
-a cold climate with a ratio of 5 in its own cell, discounted to the mild climate with $w = 0.5$.
+control; under the rival it holds too, so $P("held" | H) = 0.9$ and $P("held" | R) = 0.85$. A and B read the same
+runs. The study found savings in a cold climate with a ratio of 5 there; read into the mild climate, a near scope, it
+moves one step toward 1, to 2.
 
 #tbl(
   columns: (2fr, auto, auto, auto),
   align: (left, right, right, right),
-  [*Step*], [*Ratio*], [*Belief, exact*], [*Belief, coarse ratios*],
+  [*Step*], [*Ratio*], [*Belief, coarse (computed)*], [*Belief, unrounded*],
   [Prior (team lead: a study in another climate)], [], [0.300], [0.300],
-  [A held], [2.67 (coarse 2)], [0.533], [0.462],
-  [B held: the rival passes it too], [1.06 (coarse 1)], [0.548], [0.462],
-  [The study, $5^0.5$], [2.24 (coarse 2)], [0.730], [0.632],
+  [A held], [2.67, rounded to 2], [0.462], [0.533],
+  [B held: the rival passes it too, and it reads A's runs], [1.06, rounded to 1], [0.462], [0.533],
+  [The study, one step toward 1], [2], [0.632], [0.696],
 )
 
-The belief is _likely_ (0.73) with exact ratios and _about as likely as not_ (0.63) with coarse ones. B, a test any
-controller passes, moved nothing.
+Dialectic computes the coarse column: the belief is _about as likely as not_ (0.63). Unrounded ratios would have made
+it _likely_ (0.70). The rounding costs a word here, and that is its purpose: a second digit in a hand-set probability
+is not evidence. B, a test any controller passes, moved nothing; and even with a larger ratio it would
+not have counted beside A, because the two read the same runs.
 
 == Confidence: GRADE's ratings, mapped to experiments
 
@@ -126,22 +136,26 @@ project they read as follows:
 
 #tbl(
   columns: (auto, 1fr),
-  [*GRADE*], [*In an experiment*],
-  [Starting level], [A pre-registered comparison against a control in the same runs starts high. An observation, a
-    report of someone's own experience, or a result read without a registered line starts low.],
+  [*GRADE*], [*In an experiment, as dialectic reads it from the record*],
+  [Starting level], [Evidence from a pre-registered prediction on four or more independent seeds starts high. An
+    exploratory or post-hoc reading, a single run, and a paper start low.],
   [Risk of bias], [An asymmetry in the setup: arms on different machines or budgets, a handicapped control, a scorer
-    that differs between arms.],
-  [Inconsistency], [Cells or seeds that disagree in direction.],
-  [Indirectness], [Evidence from another cell, another learner or another realm than the claim's scope; a paper in
-    another domain.],
-  [Imprecision], [Few independent units: few seeds, or learners that share data and move as one sample.],
-  [Publication bias], [Selective reporting: arms that were not run or not explained, predictions written after the
-    outcome, a reading chosen among several.],
-  [Large effect, gradient], [A ratio of 100 or more; an effect that grows with the dose (a rate, a budget, a ring).],
+    that differs between arms. The record marks the evidence `asymmetric`.],
+  [Inconsistency], [Evidence that points in both directions: some ratios above 1 and some below.],
+  [Indirectness], [Evidence from a cell outside the claim's scope, or a paper whose scope differs from the claim's.],
+  [Imprecision], [Fewer than four independent units in all. Each group's units count once, however many predictions
+    read it, and learners that share data are one unit.],
+  [Selective reporting], [GRADE's publication bias: arms that were not run or not explained, a reading chosen among
+    several. The record marks the evidence `selective`.],
+  [Large effect], [A cell whose evidence nets to a ratio of 100 or more, either way. GRADE's other upgrades (a
+    dose-response gradient, confounding that could only shrink the effect) are not computed yet.],
 )
 
-Dialectic computes the level from the record (the start, minus one for each downgrade, plus one for each upgrade) and
-reports it in the IPCC's five words, keeping _very high_ for a high rating that was also upgraded.
+Dialectic computes the level from the record: high counts 4 and low 2, each downgrade subtracts one and each upgrade
+adds one. It reports the level in the IPCC's five words (GRADE's moderate is _medium_), keeping _very high_ for a high
+rating that was also upgraded. A parent's confidence is the lowest of its parts', as GRADE rates a conclusion by its
+weakest critical outcome. A prediction registered after its outcome is not a prediction: it is recorded as a reading,
+and starts low.
 
 *Generality as trials.* A claim about where something holds is tested cell by cell. Each tested cell is one trial of
 "it holds here", and a Beta distribution over the share of cells where it holds carries both numbers: its mean is the
@@ -160,9 +174,10 @@ the best and aggregating statistically, and it scored every forecast by its Brie
 
 $ P("held") = p dot P("held" | H) + (1 - p) dot P("held" | R) $
 
-which is 0.45 for prediction A above. When the outcome is recorded, the forecast gets its Brier score
-$(P("held") - o)^2$ and its log score, per person and per agent. So the people and agents who set priors and ratios
-are measured for calibration, and a forecaster who claims diagnostic value that is not there is found out.
+where $p$ is the claim's belief from the evidence recorded before the prediction. It is 0.45 for prediction A above.
+When the outcome is recorded, the forecast gets its Brier score $(P("held") - o)^2$, per person and per agent
+(`dialectic score`; the log score is not computed yet). So the people and agents who set priors and ratios are
+measured for calibration, and a forecaster who claims diagnostic value that is not there is found out.
 
 A project that already holds many registered predictions with recorded outcomes but no stated probabilities should not
 back-fill probabilities, because they would be written knowing the answers. Instead:
@@ -174,6 +189,11 @@ back-fill probabilities, because they would be written knowing the answers. Inst
 + New predictions state $P("held" | H)$ and $P("held" | R)$ at registration, which makes the forecast a by-product of
   the model.
 
+An old prediction is recorded with its outcome and a coarse ratio for that outcome. It moves the belief and counts
+toward the base rate, and it has no forecast to score. In the example, A (the team lead, 0.45) held and scores 0.302;
+B (an engineer, 0.87) held and scores 0.016; an old pilot prediction failed. Two of three held, so the base rate scores
+0.222: the engineer beat it and the team lead did not.
+
 = Higher-level conclusions
 
 A question rests on claims, and a claim on narrower ones. A parent's belief comes from its children's by probability.
@@ -183,9 +203,11 @@ $ max(0, sum p_i - (n - 1)) <= P("all") <= min p_i $
 
 with the product in between when the children are independent. For children at 0.9, 0.8 and 0.6 this is 0.300 to
 0.600, and the product is 0.432. For an "or", the bounds are the largest child (0.900) and $min(1, sum p_i)$ (1), with
-0.992 if the children are independent. A record marks children that share runs or seed groups as correlated, and the
-parent then reports its belief near the upper bound of an "and" (the minimum), not the product, so that a shared run
-does not lower the parent twice. Dialectic reports the interval, and the point estimate that the marks allow.
+0.992 if the children are independent. Dialectic always reports the interval, and a point estimate only where the
+record marks the children. Children marked independent take the product rule. Children marked correlated (they share
+runs or seed groups) take the upper bound of an "and" (the minimum) and the lower bound of an "or" (the maximum), so
+that a shared run does not lower the parent twice. An unmarked parent has no point, so the goal may not name it. In
+the example, "the controller is worth deploying" is all three claims, unmarked, and reads [0.000, 0.400].
 
 The upper bound of an "and" is FPL's "and" at $p = -infinity$. This is one place where the two agree exactly: when the
 children are perfectly correlated, the probability that all of them hold is the weakest one's.
@@ -200,11 +222,18 @@ A question's goal is a tree in FPL. Its leaves are what each claim delivers if i
 "reliably" is an "and" (in every realm or cell the question asks about), "possibly" an "or". Metrics are separate
 leaves, never added.
 
-The *usefulness* of a claim is how much its holding adds to the goal: the goal with the claim delivering, less the
-goal without it, with the other claims at their expected delivery (belief times delivery). In the example, the goal is
-the minimum over energy (belief 0.533, delivers 0.8), training in an hour (belief 0.4, delivers 1.0) and fewer than
-thirty real days (belief 0.6, delivers 0.7). The expected deliveries are 0.426, 0.400 and 0.420, and the usefulness of
-the hour claim is 0.420.
+The goal is a Prodrome term, built from Prodrome's constructors and read by Prodrome's evaluator, so that a store can
+hold it unchanged. Each leaf is `Ref(claim)`, bound to the claim's expected delivery when the goal is read. "All" is
+`Least` (the minimum) without an exponent and `Conj` (the power mean, $p$ in [-32, 0]) with one. Prodrome has no
+complement, but its gate does: `Gate(x, Flat(0))` reads $max(1 - x, 0) = 1 - x$, the implication of falsehood. "Any" is
+then the complement of "all" over the complements, by De Morgan's law. Dialectic writes no power mean of its own.
+
+The *usefulness* of a claim is how much its holding adds to the goal: the goal with the claim holding, less the goal
+with it failing, with the other claims at their expected delivery (belief times delivery). A part of a parent the goal
+names is useful through its parent. In the example, the goal is
+`Least([Ref(saves_energy), Ref(trains_in_an_hour), Ref(few_real_days)])` over energy (belief 0.632, delivers 0.8),
+training in an hour (belief 0.4, delivers 1.0) and fewer than thirty real days (belief 0.429 after the failed pilot,
+delivers 0.7). The expected deliveries are 0.506, 0.400 and 0.300, and the usefulness of the hour claim is 0.300.
 
 The *price* of a test is its value of information: the claim's usefulness times the expected movement of its belief.
 The movement comes from the registered likelihoods, so it needs no separate guess:
@@ -214,11 +243,14 @@ The movement comes from the registered likelihoods, so it needs no separate gues
   align: (left, right, right, right, right, right),
   [*Test of the hour claim (belief 0.4)*], [*P(held)*], [*Belief if held*], [*If failed*], [*Expected movement*],
   [*Price*],
-  [Strong: $P("held"|H) = 0.9$, $P("held"|R) = 0.2$], [0.480], [0.750], [0.077], [0.336], [0.859],
-  [Weak: $P("held"|H) = 0.9$, $P("held"|R) = 0.8$], [0.840], [0.429], [0.250], [0.048], [0.980],
+  [Strong: $P("held"|H) = 0.9$, $P("held"|R) = 0.2$], [0.480], [0.750], [0.077], [0.336], [0.899],
+  [Weak: $P("held"|H) = 0.9$, $P("held"|R) = 0.8$], [0.840], [0.429], [0.250], [0.048], [0.986],
 )
 
-The price is $1 - u dot "movement"$, so low is urgent, as in Prodrome. The strong test comes first. The price says how
+The price is $1 - u dot "movement"$, so low is urgent, as in Prodrome. It is the term
+`Gate(Importance(2, Conj([u, m], 0)), Flat(0))`, since a product is the square of a geometric mean.
+Prodrome's mean reads a member below 0.001 as 0.001, so a test that cannot move a belief costs at least 0.999, not
+exactly 1. The strong test comes first (`dialectic tests`). The price says how
 much a test could teach about what matters; its cost in samples, wall clock and tokens is weighed beside it, metric by
 metric. A decision-theoretic value of information (the expected gain of the best action after the test) is the exact
 form. It needs the decisions written down, and the expected movement stands in for it until they are.
@@ -315,7 +347,7 @@ documents may use Typst's HTML export: a run's video beside the number it backs,
   [Predictions], [text and line (written once), claims with their rivals, $P("held"|H)$ and $P("held"|R)$, cells, the
     seed groups read, and a phase that only climbs: registered, then held or failed. Held and failed are incomparable,
     so two outcomes written apart read as a conflict. Its score once read.],
-  [Papers], [citation, finding, cells, scope weight, ratio.],
+  [Papers], [citation, finding, cells, scope (same, near or far), ratio in its own scope.],
   [Experiments], [the document, its predictions and its runs; tables computed from the runs' records.],
   [Runs], [launch and end records, seed group, the predictions store's tip at launch, outputs by SHA-256.],
 )
@@ -338,6 +370,12 @@ missing complement), gh-125 (a loop of references must be repairable; a claim tr
 command line prices a todo by another), gh-115 (JSON output), gh-83 (store primitives that programs keep writing),
 gh-91 (one viewer over several stores), lazy-content-by-hash (blobs fetched by hash) and revise-item-text.
 
+The reader links Prodrome's term crates from crates.io (`prodrome-term` and `prodrome-fpl`, 0.10.2) instead of
+writing FPL again. It builds the goal and the price with `mk_ref`, `mk_least`, `mk_conj`, `mk_importance`, `mk_gate`
+and `mk_flat`, binds the references with `link`, reads the result with `fulfillment`, and prints the goal with
+`print_term`. The complement that gh-127 names as missing can already be written as `Gate(x, Flat(0))`; a named
+complement would still read better in a stored term.
+
 Two needs lie beyond it, and neither should become an issue before the prototype shows it: a price that reads a number
 from the entity's own registers (a claim's belief, so that its urgency follows its evidence without the host rewriting
 the price; a question for gh-127's design), and prices on declared schemas, which have none today. Belief itself is
@@ -345,27 +383,44 @@ not a price. It is a probability, computed outside Prodrome's FPL evaluator and 
 
 = A staged plan
 
-+ *Decide.* This note, and the same method run on a real project's ledger. The maintainer decides the questions below.
-+ *The reader.* The prototype reads claims with priors and coarse ratios, and computes belief (in log-odds),
-  generality (the Beta), the likelihood word, and usefulness and price by FPL. Its laws: a run counts once in each
-  direction; the order of evidence does not matter; a test the rival passes moves nothing.
++ *Decide.* This note, and the same method run on a real project's ledger. The decisions are recorded below.
++ *The reader* (done, in Rust). It reads claims, evidence and a goal from TOML, and computes belief (in log-odds),
+  generality (the Beta), the likelihood word, GRADE's confidence, the Fréchet interval of parents, usefulness and the
+  price as Prodrome terms, and Brier scores against the base rate. Its laws: a run counts once in each direction, in
+  any order; a ratio of 1 moves nothing; the parent interval contains every consistent assignment; the likelihood
+  words partition [0, 1]; "any" is the dual of "all". A golden run fixes the worked example's output.
 + *A first user.* A project computes beliefs beside its hand-set numbers for a few weeks, registers new predictions
   with their two probabilities, and scores them. Each disagreement is read, and changes a rule or a hand number.
 + *Records in Prodrome.* Declared schemas for the six kinds; prices written by the host.
 + *Prices in the store*, when gh-127 and gh-125 land.
 + *Pages and the audit*: forecast scores per person and per agent, and the base rate per kind of line.
 
-= Decisions left for the maintainer
+= Decisions (the maintainer, 2026-11-28)
 
-+ The likelihood words: the IPCC's seven core terms, or those and its three extra ones.
-+ The coarse ratio scale (1, 2, 5, 20, 100), or exact ratios where a registrant can justify them.
-+ GRADE's rules as mapped here, including which evidence starts high.
-+ Whether a claim's reported belief is the posterior for its tested cells or the Beta mean for its whole scope, when
-  the two differ.
-+ For parents: report the Fréchet interval, or a point estimate from correlation marks.
-+ How papers are discounted for scope.
-+ Whether every new prediction must state its two probabilities.
-+ The repository's licence, and whether the reader stays in Python.
++ *Likelihood words: the IPCC's seven core terms only.* Read as the narrowest that applies, they partition [0, 1], so
+  every belief has exactly one word.
++ *Ratios: the coarse scale (1, 2, 5, 20, 100) by default; an exact ratio only when the tool computes it from recorded
+  runs, never typed by hand.* A second digit in a hand-set probability is not evidence, while a count of runs is.
++ *GRADE: evidence from pre-registered predictions on four or more seeds starts high; exploratory or post-hoc reads
+  and single runs start low; risk of bias (asymmetric setups), inconsistency, indirectness (scope), imprecision (seed
+  counts, correlated samples counted once) and selective reporting each lower it.* These are GRADE's own factors, read
+  as a research project meets them.
++ *A claim reports both its belief within its tested cells and its generality to the next cell.* The two answer
+  different questions, "is it true where we looked" and "will it hold where we look next", and both are needed.
++ *A parent reports the Fréchet interval; a point estimate only where correlations are marked.* The interval is what
+  is known whatever the correlation, and a point would otherwise assume one.
++ *Papers enter with an indirectness downgrade: their ratio moves one or two scale steps toward 1 when their scope
+  differs.* A step of the coarse scale is the unit of evidence the project already uses, so the discount is written in
+  it.
++ *New predictions state P(held | claim) and P(held | rival); old ones are not back-filled; the base rate's Brier
+  score is the bar to beat.* Probabilities written after the outcome would be written knowing it.
++ *Licence: MIT, copyright Bassel Mabsout.* It is the plainest permissive licence.
++ *Language: Rust.* The reader then links Prodrome's crates instead of reimplementing them, and builds usefulness and
+  prices from Prodrome's terms, so that one evaluator reads them in the tool and in a store. The Python prototype is
+  removed; git keeps it.
++ *A Nix flake*: `nix develop` gives the toolchain and Typst, `nix build` the command line, and `nix flake check` runs
+  the tests, the format, the lints and the note, as in the maintainer's other repositories, so that the checks run the
+  same way on every machine and in CI.
 
 = Sources
 
