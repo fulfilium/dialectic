@@ -419,19 +419,24 @@ holds the computed number, names the version of dialectic that computed it, and 
 A reader then sees when an assessment is older than the evidence, and anyone can compute it again. Assessments are not
 built yet, because no reader needs one; whether Prodrome should carry the pattern is an open question there.
 
-*What the declaration language cannot say yet.* Each is written here as the smallest record that shows it.
+*What the declaration language could not say when the schema was written.* Each is written here as the smallest record
+that shows it, with what Prodrome says about it now. The stored events keep their first forms, because an event that
+changes its fields leaves the stores written at it unreadable (rule 4 of AGENTS.md). A new event may use a newer form.
 
-- *A real number.* `Predicted(…, held_if_claim=0.8, …)` needs a field of a real type; the language has text, integers,
-  instants, references, enums and lists. Dialectic stores priors, probabilities and deliveries as integers in
-  thousandths (`held_if_claim=800`) and checks their ranges in the reading.
+- *A real number.* `Predicted(…, held_if_claim=0.8, …)` needs a field of a real type. Dialectic stores priors,
+  probabilities and deliveries as integers in thousandths (`held_if_claim=800`) and checks their ranges in the reading.
+  Prodrome 0.11.0 has `Real()`.
 - *A term.* `Aimed(…, term=Least(terms=(Ref(todo='saves_energy'), …)))` needs a field whose type is a Prodrome term.
-  Dialectic stores the term's printed text, and the reading parses it and checks its references.
+  Dialectic stores the term's printed text, and the reading parses it and checks its references. Prodrome's main branch
+  has `Term()`, and no release yet.
 - *An edge to another entity.* A run must rest on the registrations it tests, but a change's deps name only earlier
   writes to its own entity. So `Launched(…, tests=('<the object of A's registration>', …))` names the objects in a
   list of references. Their hashes prove that the run was written after them, but `verify` does not read the list, and
-  only the reading refuses a reference to an object that is not a registration of the run's group.
+  only the reading refuses a reference to an object that is not a registration of the run's group. Prodrome 0.11.0 has
+  `Reference(to='Predicted')`, which an append checks.
 - *A count that only climbs.* `Register(name='runs_held', order=Total(), inflationary=True, …)` is refused, because an
   inflationary register needs a bottom and the integers have none. A count of runs takes the last write instead.
+  Prodrome 0.11.0 has `Total(least=0)`, under which a count can be inflationary.
 
 The language has no optional field either, so a prediction registered without probabilities is its own event
 (`Recalled`) and not a `Predicted` with two fields left out.
@@ -445,24 +450,32 @@ inflationary register whose settled phases are incomparable, as a prediction's a
 `mail:<hash>`, to which dialectic adds `claim:`, `prediction:` and `run:<hash>`); attachments named by SHA-256; and
 `prodrome pages`, which draws a store as Typst pages at one instant.
 
-Dialectic links Prodrome's crates from crates.io, each at exactly 0.10.2, as Prodrome's README asks, so that they
+Dialectic links Prodrome's crates from crates.io, each at exactly 0.12.0, as Prodrome's README asks, so that they
 resolve to one build of its data crate: `prodrome-term` and `prodrome-fpl` for the terms, and `prodrome-data`,
 `prodrome-declared`, `prodrome-dag` and `prodrome-store` for the store. It builds the goal and the price with `mk_ref`,
-`mk_least`, `mk_conj`, `mk_importance`, `mk_gate` and `mk_flat`, binds the references with `link`, reads the result
-with `fulfillment` at the reading's instant, and prints the goal with `print_term`.
+`mk_least`, `mk_conj`, `mk_importance`, `mk_gate` and `mk_flat`, binds the references with `link_term`, reads the result
+with `fulfillment` at the reading's instant, and prints the goal with `print_term`. 0.12.0 is the newest release that is
+a tag. Prodrome's main branch holds more, and none of it replaces code that dialectic writes by hand:
+
+- *A group of objects admitted whole or not at all, the frontier of an entity, and one canonical read of heads and of a
+  group* serve a program that receives many objects at once. A dialectic command writes one event, and its check is a
+  reading of the whole store (`store::write`), which Prodrome's check of arriving objects does not do.
+- *Reading several stores as one list* is for lists of todos. A dialectic reading is of one store.
+- *A field whose type is a term* could hold the goal, which `Aimed` holds as text that the reading parses. `Aimed` is a
+  stored event and cannot change (rule 4 of AGENTS.md), so a field of that type would be a second kind of goal beside
+  the first, and the reading would parse both.
 
 What changed upstream since the first version of this note:
 
-- *Loops (gh-125)* are decided and designed (Prodrome's `docs/design-loops-heal.md`): a reference follows a name, only
-  the pieces in force count, todos on a loop read absent at that instant, and a revision repairs the loop. It ships as
-  0.11.0 and changes `link`: `link` becomes total and returns a schedule of standings (a closed term, on a loop, or
-  unknown), and `LinkError` goes. `worth::value` calls `link` and expects a closed term, so it changes with 0.11.0.
-  Until that move every Prodrome crate stays pinned at exactly 0.10.2.
-- *The kernel (gh-127)* has its direction set: a definition is an event that carries a body, a call stores the hash of
-  the body, and calls expand to the kernel's terms. The complement is confirmed as a definition over `Gate`, as
-  `worth::not` writes it, and no new primitive is planned for it. `not`, the product `Importance(2, Conj([u, m], 0))`
-  and the price of a test are the natural first definitions, and this repository's price is the worked case that the
-  design is checked against.
+- *Loops (gh-125)* shipped in 0.11.0 (Prodrome's `docs/design-loops-heal.md`): a reference follows a name, only the
+  pieces in force count, todos on a loop read absent at that instant, and a revision repairs the loop. `link` became
+  total and returns a schedule of standings, and `LinkError` went. `worth::value` binds each claim's expected delivery
+  as the function of one prodrome's entity, links the goal as a term that no entity refers to (`link_term`), and reads
+  the standing at the reading's instant. A claim is a constant there, so the standing is always a term.
+- *The kernel (gh-127)* shipped in 0.12.0: a definition is an event that carries a body, and a call stores the hash of
+  the body. The event `Defined` belongs to Prodrome's todo schema, and dialectic's price is computed outside any store,
+  so it uses none. The complement is a definition over `Gate`, as `worth::not` writes it, and no new primitive is
+  planned for it.
 - *The two needs* that this note held back are recorded on gh-127 as requirements from a second user: a price that
   reads a number from its entity's own registers (a claim's belief, so that its urgency follows its evidence), and
   prices on declared schemas, which have none today. Belief itself is not a price: it is a probability, computed in

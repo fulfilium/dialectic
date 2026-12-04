@@ -312,9 +312,9 @@ dependencies = [
 
 [[package]]
 name = "prodrome-dag"
-version = "0.10.2"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf563b1463928119b2b7c4f1f07d277f93f212f9bddd58c433690e3bf65c50eb"
+checksum = "52615cbe98df2684c21d5de11b913c4e9576fc9a04c46a7f103d62b584f2016f"
 dependencies = [
  "ed25519-dalek",
  "prodrome-data",
@@ -323,9 +323,9 @@ dependencies = [
 
 [[package]]
 name = "prodrome-data"
-version = "0.10.2"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "475fe5a614b5ab03e60768053f75328d8861a1151fbab5365cdb498d4f4d4cc2"
+checksum = "665875eb28463ea0df75e62ff5123dfddca20d3d90721bc2b40b9fe05ba01d40"
 dependencies = [
  "chrono",
  "ed25519-dalek",
@@ -337,9 +337,9 @@ dependencies = [
 
 [[package]]
 name = "prodrome-declared"
-version = "0.10.2"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d0846d4cf9345ee6b673faa495566c2a2e23399d3a7683e3957991d4cb57cbf0"
+checksum = "e4bf7ecf60bff1c4b71248f317d4a712118ae3fdb6d02fdf085aac7c2a056141"
 dependencies = [
  "prodrome-data",
  "thiserror",
@@ -347,9 +347,9 @@ dependencies = [
 
 [[package]]
 name = "prodrome-derive"
-version = "0.10.2"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "339ca6d69af794a90721e8999819120a6c3b84335d19841b8e76675ea3d3202d"
+checksum = "0260c7b05e00307e274cdebc25e50cdfa995551548e8e6ea3c02664b804e7fe5"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -358,9 +358,9 @@ dependencies = [
 
 [[package]]
 name = "prodrome-fpl"
-version = "0.10.2"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5eb60f3399f2d08f25783498dad97ace2f30710807faeeee237b65044554c971"
+checksum = "f1a8865498a9e28240545e568dbf0957e15aa8684367b19e0bea41992cb96433"
 dependencies = [
  "chrono",
  "prodrome-data",
@@ -370,9 +370,9 @@ dependencies = [
 
 [[package]]
 name = "prodrome-memo"
-version = "0.10.2"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e5ebeb06abec44e25be6fb8d6c6af9868866da034ed89db669d2114fc5379add"
+checksum = "959321cc35a59042a4056be0f49ae184f0039be47b2a89a04d8ae3828e1de859"
 dependencies = [
  "memchr",
  "prodrome-data",
@@ -382,9 +382,9 @@ dependencies = [
 
 [[package]]
 name = "prodrome-store"
-version = "0.10.2"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f317b11c126e73dcd3986b292eadf50fb6166ef0ba4b71c57811b605c550bc88"
+checksum = "96946dd15ed2022e62d3abc96d5be23a9ea5e43a2ea24f7898892989fcb13f07"
 dependencies = [
  "prodrome-dag",
  "prodrome-data",
@@ -394,12 +394,13 @@ dependencies = [
 
 [[package]]
 name = "prodrome-term"
-version = "0.10.2"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd2dacb5d8d61415ebdb03e64404a46f8742a8997c9fc61ae5cb352bea36c6b2"
+checksum = "41b70b83cd3ea2de2b544939a197f5b50a4113e0919bf2a70636770d61f49216"
 dependencies = [
  "chrono",
  "prodrome-data",
+ "prodrome-memo",
  "thiserror",
 ]
 

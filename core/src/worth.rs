@@ -11,7 +11,8 @@
 use std::collections::BTreeMap;
 
 use prodrome_fpl::fpl::{
-    Env, FplError, Instant, fulfillment, link, mk_conj, mk_flat, mk_gate, mk_importance, mk_least,
+    Env, FplError, Instant, Member, Prodrome, Standing, Stores, link_term, mk_conj, mk_flat, mk_gate, mk_importance,
+    mk_least,
 };
 use prodrome_term::term::Term;
 
@@ -41,13 +42,18 @@ pub fn goal(rule: Rule, parts: Vec<Term>, p: Option<f64>) -> Result<Term, FplErr
 }
 
 /// The value at `at` of a term whose every `Ref` names one of `deliveries`, each bound to that constant.
+///
+/// The deliveries are the functions of one prodrome, and the term is linked as a term that no entity refers to.
 pub fn value(term: &Term, deliveries: &BTreeMap<String, f64>, at: Instant) -> f64 {
     let specs: BTreeMap<String, Term> = deliveries
         .iter()
         .map(|(name, d)| (name.clone(), mk_flat(d.clamp(0.0, 1.0)).expect("a clamped delivery is in [0, 1]")))
         .collect();
-    let closed = link(term, &specs).expect("the reading checked that the goal names only claims that deliver");
-    fulfillment(&closed, at, &Env::new()).expect("a term of constants has a value")
+    let stores = Stores::new().with(Prodrome::Legacy, Member { specs, env: Env::new() });
+    let Standing::Term(read) = link_term(term, &Prodrome::Legacy, &stores).fulfillment(at, &Env::new()) else {
+        unreachable!("the reading checked that the goal names only claims that deliver, and a claim is on no loop")
+    };
+    read.expect("a term of constants has a value")
 }
 
 /// Each claim the goal names, with its expected delivery: the claims in `fixed` held at the given belief.
