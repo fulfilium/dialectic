@@ -2,11 +2,12 @@
 //! computes (docs/design.typ).
 //!
 //! - `init DIR` begins a store.
-//! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `observe`, `paper`, `run` and `goal` each append one
-//!   event under `--actor`, dated `--at` (the clock when it is absent), and print the new object's name. A record that
-//!   a reading of the store would refuse is not written.
+//! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `tuned`, `observe`, `paper`, `lineage`, `run` and
+//!   `goal` each append one event under `--actor`, dated `--at` (the clock when it is absent), and print the new
+//!   object's name. A record that a reading of the store would refuse is not written.
 //! - `show` prints each claim's belief, likelihood word, generality to the next cell, tested cells, confidence and
-//!   usefulness, then the goal as a Prodrome term and its value; `tests` prints each open prediction with its price,
+//!   usefulness, then the goal as a Prodrome term and its value, then each lineage that the reading counts as one unit
+//!   of evidence; `tests` prints each open prediction with its price,
 //!   most urgent first; `score` prints the Brier score of each registrant's stated predictions, beside the base rate's.
 //!   Each reads the store at `--at` (every write when it is absent). With `--untrusted ACTOR`, it reads that actor's
 //!   results as claims, and after the confirmed reading prints the lines of the reading that trusts every writer where
@@ -40,9 +41,11 @@ const USAGE: &str = "usage:
             --outcome held|failed [--concern asymmetric|selective...] WRITE
   dialectic outcome NAME held|failed [--concern ...] WRITE
   dialectic count NAME --held K --failed K [--concern ...] WRITE
+  dialectic tuned NAME --why TEXT WRITE
   dialectic observe NAME --claim CLAIM --cell CELL --group GROUP [--seeds K] --ratio R [--concern ...] WRITE
   dialectic paper NAME --claim CLAIM --cell CELL --group GROUP [--seeds K] --ratio R --scope same|near|far
             [--concern ...] WRITE
+  dialectic lineage NAME --group GROUP... WRITE
   dialectic run NAME --group GROUP --test PREDICTION... --command TEXT WRITE
   dialectic goal NAME --rule all|any --part CLAIM... [--p P] WRITE
   dialectic show|tests|score --store DIR [--at INSTANT] [--untrusted ACTOR...]
@@ -204,6 +207,8 @@ fn record(command: &str, args: &mut Args, dag: &store::History) -> Result<Record
             failed: count("failed", &args.need("failed")?)?,
             concerns: concerns(args)?,
         },
+        "tuned" => Record::Tuning { reason: args.need("why")? },
+        "lineage" => Record::Lineage { groups: args.many("group") },
         "observe" => Record::Reading { on: on(args)?, ratio: ratio(&args.need("ratio")?)?, concerns: concerns(args)? },
         "paper" => Record::Paper {
             on: on(args)?,
@@ -299,6 +304,11 @@ fn show(tree: &Tree) -> Vec<String> {
         }
         None => lines.push("goal: none written".to_owned()),
     }
+    for lineage in &tree.lineages {
+        let names: Vec<&str> = lineage.names.iter().map(String::as_str).collect();
+        let groups: Vec<&str> = lineage.groups.iter().map(String::as_str).collect();
+        lines.push(format!("lineage {}: {}", names.join(", "), groups.join(", ")));
+    }
     lines
 }
 
@@ -317,7 +327,7 @@ fn tests(tree: &Tree) -> Vec<String> {
             };
             match (prediction.outcome, prediction.forecast) {
                 (Outcome::Open, Forecast::Stated { held_if_claim, held_if_rival }) => {
-                    let m = movement(p, held_if_claim, held_if_rival);
+                    let m = movement(p, held_if_claim, held_if_rival, prediction.tuning);
                     rows.push((
                         price(u, m, tree.at),
                         m,

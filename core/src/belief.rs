@@ -1,14 +1,15 @@
 //! Belief: a prior updated by Bayes' rule in log-odds, each piece of evidence a likelihood ratio against a named rival
 //! (docs/design.typ, "Belief"). Bayes' rule lives here and nowhere else.
 //!
-//! Evidence read from the same runs (one `group`) counts once in each direction: within a group and a cell, a claim
-//! takes the strongest ratio for it and the strongest against it. A claim's belief within its tested cells adds every
-//! cell's log ratio to the prior's log-odds. Its generality, the belief that it holds in the next cell of its scope, is
+//! Evidence from one unit counts once in each direction: within a unit and a cell, a claim takes the strongest ratio for
+//! it and the strongest against it. A unit is the runs of one group, or the runs of every group of a lineage, which
+//! were made one after another on one question. A claim's belief within its tested cells adds every cell's log ratio to
+//! the prior's log-odds. Its generality, the belief that it holds in the next cell of its scope, is
 //! the mean of a Beta distribution over cells.
 
 use std::collections::BTreeMap;
 
-use crate::record::{Evidence, Forecast, Outcome, Source};
+use crate::record::{Evidence, Forecast, Outcome, Source, Tuning};
 use crate::scale::Step;
 
 /// A likelihood ratio, P(evidence | claim) / P(evidence | rival).
@@ -28,13 +29,25 @@ impl Ratio {
             Ratio::Exact(r) => r.ln(),
         }
     }
+
+    /// The ratio moved `k` steps of the coarse scale toward 1, stopping there. An exact ratio is first rounded to the
+    /// nearest step, which is at most one step beyond it, so a ratio that moves at least one step is never farther from
+    /// 1 than it was. With `k` of 0 an exact ratio stays exact.
+    pub fn toward_one(self, k: u8) -> Ratio {
+        match (self, k) {
+            (ratio, 0) => ratio,
+            (Ratio::Coarse(step), k) => Ratio::Coarse(step.toward_one(k)),
+            (Ratio::Exact(r), k) => Ratio::Coarse(Step::nearest(r).toward_one(k)),
+        }
+    }
 }
 
 /// The ratio a piece of evidence carries, or `None` for a prediction not yet read.
 ///
 /// A stated prediction's ratio is P(held | claim) / P(held | rival) if it held and the same for failing if it failed,
 /// rounded to the coarse scale. Read on several runs, it is the exact ratio of the counts, each run independent. A
-/// paper's ratio moves one step toward 1 for a near scope and two for a far one.
+/// paper's ratio moves one step toward 1 for a near scope and two for a far one, and a prediction's moves one step for
+/// a tuned method (`Tuning`).
 pub fn ratio(evidence: &Evidence) -> Option<Ratio> {
     match &evidence.source {
         Source::Reading(step) => Some(Ratio::Coarse(*step)),
@@ -51,22 +64,24 @@ pub fn ratio(evidence: &Evidence) -> Option<Ratio> {
             (Forecast::Stated { held_if_claim: h, held_if_rival: r }, Outcome::Runs { held, failed }) => {
                 Some(Ratio::Exact(((h / r).ln() * held as f64 + ((1.0 - h) / (1.0 - r)).ln() * failed as f64).exp()))
             }
-        },
+        }
+        .map(|ratio| ratio.toward_one(prediction.tuning.steps())),
     }
 }
 
-/// The log of each tested cell's combined ratio: per group, the strongest log ratio for plus the strongest against.
+/// The log of each tested cell's combined ratio: per unit (a group, or a lineage of groups), the strongest log ratio for
+/// plus the strongest against.
 pub fn cell_log_ratios(evidence: &[Evidence]) -> BTreeMap<&str, f64> {
-    let mut groups: BTreeMap<(&str, &str), (f64, f64)> = BTreeMap::new();
+    let mut units: BTreeMap<(&str, &str), (f64, f64)> = BTreeMap::new();
     for e in evidence {
         if let Some(r) = ratio(e) {
-            let (best_for, best_against) = groups.entry((e.cell.as_str(), e.group.as_str())).or_insert((0.0, 0.0));
+            let (best_for, best_against) = units.entry((e.cell.as_str(), e.lineage.as_str())).or_insert((0.0, 0.0));
             *best_for = best_for.max(r.ln());
             *best_against = best_against.min(r.ln());
         }
     }
     let mut cells: BTreeMap<&str, f64> = BTreeMap::new();
-    for ((cell, _), (best_for, best_against)) in groups {
+    for ((cell, _), (best_for, best_against)) in units {
         *cells.entry(cell).or_insert(0.0) += best_for + best_against;
     }
     cells
@@ -117,10 +132,12 @@ pub fn generality(prior: f64, evidence: &[Evidence]) -> Beta {
 }
 
 /// How far a test is expected to move a belief `p`, from the probabilities that it holds under the claim and under its
-/// rival: the probability of each outcome times the distance the outcome moves the belief.
-pub fn movement(p: f64, held_if_claim: f64, held_if_rival: f64) -> f64 {
+/// rival: the probability of each outcome times the distance the outcome moves the belief. A tuned test moves it by
+/// the ratios it will carry, moved toward 1.
+pub fn movement(p: f64, held_if_claim: f64, held_if_rival: f64, tuning: Tuning) -> f64 {
+    let carried = |exact: f64| Ratio::Exact(exact).toward_one(tuning.steps()).ln();
     let held = p * held_if_claim + (1.0 - p) * held_if_rival;
-    let if_held = posterior(p, (held_if_claim / held_if_rival).ln());
-    let if_failed = posterior(p, ((1.0 - held_if_claim) / (1.0 - held_if_rival)).ln());
+    let if_held = posterior(p, carried(held_if_claim / held_if_rival));
+    let if_failed = posterior(p, carried((1.0 - held_if_claim) / (1.0 - held_if_rival)));
     held * (if_held - p).abs() + (1.0 - held) * (if_failed - p).abs()
 }

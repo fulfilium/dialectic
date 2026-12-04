@@ -2,7 +2,7 @@
 //! "The kinds of record"). Only `reading::tree` builds one, and it checks what it builds; nothing after it checks
 //! the tree again.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use prodrome_fpl::fpl::Instant;
 use prodrome_term::term::Term;
@@ -18,8 +18,28 @@ pub struct Tree {
     pub claims: BTreeMap<String, Claim>,
     /// The fulfillment in (0, 1] that the goal gets from each claim it names, if the claim holds.
     pub delivers: BTreeMap<String, f64>,
+    /// The lineages that two or more groups share at the instant read, each with the names it was declared under.
+    pub lineages: Vec<Lineage>,
     /// The goal, if one is written: a Prodrome term whose `Ref(name)` leaves read each claim's expected delivery.
     pub goal: Option<Term>,
+}
+
+/// Groups of runs declared to be one lineage: made one after another on one question, each informed by the last, so
+/// that the later runs are not independent of the earlier ones.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Lineage {
+    /// The names it was declared under: one, or several that a shared group joined.
+    pub names: BTreeSet<String>,
+    /// Its groups, two or more.
+    pub groups: BTreeSet<String>,
+}
+
+impl Lineage {
+    /// The name its evidence counts under: the least of its groups, so that no lineage shares a name with a group
+    /// outside it.
+    pub fn representative(&self) -> &str {
+        self.groups.first().expect("a lineage has groups")
+    }
 }
 
 /// A statement, and what its belief is computed from.
@@ -103,8 +123,11 @@ pub struct Evidence {
     pub at: Instant,
     /// The cell of the claim's scope it was measured in, or the cell it is read into for a paper.
     pub cell: String,
-    /// The runs it reads. Evidence from one group counts once in each direction.
+    /// The runs it reads.
     pub group: String,
+    /// The unit it counts in: the lineage of its group, named by the lineage's least group, and the group itself where
+    /// no lineage names it. Evidence from one unit counts once in each direction.
+    pub lineage: String,
     /// The independent units it rests on: seeds, with learners that share data counted as one.
     pub units: u32,
     /// What GRADE would mark against it.
@@ -137,6 +160,28 @@ pub struct Prediction {
     pub forecast: Forecast,
     /// What happened.
     pub outcome: Outcome,
+    /// Whether its method was tuned on the cell it tests before it was registered.
+    pub tuning: Tuning,
+}
+
+/// What the forecaster had seen in the cell a prediction tests, when the prediction was registered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tuning {
+    /// Nothing: the method had not been run in the cell.
+    Blind,
+    /// The method had been tuned on this cell, in response to its results, so that the registered probabilities
+    /// favour a claim that the tuning was meant to make hold.
+    Tuned,
+}
+
+impl Tuning {
+    /// The steps of the coarse scale by which a tuned prediction's ratio moves toward 1.
+    pub fn steps(self) -> u8 {
+        match self {
+            Tuning::Blind => 0,
+            Tuning::Tuned => 1,
+        }
+    }
 }
 
 /// What a prediction stated at registration.

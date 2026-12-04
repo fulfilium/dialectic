@@ -5,12 +5,12 @@
 //! the store's objects, and its name is the SHA-256 of that text. Every event names its entity in `name`, says when its
 //! writer thought it was in `at`, and who wrote it in `actor`, so no record has a field for its author. An entity is of
 //! one kind, the kind of its events: a claim (`Claimed`), a parent claim (`Composed`), a prediction (`Predicted` or
-//! `Recalled`, then `Settled` or `Counted`), a reading (`Observed`), a paper (`Cited`), a run (`Launched`) or the goal
-//! (`Aimed`).
+//! `Recalled`, then `Settled`, `Counted` and `Tuned`), a reading (`Observed`), a paper (`Cited`), a run (`Launched`), a
+//! lineage of groups (`Chained`) or the goal (`Aimed`).
 //!
 //! A prediction's `phase` only climbs: `registered` below `held`, `failed` and `counted`, which are incomparable, so the
-//! store refuses a second outcome and two outcomes written apart read as a conflict. A claim's cells and rivals and an
-//! entry's concerns are sets that only grow. Every other register takes the last write, and two writes that do not see
+//! store refuses a second outcome and two outcomes written apart read as a conflict. A claim's cells and rivals, an
+//! entry's concerns and a lineage's groups are sets that only grow. Every other register takes the last write, and two writes that do not see
 //! each other are a conflict until a write that has seen both.
 //!
 //! The declared types have no real number, so a prior, a probability and a delivery are integers in thousandths (0.3 is
@@ -45,6 +45,7 @@ pub fn form() -> Form {
     let on = || vec![("claim", text()), ("cell", text()), ("group", text()), ("seeds", integer())];
     let events: Vec<(&str, Vec<(&str, Type)>)> = vec![
         ("Aimed", vec![("term", text())]),
+        ("Chained", vec![("groups", Type::List(Box::new(text())))]),
         (
             "Cited",
             [on(), vec![("ratio", ratio()), ("scope", choice(&["far", "near", "same"])), ("concerns", concerns())]]
@@ -87,6 +88,7 @@ pub fn form() -> Form {
             [on(), vec![("rival", text()), ("ratio", ratio()), ("phase", phase()), ("concerns", concerns())]].concat(),
         ),
         ("Settled", vec![("phase", phase()), ("concerns", concerns())]),
+        ("Tuned", vec![("reason", text())]),
     ];
     let mut registers: Vec<Register> = Vec::new();
     let mut register = |name: &str, order: Poset, inflationary: bool, field: &str| {
@@ -120,7 +122,7 @@ pub fn form() -> Form {
     ] {
         register(field, Poset::Discrete, false, field);
     }
-    for field in ["cells", "concerns", "rivals"] {
+    for field in ["cells", "concerns", "groups", "rivals"] {
         register(field, Poset::Inclusion, true, field);
     }
     let covers = ["counted", "failed", "held"].map(|settled| ("registered".to_owned(), settled.to_owned())).to_vec();
@@ -277,6 +279,17 @@ pub enum Record {
         /// What GRADE would mark against it.
         concerns: Vec<Concern>,
     },
+    /// Groups of runs that are one lineage: made one after another on one question, each informed by the last
+    /// (`Chained`). Writing it again under the same name adds groups.
+    Lineage {
+        /// The groups. A group named by two lineages joins them (`reading::tree`).
+        groups: Vec<String>,
+    },
+    /// A mark on a prediction: it was registered after its method was tuned on the cell it tests (`Tuned`).
+    Tuning {
+        /// What the forecaster had seen in the cell, and what it changed in response.
+        reason: String,
+    },
     /// A launch of runs (`Launched`).
     Run {
         /// The group its runs belong to.
@@ -428,6 +441,8 @@ pub fn event(name: &str, at: Instant, actor: &str, record: &Record) -> Result<De
                 ("command", Value::str(command)),
             ],
         ),
+        Record::Lineage { groups } => ("Chained", vec![("groups", texts(groups))]),
+        Record::Tuning { reason } => ("Tuned", vec![("reason", Value::str(reason))]),
         Record::Goal { term } => ("Aimed", vec![("term", Value::str(print_term(term)))]),
     };
     let at = datetime_of(at).map_err(|e| Error(e.to_string()))?;

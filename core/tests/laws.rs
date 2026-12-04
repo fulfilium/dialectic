@@ -1,12 +1,19 @@
 //! The laws that belief, the parent bounds, the likelihood words, the goal's terms and the store's schema keep.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
-use dialectic::belief::{belief, generality, movement, ratio};
+use dialectic::belief::{belief, cell_log_ratios, generality, movement, ratio};
 use dialectic::bounds::{Interval, frechet, point};
-use dialectic::record::{Correlation, Evidence, Forecast, Outcome, Prediction, Rule, Source};
-use dialectic::scale::{Likelihood, Step};
+use dialectic::grade::grade;
+use dialectic::record::{Correlation, Evidence, Forecast, Kind, Outcome, Prediction, Rule, Source, Tree, Tuning};
+use dialectic::scale::{LABELS, Likelihood, Step};
+use dialectic::schema::{On, Record, Verdict, event};
+use dialectic::store::{self, Trust};
 use dialectic::worth::{goal, price, value};
+use dialectic::{Error, reading};
+use prodrome_data::event::Actor;
+use prodrome_declared::{Declaration, Form};
 use prodrome_fpl::fpl::{Instant, mk_ref, parse_iso};
 
 const PRIOR: f64 = 0.3;
@@ -21,9 +28,24 @@ fn reading(id: &str, cell: &str, group: &str, r: &str) -> Evidence {
         at: at(),
         cell: cell.into(),
         group: group.into(),
+        lineage: group.into(),
         units: 1,
         concerns: vec![],
         source: Source::Reading(Step::written(r).expect("a coarse ratio")),
+    }
+}
+
+fn prediction(id: &str, cell: &str, group: &str, forecast: Forecast, outcome: Outcome, tuning: Tuning) -> Evidence {
+    Evidence {
+        source: Source::Prediction(Prediction {
+            by: "tester".into(),
+            registered: at(),
+            rival: "chance".into(),
+            forecast,
+            outcome,
+            tuning,
+        }),
+        ..reading(id, cell, group, "1")
     }
 }
 
@@ -96,22 +118,22 @@ fn a_ratio_of_one_moves_nothing() {
         }
     }
     for q in [0.05, 0.3, 0.5, 0.9, 0.99] {
-        for outcome in [Outcome::Held, Outcome::Failed, Outcome::Runs { held: 3, failed: 2 }] {
-            let e = Evidence {
-                source: Source::Prediction(Prediction {
-                    by: "tester".into(),
-                    registered: at(),
-                    rival: "chance".into(),
-                    forecast: Forecast::Stated { held_if_claim: q, held_if_rival: q },
-                    outcome,
-                }),
-                ..reading("p", "mild", "g", "1")
-            };
+        for (outcome, tuning) in [Outcome::Held, Outcome::Failed, Outcome::Runs { held: 3, failed: 2 }]
+            .into_iter()
+            .flat_map(|o| [(o, Tuning::Blind), (o, Tuning::Tuned)])
+        {
+            let e =
+                prediction("p", "mild", "g", Forecast::Stated { held_if_claim: q, held_if_rival: q }, outcome, tuning);
             let ln = ratio(&e).expect("a read outcome").ln();
-            assert!(ln.abs() < 1e-12, "P(held) = {q} under both, {outcome:?}: log ratio {ln}");
+            assert!(ln.abs() < 1e-12, "P(held) = {q} under both, {outcome:?}, {tuning:?}: log ratio {ln}");
         }
         for p in [0.1, 0.4, 0.8] {
-            assert!(movement(p, q, q).abs() < 1e-12, "P(held) = {q} under both, belief {p}: it moves");
+            for tuning in [Tuning::Blind, Tuning::Tuned] {
+                assert!(
+                    movement(p, q, q, tuning).abs() < 1e-12,
+                    "P(held) = {q} under both, belief {p}, {tuning:?}: it moves"
+                );
+            }
         }
     }
 }
@@ -215,14 +237,308 @@ fn a_price_floors_each_factor_at_a_thousandth() {
     }
 }
 
-/// The schema a store is opened at is pinned by its name, the SHA-256 of its text. Changing an event's fields would
-/// leave every store already written unreadable, so a change of schema must be a new name, made on purpose: new events
-/// in a new text that keeps every old event unchanged (docs/design.typ, "Records in a store").
+/// The ratio a tuned prediction carries is never farther from 1 than the ratio it would carry blind, on the side of 1
+/// where it was, and a coarse ratio moves exactly one step; so a test expected to move a belief by some distance is
+/// expected to move it by no more once tuned. The guard is against a mark that adds evidence where it should discount
+/// (docs/design.typ, "Evidence that is not independent").
 #[test]
-fn the_schema_is_the_one_stores_were_written_at() {
+fn a_tuned_mark_never_moves_a_ratio_away_from_one() {
+    let mut rng = Xorshift(0x2545f4914f6cdd1d);
+    let mut cases: Vec<(String, Forecast, Outcome)> = LABELS
+        .iter()
+        .flat_map(|label| {
+            let step = Step::written(label).expect("a label of the scale");
+            [Outcome::Held, Outcome::Failed].map(|o| (format!("unstated {label}, {o:?}"), Forecast::Unstated(step), o))
+        })
+        .collect();
+    for k in 0..400 {
+        let (h, r) = (0.01 + 0.98 * rng.next(), 0.01 + 0.98 * rng.next());
+        let forecast = Forecast::Stated { held_if_claim: h, held_if_rival: r };
+        for outcome in [Outcome::Held, Outcome::Failed, Outcome::Runs { held: 1 + k % 5, failed: k % 3 }] {
+            cases.push((format!("stated {h:.3} against {r:.3}, {outcome:?}"), forecast, outcome));
+        }
+    }
+    for (case, forecast, outcome) in &cases {
+        let blind = ratio(&prediction("p", "mild", "g", *forecast, *outcome, Tuning::Blind)).expect("read").ln();
+        let tuned = ratio(&prediction("p", "mild", "g", *forecast, *outcome, Tuning::Tuned)).expect("read").ln();
+        assert!(tuned.abs() <= blind.abs() + 1e-12, "{case}: tuned {tuned}, blind {blind}");
+        assert!(tuned * blind >= 0.0, "{case}: the mark moved the ratio across 1");
+        if let Forecast::Unstated(step) = forecast {
+            assert_eq!(tuned, step.toward_one(1).ratio().ln(), "{case}: a coarse ratio moves one step");
+        }
+    }
+    for _ in 0..2000 {
+        let (h, r, p) = (0.01 + 0.98 * rng.next(), 0.01 + 0.98 * rng.next(), 0.02 + 0.96 * rng.next());
+        let (blind, tuned) = (movement(p, h, r, Tuning::Blind), movement(p, h, r, Tuning::Tuned));
+        assert!(tuned <= blind + 1e-12, "belief {p}, {h:.3} against {r:.3}: tuned moves {tuned}, blind {blind}");
+    }
+}
+
+/// Counting several groups as one lineage never counts a direction for more than the groups do apart: within each
+/// cell, the evidence for a claim is at most the sum of its groups' strongest, and the evidence against likewise. The
+/// guard is against a lineage that adds evidence where it should merge it. (The net of the two directions can grow,
+/// because a lineage counts a failure once, as a group does: the law is of each direction, and docs/design.typ says
+/// why.)
+#[test]
+fn a_lineage_never_counts_a_direction_for_more_than_its_groups_do_apart() {
+    let mut rng = Xorshift(0x9e3779b97f4a7c15);
+    for trial in 0..3000 {
+        let groups = 1 + (rng.next() * 5.0) as usize;
+        let evidence: Vec<Evidence> = (0..1 + (rng.next() * 8.0) as usize)
+            .map(|k| {
+                let label = LABELS[(rng.next() * LABELS.len() as f64) as usize];
+                let group = format!("g{}", (rng.next() * groups as f64) as usize);
+                reading(&format!("e{k}"), ["mild", "cold"][(rng.next() * 2.0) as usize], &group, label)
+            })
+            .collect();
+        // A random assignment of the groups to lineages, named by the least group of each, as the reading names them.
+        let lineage_of: Vec<usize> = (0..groups).map(|_| (rng.next() * groups as f64) as usize).collect();
+        let joined: Vec<Evidence> = evidence
+            .iter()
+            .map(|e| {
+                let g: usize = e.group[1..].parse().expect("a group index");
+                let least = (0..groups).filter(|h| lineage_of[*h] == lineage_of[g]).min().expect("g itself");
+                Evidence { lineage: format!("g{least}"), ..e.clone() }
+            })
+            .collect();
+        for (side, keep) in [("for", (|ln: f64| ln >= 0.0) as fn(f64) -> bool), ("against", |ln: f64| ln <= 0.0)] {
+            let only = |all: &[Evidence]| -> BTreeMap<String, f64> {
+                let kept: Vec<Evidence> = all.iter().filter(|e| keep(ratio(e).expect("read").ln())).cloned().collect();
+                cell_log_ratios(&kept).into_iter().map(|(cell, ln)| (cell.to_owned(), ln)).collect()
+            };
+            let (apart, together) = (only(&evidence), only(&joined));
+            for (cell, ln) in &together {
+                let separate = apart[cell];
+                let fewer = if side == "for" { *ln <= separate + 1e-12 } else { *ln >= separate - 1e-12 };
+                assert!(fewer, "trial {trial}, {side}, {cell}: a lineage counts {ln}, the groups apart {separate}");
+            }
+        }
+    }
+}
+
+/// A fresh store in a scratch directory, which the caller removes.
+fn scratch(label: &str) -> (std::path::PathBuf, store::Store) {
+    let dir = std::env::temp_dir().join(format!("dialectic-laws-{}-{label}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    store::init(&dir).expect("a fresh store");
+    let s = store::open(&dir);
+    (dir, s)
+}
+
+/// Appends one record to a store, dated `when` and written by `actor`.
+fn append(s: &store::Store, name: &str, when: &str, actor: &str, record: &Record) -> Result<(), Error> {
+    let instant = parse_iso(when).expect("an instant");
+    store::write(s, event(name, instant, actor, record)?).map(|_| ())
+}
+
+/// The history of a scratch store that holds `records`, written in order as (name, instant, actor, record).
+fn written(label: &str, records: &[(String, &str, &str, Record)]) -> Arc<store::History> {
+    let (dir, s) = scratch(label);
+    for (name, when, actor, record) in records {
+        append(&s, name, when, actor, record).unwrap_or_else(|e| panic!("{name}: {e}"));
+    }
+    let dag = s.dag().expect("the history");
+    let _ = std::fs::remove_dir_all(&dir);
+    dag
+}
+
+fn claim() -> Record {
+    Record::Claim {
+        says: "the home stays warm".into(),
+        prior: 300,
+        why: "no evidence yet".into(),
+        cells: vec!["mild".into(), "cold".into()],
+        rivals: vec!["chance".into()],
+        delivers: 0,
+    }
+}
+
+fn on(cell: &str, group: &str) -> On {
+    On { claim: "warm".into(), cell: cell.into(), group: group.into(), seeds: 4 }
+}
+
+fn observed(cell: &str, group: &str, ratio: &str) -> Record {
+    Record::Reading { on: on(cell, group), ratio: Step::written(ratio).expect("a coarse ratio"), concerns: vec![] }
+}
+
+fn lineage(groups: &[&str]) -> Record {
+    Record::Lineage { groups: groups.iter().map(|g| (*g).to_owned()).collect() }
+}
+
+fn warm(tree: &Tree) -> &dialectic::Leaf {
+    let Kind::Leaf(leaf) = &tree.claims["warm"].kind else { panic!("warm is a leaf") };
+    leaf
+}
+
+fn read(dag: &store::History, when: Option<&str>) -> Result<Tree, Error> {
+    reading::tree(dag, when.map(|w| parse_iso(w).expect("an instant")), &Trust::default())
+}
+
+fn record(
+    name: &str,
+    when: &'static str,
+    actor: &'static str,
+    record: Record,
+) -> (String, &'static str, &'static str, Record) {
+    (name.to_owned(), when, actor, record)
+}
+
+fn leaf_belief(tree: &Tree) -> f64 {
+    belief(warm(tree).prior.p, &warm(tree).evidence)
+}
+
+/// A lineage that holds one group, or groups that no evidence names, changes no belief, generality or rating. A
+/// lineage of one group is not shown.
+#[test]
+fn a_lineage_of_one_group_changes_nothing() {
+    let base = || {
+        vec![
+            record("warm", "2026-09-01T09:00:00", "lead", claim()),
+            record("a", "2026-09-02T09:00:00", "lead", observed("mild", "g1", "5")),
+            record("b", "2026-09-02T09:05:00", "lead", observed("mild", "g2", "1/2")),
+            record("c", "2026-09-02T09:10:00", "lead", observed("cold", "g3", "20")),
+        ]
+    };
+    let without = read(&written("one", &base()), None).expect("a tree");
+    let cases = [
+        ("one group with evidence", lineage(&["g2"]), 0),
+        ("a group with no evidence", lineage(&["nowhere"]), 0),
+        ("groups with no evidence", lineage(&["nowhere", "never"]), 1),
+    ];
+    for (case, declared, shown) in cases {
+        let mut records = base();
+        records.push(record("pair", "2026-09-03T09:00:00", "lead", declared));
+        let with = read(&written("one", &records), None).expect("a tree");
+        let (a, b) = (warm(&without), warm(&with));
+        assert_eq!(belief(a.prior.p, &a.evidence), belief(b.prior.p, &b.evidence), "{case}: belief");
+        assert_eq!(generality(a.prior.p, &a.evidence), generality(b.prior.p, &b.evidence), "{case}: generality");
+        assert_eq!(grade(a), grade(b), "{case}: rating");
+        assert_eq!(with.lineages.len(), shown, "{case}: the lineages shown");
+    }
+}
+
+/// Lineages join through a shared group, whatever the order they were declared in, and a reading at an instant before
+/// a declaration does not see it. Twenty follow-ups that each agree count as one when they are declared one lineage,
+/// and as twenty when they are not (the failure that lineages answer).
+#[test]
+fn lineages_join_through_a_shared_group_and_belong_to_their_instant() {
+    let groups: Vec<String> = (0..20).map(|k| format!("g{k:02}")).collect();
+    let history = |declarations: Vec<(String, &'static str, &'static str, Record)>| {
+        let mut records = vec![record("warm", "2026-09-01T09:00:00", "lead", claim())];
+        for (k, group) in groups.iter().enumerate() {
+            records.push(record(&format!("e{k:02}"), "2026-09-02T09:00:00", "lead", observed("mild", group, "2")));
+        }
+        records.extend(declarations);
+        written("join", &records)
+    };
+    let names = |range: std::ops::Range<usize>| groups[range].iter().map(String::as_str).collect::<Vec<_>>();
+    let first = record("first", "2026-09-03T09:00:00", "lead", lineage(&names(0..10)));
+    let second = record("second", "2026-09-03T10:00:00", "lead", lineage(&names(9..20)));
+
+    let apart = read(&history(vec![]), None).expect("a tree");
+    let forward = read(&history(vec![first.clone(), second.clone()]), None).expect("a tree");
+    let backward = read(&history(vec![second.clone(), first.clone()]), None).expect("a tree");
+    assert_eq!(forward.lineages, backward.lineages, "the order of the declarations changed the lineages");
+    assert_eq!(forward.lineages.len(), 1, "g09 is in both, so the two lineages are one");
+    assert_eq!(forward.lineages[0].groups.len(), 20, "the joined lineage holds every group");
+    assert_eq!(forward.lineages[0].names.len(), 2, "the joined lineage keeps both names");
+    let prior = warm(&apart).prior.p;
+    let one_ratio_of_2 = 2.0 * prior / (1.0 - prior);
+    assert!(
+        (leaf_belief(&forward) - one_ratio_of_2 / (1.0 + one_ratio_of_2)).abs() < 1e-12,
+        "one lineage is one ratio"
+    );
+    assert!(leaf_belief(&apart) > 0.999, "twenty groups that agree count as twenty: {}", leaf_belief(&apart));
+
+    let dag = history(vec![first, second]);
+    let before = read(&dag, Some("2026-09-03T08:00:00")).expect("a tree");
+    assert_eq!(leaf_belief(&before), leaf_belief(&apart), "a reading before both declarations sees none");
+    assert!(before.lineages.is_empty());
+    let between = read(&dag, Some("2026-09-03T09:30:00")).expect("a tree");
+    assert_eq!(between.lineages.len(), 1);
+    assert_eq!(between.lineages[0].groups.len(), 10, "a reading between them sees the first alone");
+    assert!(leaf_belief(&between) > leaf_belief(&forward), "the second half counts apart until it is declared");
+
+    let (dir, s) = scratch("empty");
+    append(&s, "warm", "2026-09-01T09:00:00", "lead", &claim()).expect("a claim");
+    assert!(append(&s, "none", "2026-09-02T09:00:00", "lead", &lineage(&[])).is_err(), "no groups: written");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A tuned mark discounts the prediction it names and no other, from its own instant on, and only if its writer is
+/// trusted; the store does not write a mark that names no registered prediction, or that is dated before the
+/// registration. The rating takes one downgrade for the marks.
+#[test]
+fn a_tuned_mark_discounts_its_prediction_from_its_own_instant() {
+    let predicted = || Record::Prediction {
+        on: on("mild", "runs"),
+        rival: "chance".into(),
+        held_if_claim: 800,
+        held_if_rival: 100,
+    };
+    let held = || Record::Outcome { verdict: Verdict::Held, concerns: vec![] };
+    let tuning = || Record::Tuning { reason: "the method was tuned in this cell".into() };
+    let mut records = vec![
+        record("warm", "2026-09-01T09:00:00", "lead", claim()),
+        record("p", "2026-09-02T09:00:00", "lead", predicted()),
+        record("q", "2026-09-02T09:05:00", "lead", predicted()),
+        record("p", "2026-09-03T09:00:00", "lead", held()),
+        record("q", "2026-09-03T09:00:00", "lead", held()),
+    ];
+    let blind = read(&written("blind", &records), None).expect("a tree");
+    records.push(record("p", "2026-09-04T09:00:00", "assistant", tuning()));
+    let dag = written("tuned", &records);
+    let ratio_of = |tree: &Tree, id: &str| {
+        ratio(warm(tree).evidence.iter().find(|e| e.id == id).expect("evidence")).expect("read").ln().exp()
+    };
+    let tuned = read(&dag, None).expect("a tree");
+    assert!((ratio_of(&blind, "p") - 5.0).abs() < 1e-9, "8 rounds to 5");
+    assert!((ratio_of(&tuned, "p") - 2.0).abs() < 1e-9, "one step toward 1 from 5 is 2");
+    assert!((ratio_of(&tuned, "q") - 5.0).abs() < 1e-9, "q is not marked");
+    assert!(grade(warm(&tuned)).to_string().contains("-tuned"), "the mark downgrades");
+    assert!(!grade(warm(&blind)).to_string().contains("-tuned"), "no mark, no downgrade");
+    let before = read(&dag, Some("2026-09-03T12:00:00")).expect("a tree");
+    assert!((ratio_of(&before, "p") - 5.0).abs() < 1e-9, "a reading before the mark does not see it");
+    let distrust = Trust::except([Actor::new("assistant".to_owned()).expect("an actor")]);
+    let claims = reading::tree(&dag, None, &distrust).expect("a tree");
+    assert!((ratio_of(&claims, "p") - 5.0).abs() < 1e-9, "an untrusted writer's mark is a claim and moves nothing");
+
+    let (dir, s) = scratch("refused");
+    append(&s, "warm", "2026-09-01T09:00:00", "lead", &claim()).expect("a claim");
+    append(&s, "p", "2026-09-02T09:00:00", "lead", &predicted()).expect("a prediction");
+    for (case, name, when) in [
+        ("a name with no prediction", "nothing", "2026-09-04T09:00:00"),
+        ("a mark before its registration", "p", "2026-09-01T12:00:00"),
+    ] {
+        assert!(append(&s, name, when, "lead", &tuning()).is_err(), "{case}: the store wrote it");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The schema a store is opened at is pinned by its name, the SHA-256 of its text, and every event and register of the
+/// first schema stores were written at is in it unchanged. Changing an event's fields would leave every store already
+/// written unreadable, so a change of schema is new events in a new text that keeps every old event unchanged
+/// (docs/design.typ, "Records in a store").
+#[test]
+fn the_schema_keeps_every_event_stores_were_written_at() {
+    let first_text = include_str!("schema_first.py");
+    let first = Declaration::admit(first_text).expect("the first schema is admitted");
+    assert_eq!(
+        first.name().as_str(),
+        "ad7ae9ea73940a49970d776073be3390c08e22486b0b073d41166a83fa4bf5b1",
+        "the fixture is not the first schema's text"
+    );
+    let old = Form::parse(first_text).expect("the first schema parses");
+    let new = Form::parse(&dialectic::schema::form().print()).expect("the schema parses as its text prints it");
+    for event in &old.events {
+        assert!(new.events.contains(event), "the event {} changed or is gone", event.name);
+    }
+    for register in &old.registers {
+        assert!(new.registers.contains(register), "the register {} changed or is gone", register.name);
+    }
     let name = dialectic::schema::declaration().name().as_str().to_owned();
     assert_eq!(
-        name, "ad7ae9ea73940a49970d776073be3390c08e22486b0b073d41166a83fa4bf5b1",
-        "the schema's text changed; old stores' events must still parse under the new one"
+        name, "f9db63aaeb4cc9e065cce7bd756cc79760f11dceae32bcedf5bef928aa21daf6",
+        "the schema's text changed; the old events must still be in it"
     );
 }

@@ -2,14 +2,14 @@
 //! (docs/design.typ, "Confidence").
 //!
 //! The rating starts high when a pre-registered prediction rests on four or more independent units, and low otherwise
-//! (exploratory or post-hoc reads, single runs, papers). Each concern found lowers it one level; an effect of a ratio of
-//! 100 or more in one cell raises it one level.
+//! (exploratory or post-hoc reads, single runs, papers). Each concern found lowers it one level, however many pieces of
+//! evidence show it; an effect of a ratio of 100 or more in one cell raises it one level.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::belief::{cell_log_ratios, ratio};
-use crate::record::{Concern, Kind, Leaf, Scope, Source, Tree};
+use crate::record::{Concern, Kind, Leaf, Scope, Source, Tree, Tuning};
 use crate::scale::{Confidence, RATIOS};
 
 /// The independent units a registered prediction needs for the rating to start high.
@@ -33,10 +33,12 @@ pub enum Downgrade {
     Inconsistency,
     /// Evidence from outside the claim's cells, or a paper from another scope.
     Indirectness,
-    /// Fewer than four independent units in all, each group's units counted once.
+    /// Fewer than four independent units in all, each group's or lineage's units counted once.
     Imprecision,
     /// Arms not run or not explained, or a reading chosen among several.
     SelectiveReporting,
+    /// A prediction registered after its method was tuned on the cell it tests.
+    Tuned,
 }
 
 /// A reason to raise the rating by one level.
@@ -60,6 +62,7 @@ impl fmt::Display for Grade {
                 Downgrade::Indirectness => " -indirectness",
                 Downgrade::Imprecision => " -imprecision",
                 Downgrade::SelectiveReporting => " -selective",
+                Downgrade::Tuned => " -tuned",
             })?;
         }
         for u in &self.upgrades {
@@ -111,7 +114,7 @@ pub fn grade(leaf: &Leaf) -> Grade {
 
     let mut units: BTreeMap<&str, u32> = BTreeMap::new();
     for e in &read {
-        let u = units.entry(e.group.as_str()).or_insert(0);
+        let u = units.entry(e.lineage.as_str()).or_insert(0);
         *u = (*u).max(e.units);
     }
     let directions: BTreeSet<bool> =
@@ -136,6 +139,9 @@ pub fn grade(leaf: &Leaf) -> Grade {
     }
     if read.iter().any(|e| e.concerns.contains(&Concern::Selective)) {
         downgrades.push(Downgrade::SelectiveReporting);
+    }
+    if read.iter().any(|e| matches!(&e.source, Source::Prediction(p) if p.tuning == Tuning::Tuned)) {
+        downgrades.push(Downgrade::Tuned);
     }
 
     let large = RATIOS[RATIOS.len() - 1].ln();

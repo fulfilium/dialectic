@@ -118,3 +118,82 @@ trusting every writer, it reads instead:
 few_real_days        0.429            about as likely as not  0.543      1/1    very low    0.505       low -imprecision
 trains_in_an_hour    0.769            likely                  0.523      1/1    high        0.300       high
 worth_it             [0.000, 0.429]   -                       -          -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+
+# Three follow-ups on the energy claim in the cold climate. The engineer changed the controller after each one, so each
+# is read from runs that the one before informed, and each was recorded as a group of its own. Counted as three
+# independent groups, three readings of ratio 5 multiply to 125.
+$ dialectic observe cold-1 --store heat-pump --actor engineer --at 2026-09-25T09:00:00 \
+    --claim saves_energy --cell cold --group cold-1 --seeds 4 --ratio 5
+$ dialectic observe cold-2 --store heat-pump --actor engineer --at 2026-09-26T09:00:00 \
+    --claim saves_energy --cell cold --group cold-2 --seeds 4 --ratio 5
+$ dialectic observe cold-3 --store heat-pump --actor engineer --at 2026-09-27T09:00:00 \
+    --claim saves_energy --cell cold --group cold-3 --seeds 4 --ratio 5
+$ dialectic show --store heat-pump
+read at 2026-09-27T09:00:00, trusting every writer
+claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
+few_real_days        0.429            about as likely as not  0.543      1/1    very low    0.700       low -imprecision
+saves_energy         0.995            virtually certain       0.553      2/3    high        0.300       high -indirectness +large
+trains_in_an_hour    0.769            likely                  0.523      1/1    high        0.300       high
+worth_it             [0.193, 0.429]   -                       -          -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
+goal at the expected deliveries: 0.300
+
+# The three groups are one lineage: runs made one after another on one question, each informed by the last. A lineage
+# counts as one group does, once in each direction, so the three readings are one ratio of 5: the belief falls from
+# 0.995 to 0.896, and the large-effect upgrade of the rating goes. `show` lists the lineage under the goal.
+$ dialectic lineage cold-fixes --store heat-pump --actor lead --at 2026-09-28T09:00:00 \
+    --group cold-1 --group cold-2 --group cold-3
+$ dialectic show --store heat-pump
+read at 2026-09-28T09:00:00, trusting every writer
+claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
+few_real_days        0.429            about as likely as not  0.543      1/1    very low    0.700       low -imprecision
+saves_energy         0.896            likely                  0.478      2/3    medium      0.300       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523      1/1    high        0.300       high
+worth_it             [0.093, 0.429]   -                       -          -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
+goal at the expected deliveries: 0.300
+lineage cold-fixes: cold-1, cold-2, cold-3
+
+# A lineage belongs to its instant: a reading from before it was declared counts the groups apart.
+$ dialectic show --store heat-pump --at 2026-09-27T12:00:00
+read at 2026-09-27T12:00:00, trusting every writer
+claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
+few_real_days        0.429            about as likely as not  0.543      1/1    very low    0.700       low -imprecision
+saves_energy         0.995            virtually certain       0.553      2/3    high        0.300       high -indirectness +large
+trains_in_an_hour    0.769            likely                  0.523      1/1    high        0.300       high
+worth_it             [0.193, 0.429]   -                       -          -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
+goal at the expected deliveries: 0.300
+
+# Two retests in the real house, registered with the same probabilities. The engineer fitted the controller's comfort
+# weights to the house's first week before registering `retest`, so its probabilities favour the claim that the fitting
+# was meant to make hold. The lead marks it tuned, after the fact, by its own record. A ratio of 0.9 / 0.2 rounds to 5,
+# and the tuned test is expected to carry one step less, so it is expected to move the belief less.
+$ dialectic predict retest --store heat-pump --actor engineer --at 2026-10-01T09:00:00 \
+    --claim few_real_days --cell real --group retest-runs --seeds 4 \
+    --rival "the first week was unusually mild" --held-if-claim 0.9 --held-if-rival 0.2
+$ dialectic predict fresh --store heat-pump --actor engineer --at 2026-10-01T09:05:00 \
+    --claim few_real_days --cell real --group fresh-runs --seeds 4 \
+    --rival "the first week was unusually mild" --held-if-claim 0.9 --held-if-rival 0.2
+$ dialectic tuned retest --store heat-pump --actor lead --at 2026-10-01T09:30:00 \
+    --why "the comfort weights were fitted to the first week's readings in this house"
+$ dialectic tests --store heat-pump
+read at 2026-10-01T09:30:00, trusting every writer
+price  movement  usefulness  claim                prediction   P(h|H)   P(h|R)   rival
+0.760  0.343     0.700       few_real_days        fresh        0.90     0.20     the first week was unusually mild
+0.885  0.164     0.700       few_real_days        retest       0.90     0.20     the first week was unusually mild
+0.989  0.036     0.300       trains_in_an_hour    weak         0.90     0.80     a lucky seed
+
+# The tuned retest held. It counts as a ratio of 2 and not 5, so the belief reaches 0.600 where an untuned test would
+# have taken it to 0.789, and the rating takes a downgrade for it, beside the one for the pilot that pointed the other way.
+$ dialectic outcome retest held --store heat-pump --actor engineer --at 2026-10-10T09:00:00
+$ dialectic show --store heat-pump
+read at 2026-10-10T09:00:00, trusting every writer
+claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
+few_real_days        0.600            about as likely as not  0.600      1/1    low         0.700       high -inconsistency -tuned
+saves_energy         0.896            likely                  0.478      2/3    medium      0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523      1/1    high        0.420       high
+worth_it             [0.265, 0.600]   -                       -          -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
+goal at the expected deliveries: 0.420
+lineage cold-fixes: cold-1, cold-2, cold-3
