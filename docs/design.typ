@@ -56,10 +56,12 @@ specification) and quality (comfort and energy).
   [Experiment], [A document (Typst) that registers predictions, names its runs and reports what was read.],
   [Run], [One launch: command, commit, machine, *seed group* (the runs that move together, such as learners sharing
     data), the experiment, and the SHA-256 of each output. Outputs live outside the store, named by hash.],
+  [Lineage], [Groups of runs made one after another on one question, each informed by the last, which count as one
+    unit of evidence.],
 )
 
 Every kind is kept in a Prodrome store from the first record, and each record is written by one command. The section
-"Records in a store" says how. Today the store holds the question's goal, claims, predictions, readings, papers and
+"Records in a store" says how. Today the store holds the question's goal, claims, predictions, readings, papers, lineages and
 runs (a run with its group, the predictions it tests and its command); experiments, commits, machines and outputs are
 not records yet. Content is Typst, and because the project and its agents write it, a document may use Typst's HTML
 export: a run's video beside the number it backs, or an interactive plot.
@@ -132,6 +134,66 @@ it _likely_ (0.70). The rounding costs a word here, and that is its purpose: a s
 is not evidence. B, a test any controller passes, moved nothing; and even with a larger ratio it would
 not have counted beside A, because the two read the same runs.
 
+== Evidence that is not independent
+
+Bayes' rule multiplies likelihood ratios, and it is right to do so only if the evidence is independent given the claim.
+Dialectic keeps two defences. The first is the group: evidence from one group of runs counts once in each direction, so
+that several predictions read from one seed group are one piece of evidence. A group is something a person names, and a
+project can work around it without meaning to. A team finds a result, changes the method in response, and runs again; it
+registers the new run as a group of its own, because the runs are new. The second run is informed by the first, and the
+third by the second, and twenty such follow-ups would multiply as twenty independent pieces of evidence, though each
+only repeats what the method was changed to achieve. The same happens when a forecaster registers a prediction after
+tuning the method on the very cell it tests: the probabilities it states favour a claim that the tuning was meant to
+make hold. Two records answer these.
+
+*A lineage* (`dialectic lineage NAME --group G --group H …`, the event `Chained`) says that several groups are one
+lineage: runs made one after another on the same question, each informed by the last. A lineage counts as one group
+does today. Within a cell, a claim takes the strongest ratio for it and the strongest against it among all the
+evidence of the lineage's groups. A group that no lineage names is its own lineage, so a store with no lineage reads as
+before. Four rules fix the rest:
+
+- *Lineages join.* Writing `lineage` again under the same name adds groups, because a lineage's groups are a set that
+  only grows. A group that two lineages name makes them one lineage, whatever the order of the declarations, and the
+  joined lineage keeps both names. The alternative was to refuse the second declaration. Joining is chosen because a
+  reading then never fails over a lineage and never depends on the order in which two copies of a store were merged:
+  the lineages of a reading are the connected groups of its declarations. It also errs toward counting less, which is
+  the side that these records exist to take. The cost is that a typed name that is another lineage's group joins the
+  two without a refusal; `show` lists each lineage with its groups, so a reader sees what was counted as one.
+- *A lineage belongs to its instant.* The event is dated like every other. A reading at an instant before the
+  declaration does not see it, and counts the groups apart, so "what did we believe before we noticed the follow-ups
+  were one lineage" is a reading.
+- *An untrusted writer's lineage is a claim.* A lineage can move a belief, so a reader that does not trust its writer
+  reads the groups apart, as it reads that writer's outcomes.
+- *A lineage of one group, or of groups that no evidence names, changes nothing.* Units for the imprecision downgrade
+  also count once per lineage, with the largest number of seeds among its evidence.
+
+A lineage never counts a direction for more than its groups do apart: within a cell, the evidence for the claim is at
+most the sum of the groups' strongest, and the evidence against is too (a law test checks it). The two directions
+together are another matter, because a lineage counts a failure once, as a group does. Take one group at 20 for the
+claim and two groups at 1/2 against it, in one cell: apart they read 20 × 1/2 × 1/2 = 5, and as a lineage of the two
+failures 20 × 1/2 = 10. So a lineage is declared over groups that were informed by each other, and not over failures
+to hide them. The usual case, follow-ups that all agree, only loses evidence by being declared one lineage. In the
+worked example, three follow-ups of ratio 5 in the cold climate read 125 and put the energy claim at 0.995; declared a
+lineage, they read 5, and the claim is at 0.896.
+
+*A tuned mark* (`dialectic tuned NAME --why TEXT`, the event `Tuned`) says that a prediction was registered after the
+method was tuned on the cell it tests. It is its own event, written after the fact by anyone who knows how the forecast
+was made, so a prediction registered blind is never edited. The mark moves the prediction's ratio one step toward 1 on
+the coarse scale, as a paper from a near scope does: 100 reads 20, 20 reads 5, 5 reads 2, and 2 reads 1. An exact
+ratio from runs read one by one is rounded to the nearest step first, then moves. One step is the unit of evidence the
+project already uses, and the size of the discount for a neighbouring cell. It is not larger, because the outcome of a
+run is still an observation: the tuning inflated what the forecaster stated, and not what the runs showed, and the
+rating's downgrade discounts the prediction a second time. It is not smaller, because a step is the least that the
+coarse scale can express. A tuned
+prediction that is still open is priced by the ratios it will carry, so it is expected to move a belief less than an
+untuned one with the same probabilities. GRADE takes one downgrade, `tuned`, however many marked predictions there are,
+as it takes one for `selective`. The two differ: `selective` is a concern written with a result, about arms that were
+not run or a reading chosen among several, and it moves no ratio; the tuned mark is about the registration, and moves
+the ratio. A tuned mark names a registered prediction and is dated at or after its registration, and, like a lineage,
+an untrusted writer's mark is a claim. In the worked example, a retest with a ratio of 5 that held takes the real-house
+claim from 0.429 to 0.789 untuned, and to 0.600 when marked tuned. One step is a convention, and the store holds what is
+needed to revisit it: the forecasts of marked and unmarked predictions, each scored by its Brier score.
+
 == Confidence: GRADE's ratings, mapped to experiments
 
 GRADE, which the WHO and Cochrane use for health evidence, rates the certainty of a conclusion as high, moderate, low
@@ -150,9 +212,12 @@ project they read as follows:
   [Inconsistency], [Evidence that points in both directions: some ratios above 1 and some below.],
   [Indirectness], [Evidence from a cell outside the claim's scope, or a paper whose scope differs from the claim's.],
   [Imprecision], [Fewer than four independent units in all. Each group's units count once, however many predictions
-    read it, and learners that share data are one unit.],
+    read it, and learners that share data are one unit. The groups of a lineage count as one group.],
   [Selective reporting], [GRADE's publication bias: arms that were not run or not explained, a reading chosen among
     several. The record marks the evidence `selective`.],
+  [Tuned], [A prediction registered after its method was tuned on the cell it tests. The record marks the
+    prediction `tuned`, which also moves its ratio one step toward 1. It is its own downgrade, because it is a fact
+    about the registration, where the others are concerns written with a result.],
   [Large effect], [A cell whose evidence nets to a ratio of 100 or more, either way. GRADE's other upgrades (a
     dose-response gradient, confounding that could only shrink the effect) are not computed yet.],
 )
@@ -289,7 +354,8 @@ by FPL. The price of a test combines them: usefulness times expected movement.
 
 Evidence from the same runs counts once in each direction: when several predictions read one seed group, a claim takes
 the strongest ratio for it and the strongest against it, not the product of all of them. Learners that share data are
-one unit. A paper that reuses a run's data is not a second source. A parent marks the children that share runs.
+one unit. A paper that reuses a run's data is not a second source. Groups of runs made one after another on one
+question are one lineage, declared as such, and count as one group. A parent marks the children that share runs.
 
 == 5. Failures do not average away
 
@@ -365,7 +431,9 @@ by their names.
 
 *The schema.* A store is opened at a schema, and no object names it. Dialectic's schema is declared as text
 (`prodrome-declared`), `init` writes the text beside the objects (`schema.py`), and the schema's name is the SHA-256 of
-that text, which a law test pins. Each record is one event, written by one command:
+that text, which a law test pins. A new kind of data is a new event, which gives the schema a new text and a new name;
+the test then checks that every event and register of the first text is in the new one unchanged, and a store written
+at an earlier text reads with the same answers. Each record is one event, written by one command:
 
 #tbl(
   columns: (auto, auto, 1fr),
@@ -383,6 +451,9 @@ that text, which a law test pins. Each record is one event, written by one comma
   [`paper`], [`Cited`], [A paper's ratio in its own scope, and how far that scope is from the claim's.],
   [`run`], [`Launched`], [A launch: its group, the registrations it tests, and its command.],
   [`goal`], [`Aimed`], [The goal, a Prodrome term over the claims.],
+  [`lineage`], [`Chained`], [Groups of runs that are one lineage. Writing it again under the name adds groups.],
+  [`tuned`], [`Tuned`], [A mark on a registered prediction: its method was tuned on its cell before it was registered,
+    and why.],
 )
 
 Every event names its entity, the instant its writer gave it, and its actor. An entity is of one kind, the kind of its
@@ -397,7 +468,7 @@ prediction's registration. A prediction's phase only climbs: `registered` is bel
 those three are incomparable (`Poset::Machine`, inflationary). So the store refuses a second outcome before it writes
 any object. Two outcomes written apart, in two copies of a store, read as a conflict that no later write settles; such a
 prediction moves nothing and is not scored. A claim's cells and rivals, and a record's concerns, are sets that only
-grow (`Inclusion`). Every other register takes the last write (`Discrete`), and two writes that did not see each other
+grow (`Inclusion`), and so are a lineage's groups. Every other register takes the last write (`Discrete`), and two writes that did not see each other
 are a conflict until a write that has seen both. A forecast is scored from the evidence read before its registration,
 as the history dates them, and not from the order of lines in a file.
 
@@ -408,7 +479,7 @@ a store, or another program, can still bring one; the reading then names the fir
 
 *Readings at an instant, under a policy.* `show`, `tests` and `score` read the store at `--at` (every write, by
 default), so "what did we believe before the study" is a reading, not a search through old versions. A reader may name
-actors it does not trust (`--untrusted`). Their outcomes, recalls, readings and papers are then claims: kept and shown,
+actors it does not trust (`--untrusted`). Their outcomes, recalls, readings, papers, lineages and tuned marks are then claims: kept and shown,
 but moving no belief. What they state before a result (a claim, a registration, a run, the goal) binds, because the
 result checks it and its forecast is scored. Where the reading that trusts every writer differs, both are printed.
 
@@ -419,19 +490,24 @@ holds the computed number, names the version of dialectic that computed it, and 
 A reader then sees when an assessment is older than the evidence, and anyone can compute it again. Assessments are not
 built yet, because no reader needs one; whether Prodrome should carry the pattern is an open question there.
 
-*What the declaration language cannot say yet.* Each is written here as the smallest record that shows it.
+*What the declaration language could not say when the schema was written.* Each is written here as the smallest record
+that shows it, with what Prodrome says about it now. The stored events keep their first forms, because an event that
+changes its fields leaves the stores written at it unreadable (rule 4 of AGENTS.md). A new event may use a newer form.
 
-- *A real number.* `Predicted(…, held_if_claim=0.8, …)` needs a field of a real type; the language has text, integers,
-  instants, references, enums and lists. Dialectic stores priors, probabilities and deliveries as integers in
-  thousandths (`held_if_claim=800`) and checks their ranges in the reading.
+- *A real number.* `Predicted(…, held_if_claim=0.8, …)` needs a field of a real type. Dialectic stores priors,
+  probabilities and deliveries as integers in thousandths (`held_if_claim=800`) and checks their ranges in the reading.
+  Prodrome 0.11.0 has `Real()`.
 - *A term.* `Aimed(…, term=Least(terms=(Ref(todo='saves_energy'), …)))` needs a field whose type is a Prodrome term.
-  Dialectic stores the term's printed text, and the reading parses it and checks its references.
+  Dialectic stores the term's printed text, and the reading parses it and checks its references. Prodrome's main branch
+  has `Term()`, and no release yet.
 - *An edge to another entity.* A run must rest on the registrations it tests, but a change's deps name only earlier
   writes to its own entity. So `Launched(…, tests=('<the object of A's registration>', …))` names the objects in a
   list of references. Their hashes prove that the run was written after them, but `verify` does not read the list, and
-  only the reading refuses a reference to an object that is not a registration of the run's group.
+  only the reading refuses a reference to an object that is not a registration of the run's group. Prodrome 0.11.0 has
+  `Reference(to='Predicted')`, which an append checks.
 - *A count that only climbs.* `Register(name='runs_held', order=Total(), inflationary=True, …)` is refused, because an
   inflationary register needs a bottom and the integers have none. A count of runs takes the last write instead.
+  Prodrome 0.11.0 has `Total(least=0)`, under which a count can be inflationary.
 
 The language has no optional field either, so a prediction registered without probabilities is its own event
 (`Recalled`) and not a `Predicted` with two fields left out.
@@ -445,24 +521,32 @@ inflationary register whose settled phases are incomparable, as a prediction's a
 `mail:<hash>`, to which dialectic adds `claim:`, `prediction:` and `run:<hash>`); attachments named by SHA-256; and
 `prodrome pages`, which draws a store as Typst pages at one instant.
 
-Dialectic links Prodrome's crates from crates.io, each at exactly 0.10.2, as Prodrome's README asks, so that they
+Dialectic links Prodrome's crates from crates.io, each at exactly 0.12.0, as Prodrome's README asks, so that they
 resolve to one build of its data crate: `prodrome-term` and `prodrome-fpl` for the terms, and `prodrome-data`,
 `prodrome-declared`, `prodrome-dag` and `prodrome-store` for the store. It builds the goal and the price with `mk_ref`,
-`mk_least`, `mk_conj`, `mk_importance`, `mk_gate` and `mk_flat`, binds the references with `link`, reads the result
-with `fulfillment` at the reading's instant, and prints the goal with `print_term`.
+`mk_least`, `mk_conj`, `mk_importance`, `mk_gate` and `mk_flat`, binds the references with `link_term`, reads the result
+with `fulfillment` at the reading's instant, and prints the goal with `print_term`. 0.12.0 is the newest release that is
+a tag. Prodrome's main branch holds more, and none of it replaces code that dialectic writes by hand:
+
+- *A group of objects admitted whole or not at all, the frontier of an entity, and one canonical read of heads and of a
+  group* serve a program that receives many objects at once. A dialectic command writes one event, and its check is a
+  reading of the whole store (`store::write`), which Prodrome's check of arriving objects does not do.
+- *Reading several stores as one list* is for lists of todos. A dialectic reading is of one store.
+- *A field whose type is a term* could hold the goal, which `Aimed` holds as text that the reading parses. `Aimed` is a
+  stored event and cannot change (rule 4 of AGENTS.md), so a field of that type would be a second kind of goal beside
+  the first, and the reading would parse both.
 
 What changed upstream since the first version of this note:
 
-- *Loops (gh-125)* are decided and designed (Prodrome's `docs/design-loops-heal.md`): a reference follows a name, only
-  the pieces in force count, todos on a loop read absent at that instant, and a revision repairs the loop. It ships as
-  0.11.0 and changes `link`: `link` becomes total and returns a schedule of standings (a closed term, on a loop, or
-  unknown), and `LinkError` goes. `worth::value` calls `link` and expects a closed term, so it changes with 0.11.0.
-  Until that move every Prodrome crate stays pinned at exactly 0.10.2.
-- *The kernel (gh-127)* has its direction set: a definition is an event that carries a body, a call stores the hash of
-  the body, and calls expand to the kernel's terms. The complement is confirmed as a definition over `Gate`, as
-  `worth::not` writes it, and no new primitive is planned for it. `not`, the product `Importance(2, Conj([u, m], 0))`
-  and the price of a test are the natural first definitions, and this repository's price is the worked case that the
-  design is checked against.
+- *Loops (gh-125)* shipped in 0.11.0 (Prodrome's `docs/design-loops-heal.md`): a reference follows a name, only the
+  pieces in force count, todos on a loop read absent at that instant, and a revision repairs the loop. `link` became
+  total and returns a schedule of standings, and `LinkError` went. `worth::value` binds each claim's expected delivery
+  as the function of one prodrome's entity, links the goal as a term that no entity refers to (`link_term`), and reads
+  the standing at the reading's instant. A claim is a constant there, so the standing is always a term.
+- *The kernel (gh-127)* shipped in 0.12.0: a definition is an event that carries a body, and a call stores the hash of
+  the body. The event `Defined` belongs to Prodrome's todo schema, and dialectic's price is computed outside any store,
+  so it uses none. The complement is a definition over `Gate`, as `worth::not` writes it, and no new primitive is
+  planned for it.
 - *The two needs* that this note held back are recorded on gh-127 as requirements from a second user: a price that
   reads a number from its entity's own registers (a claim's belief, so that its urgency follows its evidence), and
   prices on declared schemas, which have none today. Belief itself is not a price: it is a probability, computed in
@@ -475,7 +559,9 @@ What changed upstream since the first version of this note:
   confidence, the Fréchet interval of parents, usefulness and the price as Prodrome terms, and Brier scores against the
   base rate. Its laws: a run counts once in each direction, in any order; a ratio of 1 moves nothing; the parent
   interval contains every consistent assignment; the likelihood words partition [0, 1]; "any" is the dual of "all";
-  the price floors each factor at 0.001; the schema is the one stores were written at.
+  the price floors each factor at 0.001; a lineage of one group changes nothing, and never counts a direction for more
+  than its groups do apart; a tuned mark never moves a ratio away from 1; the schema keeps every event stores were
+  written at.
 + *Records in a store, from the first user* (done). The declared schema, one command per record, readings at an instant
   under a reader's trust, and the worked example as a script of commands (`examples/heat_pump.console`) that the golden
   test runs against a scratch store, so that it also checks the order of the writes.
@@ -516,6 +602,22 @@ What changed upstream since the first version of this note:
   was written once, that probabilities came before the outcome, or that a prediction came before its run, and those are
   the data the Brier scores rest on; nobody used the TOML form, so it was removed with nothing to migrate, and git keeps
   it. A tree is built only from a store's reading, and records are written only by commands.
+
+= Decisions on lineages and tuning (made for the maintainer, 2026-12-04)
+
+These follow the maintainer's request to count a lineage of follow-ups once and to discount a prediction registered
+after tuning. Each is open to change by the maintainer.
+
++ *A lineage counts as one group does*: the strongest ratio for and the strongest against, within a cell.
++ *Lineages join through a shared group*, and a reading never refuses over one. The alternative, to refuse a group's
+  second lineage, would make a store unreadable when two copies that each declared one were merged, because a group
+  cannot be taken out of a lineage afterwards.
++ *A lineage is declared by `--group`, repeated*, as `--cell` and `--part` are, and extended by writing the same name
+  again.
++ *A tuned mark moves a ratio one step toward 1, and lowers GRADE's rating by one level* as its own word, `tuned`, and
+  not as `selective`, which marks a result and moves no ratio.
++ *Lineages and tuned marks are results for a reader that distrusts their writer*: that reader sees the groups apart
+  and the prediction unmarked.
 
 = Sources
 

@@ -23,8 +23,8 @@ use prodrome_term::term::{Term, TermF};
 
 use crate::bounds::beliefs;
 use crate::record::{
-    Claim, Concern, Correlation, Evidence, Forecast, Kind, Leaf, Outcome, Parent, Prediction, Prior, Rule, Scope,
-    Source, Tree,
+    Claim, Concern, Correlation, Evidence, Forecast, Kind, Leaf, Lineage, Outcome, Parent, Prediction, Prior, Rule,
+    Scope, Source, Tree, Tuning,
 };
 use crate::scale::Step;
 use crate::schema::declaration;
@@ -153,6 +153,7 @@ impl<'a> Entity<'a> {
 enum Built {
     Claim(Claim, BTreeSet<String>, f64),
     Evidence { claim: String, rival: Option<String>, evidence: Evidence },
+    Lineage(BTreeSet<String>),
     Goal(Term),
     Nothing,
 }
@@ -166,6 +167,7 @@ enum Entry {
     Reading,
     Paper,
     Run,
+    Lineage,
     Goal,
 }
 
@@ -173,10 +175,11 @@ fn entry(constructor: &str) -> Entry {
     match constructor {
         "Claimed" => Entry::Claim,
         "Composed" => Entry::Parent,
-        "Predicted" | "Recalled" | "Settled" | "Counted" => Entry::Prediction,
+        "Predicted" | "Recalled" | "Settled" | "Counted" | "Tuned" => Entry::Prediction,
         "Observed" => Entry::Reading,
         "Cited" => Entry::Paper,
         "Launched" => Entry::Run,
+        "Chained" => Entry::Lineage,
         "Aimed" => Entry::Goal,
         other => unreachable!("the schema has no event {other}"),
     }
@@ -191,9 +194,31 @@ impl fmt::Display for Entry {
             Entry::Reading => "reading",
             Entry::Paper => "paper",
             Entry::Run => "run",
+            Entry::Lineage => "lineage",
             Entry::Goal => "goal",
         })
     }
+}
+
+/// The lineages that declarations make: each declaration's groups, joined with every lineage that shares a group with
+/// them, so that the result does not depend on the order of the declarations. A lineage of one group changes nothing
+/// and is left out.
+fn join(declared: Vec<(String, BTreeSet<String>)>) -> Vec<Lineage> {
+    let mut joined: Vec<Lineage> = Vec::new();
+    for (name, groups) in declared {
+        let (sharing, apart): (Vec<Lineage>, Vec<Lineage>) =
+            joined.into_iter().partition(|l| !l.groups.is_disjoint(&groups));
+        let mut lineage = Lineage { names: BTreeSet::from([name]), groups };
+        for shared in sharing {
+            lineage.names.extend(shared.names);
+            lineage.groups.extend(shared.groups);
+        }
+        joined = apart;
+        joined.push(lineage);
+    }
+    joined.retain(|l| l.groups.len() >= 2);
+    joined.sort_by(|a, b| a.representative().cmp(b.representative()));
+    joined
 }
 
 /// The tree a store reads at `at` (every write, when `None`) under `policy`, checked.
@@ -201,11 +226,11 @@ impl fmt::Display for Entry {
 /// # Errors
 ///
 /// An entity written as two kinds; a claim name that is not a Prodrome todo id; a prior, a probability or a delivery
-/// out of range; a leaf with no cells; a prediction registered twice, or whose phase its event may not write; an
+/// out of range; a leaf with no cells; a prediction registered twice, whose phase its event may not write, or marked tuned with no registration read; an
 /// outcome over runs without stated probabilities; evidence on a claim that is not a leaf, or a rival the claim does
 /// not name; a run that names an object which is not a registration in its group; parts that name an unknown claim or
-/// loop; two goals; a goal that names an unknown claim, one that delivers nothing, or one whose belief is only an
-/// interval; a register in conflict.
+/// loop; a lineage with no groups; two goals; a goal that names an unknown claim, one that delivers nothing, or one
+/// whose belief is only an interval; a register in conflict.
 pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Declared>) -> Result<Tree, Error> {
     let nodes = dag.nodes().map_err(|e| Error(e.to_string()))?;
     let folded = fold(&nodes);
@@ -213,6 +238,7 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
     let mut rivals = BTreeMap::new();
     let mut delivery = BTreeMap::new();
     let mut evidence = Vec::new();
+    let mut declared = Vec::new();
     let mut goals = Vec::new();
     let mut latest = None;
     for (key, stream) in folded.entities() {
@@ -239,11 +265,18 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
                 claims.insert(name.to_owned(), claim);
             }
             Built::Evidence { claim, rival, evidence: e } => evidence.push((claim, rival, e)),
+            Built::Lineage(groups) => declared.push((name.to_owned(), groups)),
             Built::Goal(term) => goals.push((name.to_owned(), term)),
             Built::Nothing => {}
         }
     }
-    for (claim, rival, e) in evidence {
+    // Each piece of evidence arrives counting in its own group; the lineages that group into units are known only now.
+    let lineages = join(declared);
+    for (claim, rival, mut e) in evidence {
+        e.lineage = lineages
+            .iter()
+            .find(|l| l.groups.contains(&e.group))
+            .map_or_else(|| e.group.clone(), |l| l.representative().to_owned());
         let Some(Claim { kind: Kind::Leaf(leaf), .. }) = claims.get_mut(&claim) else {
             return fail(format!("{}: it bears on {claim}, which is not a claim tested directly", e.id));
         };
@@ -258,7 +291,7 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
         [(name, term)] => (goal(name, term, &claims, &delivery)?, Some(term.clone())),
         [(a, _), (b, _), ..] => return fail(format!("{a} and {b} are both goals; a store has one")),
     };
-    let tree = Tree { at: at.or(latest).unwrap_or(Instant::MIN), claims, delivers, goal };
+    let tree = Tree { at: at.or(latest).unwrap_or(Instant::MIN), claims, delivers, lineages, goal };
     let known = beliefs(&tree, &BTreeMap::new());
     if let Some(name) = tree.delivers.keys().find(|name| known[*name].point.is_none()) {
         return fail(format!(
@@ -333,6 +366,7 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
                 ),
                 _ => Source::Reading(entity.step()?),
             };
+            let group = entity.text("group")?;
             Built::Evidence {
                 claim: entity.text("claim")?,
                 rival: None,
@@ -340,7 +374,8 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
                     id: name.to_owned(),
                     at: Entity::latest(&entity.reading("ratio")),
                     cell: entity.text("cell")?,
-                    group: entity.text("group")?,
+                    group: group.clone(),
+                    lineage: group,
                     units: entity.seeds()?,
                     concerns: entity.concerns()?,
                     source,
@@ -370,6 +405,13 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
             }
             Built::Nothing
         }
+        Entry::Lineage => {
+            let groups = entity.set("groups");
+            if groups.is_empty() {
+                return fail(format!("{name}: a lineage needs groups"));
+            }
+            Built::Lineage(groups)
+        }
         Entry::Goal => {
             let text = entity.text("term")?;
             Built::Goal(parse_term(&text).map_err(|e| Error(format!("{name}: its term does not parse: {}", e.0)))?)
@@ -381,7 +423,7 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
 fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
     let name = entity.name;
     let phase = declaration().register("phase").expect("the schema declares it");
-    for stamp in &entity.admitted {
+    for stamp in entity.admitted.iter().filter(|s| s.event.constructor() != "Tuned") {
         let written = match stamp.event.written(phase) {
             Some(Datum::Alternative(p)) => p.as_str(),
             _ => "",
@@ -403,7 +445,11 @@ fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
         }
     }
     let registration = match registrations.as_slice() {
-        // An outcome whose registration does not bind in this reading is left out of it.
+        // An outcome whose registration does not bind in this reading is left out of it. A tuned mark has no such
+        // excuse: it names a registration, and is dated at or after it.
+        [] if entity.admitted.iter().any(|s| s.event.constructor() == "Tuned") => {
+            return fail(format!("{name}: it is marked tuned, but no registration of it is read here"));
+        }
         [] => return Ok(Built::Nothing),
         [one] => *one,
         _ => return fail(format!("{name}: registered twice; a changed line is a new prediction")),
@@ -483,6 +529,7 @@ fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
             },
             cell: text("cell"),
             group: text("group"),
+            lineage: text("group"),
             units,
             concerns: entity.concerns()?,
             source: Source::Prediction(Prediction {
@@ -491,6 +538,11 @@ fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
                 rival: text("rival"),
                 forecast,
                 outcome,
+                tuning: if entity.admitted.iter().any(|s| s.event.constructor() == "Tuned") {
+                    Tuning::Tuned
+                } else {
+                    Tuning::Blind
+                },
             }),
         },
     })

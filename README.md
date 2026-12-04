@@ -33,7 +33,9 @@ reading of the store at an instant. The design, its worked example and its sourc
 `dialectic init DIR` begins a store. Then each command appends one record, dated `--at` (the clock when absent) and
 written by `--actor`: `claim`, `compose` (a claim made of others), `predict`, `recall` (a prediction registered before
 probabilities were asked for, with its outcome), `outcome`, `count` (an outcome read run by run), `observe` (a result
-read without a registered line), `paper`, `run` and `goal`. A record that a reading of the store would refuse is not
+read without a registered line), `paper`, `lineage` (groups of runs made one after another on one question, which count
+as one group), `tuned` (a mark on a prediction registered after its method was tuned on its cell, which moves its ratio
+one step toward 1), `run` and `goal`. A record that a reading of the store would refuse is not
 written: an unknown claim, a rival the claim does not name, a probability out of range, a second outcome. `dialectic`
 alone prints every command's flags.
 
@@ -50,7 +52,7 @@ $ dialectic outcome A held --store heat-pump --actor lead --at 2026-09-10T09:00:
 ```
 
 [`examples/heat_pump.console`](examples/heat_pump.console) is the worked example: a script of these commands with the
-outputs they print, which the golden test runs against a scratch store. At its end, `show` reads:
+outputs they print, which the golden test runs against a scratch store. Partway through, `show` reads:
 
 ```console
 $ dialectic show --store heat-pump
@@ -78,4 +80,4 @@ tests (the worked example among them), the format and lint checks, and compiles 
 test` and `cargo run -p dialectic-cli -- show --store DIR` work with a recent stable Rust.
 
 The library is `core/` (the crate `dialectic`) and the command line is `cli/`. Dialectic depends on Prodrome's crates
-at exactly 0.10.2. Dialectic is released under the MIT licence.
+at exactly 0.12.0. Dialectic is released under the MIT licence.
