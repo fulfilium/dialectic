@@ -15,7 +15,7 @@
 
 = What this note is for
 
-A research project holds questions, the claims that would answer them, predictions registered before experiments,
+A research project has questions, claims that would answer them, predictions registered before experiments,
 and the runs that test them. Dialectic keeps them as records and computes three things from them:
 
 - *belief*: the probability that a claim is true within its scope;
@@ -25,8 +25,8 @@ and the runs that test them. Dialectic keeps them as records and computes three 
 The main proposal is that belief and confidence follow practice that large communities already use and have kept
 consistent for years, adapted and not invented: the IPCC's calibrated language, GRADE's certainty ratings, the Analysis
 of Competing Hypotheses, Bayes' rule in log-odds, and scored forecasting. Usefulness and urgency are what Fulfillment
-Priority Logic (FPL) models well: a goal composed of requirements, each met to a degree. A later section compares a
-reading in which FPL also composes belief, and says where FPL still fits on the belief side.
+Priority Logic (FPL) models well: a goal composed of requirements, each met to a degree. Later we compare a
+reading in which FPL also composes belief, and say where FPL still fits on the belief side.
 
 Every number in the examples is computed. The examples are invented.
 
@@ -44,7 +44,7 @@ specification) and quality (comfort and energy).
 #tbl(
   columns: (auto, 1fr),
   [*Kind*], [*What it holds*],
-  [Question], [What the project wants to know, its scope, its goal tree over claims (an FPL formula), and a usefulness
+  [Question], [What the team wants to know, its scope, its goal tree over claims (an FPL formula), and a usefulness
     that people set.],
   [Claim], [A statement; its scope (the *cells* where it is meant to hold: a climate, a house type, a realm); a prior
     with who set it and why; its rival explanations; its evidence.],
@@ -53,7 +53,7 @@ specification) and quality (comfort and energy).
     holds if the rival is. Its outcome is written once.],
   [Paper], [Evidence from outside the project: what it found, in which cells, and how far those cells are from the
     claim's.],
-  [Experiment], [A document (Typst) that registers predictions, names its runs and reports what was read.],
+  [Experiment], [A document (Typst) in which we register predictions, name the runs and report what was read.],
   [Run], [One launch: command, commit, machine, *seed group* (the runs that move together, such as learners sharing
     data), the experiment, and the SHA-256 of each output. Outputs live outside the store, named by hash.],
   [Lineage], [Groups of runs made one after another on one question, each informed by the last, which count as one
@@ -63,21 +63,21 @@ specification) and quality (comfort and energy).
 )
 
 Every kind is kept in a Prodrome store from the first record, and each record is written by one command. The section
-"Records in a store" says how. Today the store holds the question's goal, claims, predictions, readings, papers, lineages, pools and
+"Records in a store" describes how. Today the store holds the question's goal, claims, predictions, readings, papers, lineages, pools and
 runs (a run with its group, the predictions it tests and its command); experiments, commits, machines and outputs are
-not records yet. Content is Typst, and because the project and its agents write it, a document may use Typst's HTML
+not records yet. Content is Typst, and because the team and its agents write it, a document may use Typst's HTML
 export: a run's video beside the number it backs, or an interactive plot.
 
 = Belief and confidence: the practice this adapts
 
 == Two scales, kept apart (IPCC)
 
-The IPCC's guidance for its fifth assessment (Mastrandrea et al., 2010) uses two scales and never merges them.
+The IPCC's guidance for its fifth assessment (Mastrandrea et al., 2010) describes two scales that its authors never merge.
 *Likelihood* is a probability, reported in fixed words: _virtually certain_ 99--100%, _very likely_ 90--100%,
 _likely_ 66--100%, _about as likely as not_ 33--66%, _unlikely_ 0--33%, _very unlikely_ 0--10%, _exceptionally
 unlikely_ 0--1% (and, in limited circumstances, _extremely likely_ 95--100%, _more likely than not_ over 50%,
 _extremely unlikely_ 0--5%). *Confidence* is qualitative, one of _very low_, _low_, _medium_, _high_ and _very high_,
-and it synthesizes the amount of evidence (_limited_, _medium_, _robust_) and the agreement within it (_low_, _medium_,
+and it is a synthesis of the amount of evidence (_limited_, _medium_, _robust_) and the agreement within it (_low_, _medium_,
 _high_). Dialectic reports a claim the same way: a belief in the likelihood words, with its probability, and a
 confidence beside it. It uses the seven core terms only, each read as the narrowest that applies, so that they
 partition [0, 1]: _virtually certain_ from 0.99, _very likely_ from 0.90, _likely_ from 0.66, _about as likely as not_
@@ -85,7 +85,7 @@ from 0.33, _unlikely_ from 0.10, _very unlikely_ from 0.01, and _exceptionally u
 
 == Belief: Bayes in log-odds against named rivals (ACH)
 
-The Analysis of Competing Hypotheses (Heuer, 1999, chapter 8) lists every reasonable hypothesis, puts the evidence
+In the Analysis of Competing Hypotheses (Heuer, 1999, chapter 8), the analyst lists every reasonable hypothesis, puts the evidence
 down the side of a matrix, and asks of each cell how consistent the evidence is with each hypothesis. Evidence that is
 consistent with every hypothesis has no _diagnostic value_ and is deleted. The analyst tries to disprove hypotheses,
 because "the most probable hypothesis is usually the one with the least evidence against it, not the one with the most
@@ -96,8 +96,8 @@ Those numbers are likelihoods, so the matrix is Bayes' rule. Dialectic writes it
 
 $ log "odds"(H | E_1, ..., E_n) = log "odds"(H) + sum_i log (P(E_i | H) / P(E_i | R_i)) $
 
-where $R_i$ is the rival named for that evidence. A claim's prior is recorded with who set it and why. Each prediction
-names its rival and states, before the run, the probability that it holds under the claim and under the rival. That
+where $R_i$ is the rival named for that evidence. A claim's prior is recorded with who set it and why. When we register a prediction,
+we name its rival and state, before the run, the probability that it holds under the claim and under the rival. That
 answers the worry that a probability with no model is empty: the model is the rival, written down before the outcome.
 A test that the rival also passes has a likelihood ratio near 1 and moves nothing, which is ACH's deletion of
 non-diagnostic evidence. A paper is evidence like a run, with an indirectness discount: when its scope differs from
@@ -114,9 +114,9 @@ strong and above 150 very strong. (Those bands are taken from secondary sources;
 read here.)
 
 *Example.* The team lead sets the prior that the controller saves energy in a mild climate at 0.3, because the one
-study found was in another climate. Prediction A says the controller uses at least 10% less energy than the control at
+study found was in another climate. Prediction A is that the controller uses at least 10% less energy than the control at
 equal comfort. Its rival: the savings come from a lower set point, not from better control. The team writes
-$P("held" | H) = 0.8$ and $P("held" | R) = 0.3$. Prediction B says the controller does not use _more_ energy than the
+$P("held" | H) = 0.8$ and $P("held" | R) = 0.3$. Prediction B is that the controller does not use _more_ energy than the
 control; under the rival it holds too, so $P("held" | H) = 0.9$ and $P("held" | R) = 0.85$. A and B read the same
 runs. The study found savings in a cold climate with a ratio of 5 there; read into the mild climate, a near scope, it
 moves one step toward 1, to 2.
@@ -141,14 +141,14 @@ not have counted beside A, because the two read the same runs.
 Bayes' rule multiplies likelihood ratios, and it is right to do so only if the evidence is independent given the claim.
 Dialectic keeps two defences. The first is the group: evidence from one group of runs counts once in each direction, so
 that several predictions read from one seed group are one piece of evidence. A group is something a person names, and a
-project can work around it without meaning to. A team finds a result, changes the method in response, and runs again; it
+team can work around it without meaning to. A team finds a result, changes the method in response, and runs again; it
 registers the new run as a group of its own, because the runs are new. The second run is informed by the first, and the
 third by the second, and twenty such follow-ups would multiply as twenty independent pieces of evidence, though each
 only repeats what the method was changed to achieve. The same happens when a forecaster registers a prediction after
 tuning the method on the very cell it tests: the probabilities it states favour a claim that the tuning was meant to
-make hold. Two records answer these.
+make hold. We add two records for these.
 
-*A lineage* (`dialectic lineage NAME --group G --group H …`, the event `Chained`) says that several groups are one
+*A lineage* (`dialectic lineage NAME --group G --group H …`, the event `Chained`) is a record that several groups are one
 lineage: runs made one after another on the same question, each informed by the last. A lineage counts as one group
 does today. Within a cell, a claim takes the strongest ratio for it and the strongest against it among all the
 evidence of the lineage's groups. A group that no lineage names is its own lineage, so a store with no lineage reads as
@@ -158,7 +158,7 @@ before. Four rules fix the rest:
   only grows. A group that two lineages name makes them one lineage, whatever the order of the declarations, and the
   joined lineage keeps both names. The alternative was to refuse the second declaration. Joining is chosen because a
   reading then never fails over a lineage and never depends on the order in which two copies of a store were merged:
-  the lineages of a reading are the connected groups of its declarations. It also errs toward counting less, which is
+  the lineages of a reading are the connected groups of its declarations. We also err toward counting less, which is
   the side that these records exist to take. The cost is that a typed name that is another lineage's group joins the
   two without a refusal; `show` lists each lineage with its groups, so a reader sees what was counted as one.
 - *A lineage belongs to its instant.* The event is dated like every other. A reading at an instant before the
@@ -178,10 +178,10 @@ to hide them. The usual case, follow-ups that all agree, only loses evidence by 
 worked example, three follow-ups of ratio 5 in the cold climate read 125 and put the energy claim at 0.995; declared a
 lineage, they read 5, and the claim is at 0.896.
 
-*A pool* (`dialectic pool NAME --cell C --cell D …`, the event `Pooled`) answers the same over-count along the other
+*A pool* (`dialectic pool NAME --cell C --cell D …`, the event `Pooled`) is for the same over-count along the other
 axis. A claim is tested cell by cell, and a team may register one forecast for each member of a family: eight houses
 drawn from one generator, run with one specification and one learner. Each member is a cell of its own, so a lineage
-cannot merge them, and eight correlated outcomes would count as eight independent trials. A pool says that these cells
+cannot merge them, and eight correlated outcomes would count as eight independent trials. A pool is a record that these cells
 are samples of one system under one learner configuration, so evidence on them is one sample. A unit of evidence is
 then the evidence of one lineage in one pool: a claim takes the strongest ratio for it and the strongest against it
 among that evidence, and adds one log ratio per pool, as it adds one per cell where no pool is declared. A cell that no
@@ -208,12 +208,12 @@ simulated houses read by one group, each at a ratio of 5, put the claim about an
 declared one pool, they read 5 and the claim is at 0.682. The `cells` column of `show` then reads the tested pools over
 the pools of the claim's scope: 1/1, where it read 4/4.
 
-*A tuned mark* (`dialectic tuned NAME --why TEXT`, the event `Tuned`) says that a prediction was registered after the
+*A tuned mark* (`dialectic tuned NAME --why TEXT`, the event `Tuned`) is a record that a prediction was registered after the
 method was tuned on the cell it tests. It is its own event, written after the fact by anyone who knows how the forecast
-was made, so a prediction registered blind is never edited. The mark moves the prediction's ratio one step toward 1 on
+was made, so a prediction registered blind is never edited. Dialectic moves a marked prediction's ratio one step toward 1 on
 the coarse scale, as a paper from a near scope does: 100 reads 20, 20 reads 5, 5 reads 2, and 2 reads 1. An exact
-ratio from runs read one by one is rounded to the nearest step first, then moves. One step is the unit of evidence the
-project already uses, and the size of the discount for a neighbouring cell. It is not larger, because the outcome of a
+ratio from runs read one by one is rounded to the nearest step first, then moves. One step is the unit of evidence we
+already use, and the size of the discount for a neighbouring cell. It is not larger, because the outcome of a
 run is still an observation: the tuning inflated what the forecaster stated, and not what the runs showed, and the
 rating's downgrade discounts the prediction a second time. It is not smaller, because a step is the least that the
 coarse scale can express. A tuned
@@ -226,18 +226,18 @@ an untrusted writer's mark is a claim. In the worked example, a retest with a ra
 claim from 0.429 to 0.789 untuned, and to 0.600 when marked tuned. One step is a convention, and the store holds what is
 needed to revisit it: the forecasts of marked and unmarked predictions, each scored by its Brier score.
 
-*A withdrawal* (`dialectic void NAME --why TEXT`, the event `Voided`) says that a registered prediction's test will
+*A withdrawal* (`dialectic void NAME --why TEXT`, the event `Voided`) is a record that a registered prediction's test will
 never be read: its runs were found invalid before anyone read them, or were never made. Without it such a prediction
-stays an open test for ever, with a price, and its registrant's score waits on an outcome that cannot come. A
+stays an open test for ever, with a price, and its registrant's forecast can never be scored. A
 withdrawn prediction is kept and shown, moves no belief, takes no part in the generality or the rating, is not
-scored, and is not listed among the open tests. The rule that keeps it honest is one-sided: the store writes a
+scored, and is not listed among the open tests. The rule is one-sided, so a withdrawal stays honest: the store writes a
 withdrawal only while the prediction has no outcome, and writes no outcome after one, so a line that was read and
 failed cannot be withdrawn. Like a tuned mark, it names a registered prediction, is dated at or after the
 registration, and is a claim when its writer is not trusted.
 
 == Confidence: GRADE's ratings, mapped to experiments
 
-GRADE, which the WHO and Cochrane use for health evidence, rates the certainty of a conclusion as high, moderate, low
+In GRADE, which the WHO and Cochrane use for health evidence, the certainty of a conclusion is high, moderate, low
 or very low. Randomized trials start high and observational studies low. Five things lower the rating by one or two
 levels: risk of bias, inconsistency, indirectness, imprecision and publication bias. Three raise it: a large effect, a
 dose-response gradient, and confounding that could only have shrunk the effect (GRADE handbook, 2013). In a research
@@ -249,16 +249,16 @@ project they read as follows:
   [Starting level], [Evidence from a pre-registered prediction on four or more independent seeds starts high. An
     exploratory or post-hoc reading, a single run, and a paper start low.],
   [Risk of bias], [An asymmetry in the setup: arms on different machines or budgets, a handicapped control, a scorer
-    that differs between arms. The record marks the evidence `asymmetric`.],
+    that differs between arms. We mark the evidence `asymmetric` in the record.],
   [Inconsistency], [Evidence that points in both directions: some ratios above 1 and some below.],
   [Indirectness], [Evidence from a cell outside the claim's scope, or a paper whose scope differs from the claim's.],
   [Imprecision], [Fewer than four independent units in all. Each group's units count once, however many predictions
     read it or in how many cells, and learners that share data are one unit. The groups of a lineage count as one
     group.],
   [Selective reporting], [GRADE's publication bias: arms that were not run or not explained, a reading chosen among
-    several. The record marks the evidence `selective`.],
-  [Tuned], [A prediction registered after its method was tuned on the cell it tests. The record marks the
-    prediction `tuned`, which also moves its ratio one step toward 1. It is its own downgrade, because it is a fact
+    several. We mark the evidence `selective` in the record.],
+  [Tuned], [A prediction registered after its method was tuned on the cell it tests. We mark the
+    prediction `tuned` in the record, and dialectic then moves its ratio one step toward 1. It is its own downgrade, because it is a fact
     about the registration, where the others are concerns written with a result.],
   [Large effect], [A cell whose evidence nets to a ratio of 100 or more, either way. GRADE's other upgrades (a
     dose-response gradient, confounding that could only shrink the effect) are not computed yet.],
@@ -266,7 +266,7 @@ project they read as follows:
 
 Dialectic computes the level from the record: high counts 4 and low 2, each downgrade subtracts one and each upgrade
 adds one. It reports the level in the IPCC's five words (GRADE's moderate is _medium_), keeping _very high_ for a high
-rating that was also upgraded. A parent's confidence is the lowest of its parts', as GRADE rates a conclusion by its
+rating that was also upgraded. A parent's confidence is the lowest of its parts', as in GRADE, where a conclusion is rated by its
 weakest critical outcome. A prediction registered after its outcome is not a prediction: it is recorded as a reading,
 and starts low.
 
@@ -294,14 +294,14 @@ When the outcome is recorded, the forecast gets its Brier score $(P("held") - o)
 (`dialectic score`; the log score is not computed yet). So the people and agents who set priors and ratios are
 measured for calibration, and a forecaster who claims diagnostic value that is not there is found out.
 
-A project that already holds many registered predictions with recorded outcomes but no stated probabilities should not
+If a project already has many registered predictions with recorded outcomes but no stated probabilities, we should not
 back-fill probabilities, because they would be written knowing the answers. Instead:
 
 + Its base rate is a reference-class forecast. If 71% of its predictions held, a constant forecast of 0.71 has a Brier
   score of 0.206, and every forecaster must beat that on new predictions.
 + The base rate split by the kind of line (an improvement, no cost, an order between arms) shows which lines are
   informative: a kind of line that almost always holds has little diagnostic value.
-+ New predictions state $P("held" | H)$ and $P("held" | R)$ at registration, which makes the forecast a by-product of
++ For new predictions, we state $P("held" | H)$ and $P("held" | R)$ at registration, which makes the forecast a by-product of
   the model.
 
 An old prediction is recorded with its outcome and a coarse ratio for that outcome (`dialectic recall`). It moves the
@@ -336,7 +336,7 @@ apart: how likely a claim is to be true is a separate thing from how helpful it 
 = Usefulness and urgency: FPL
 
 A question's goal is a tree in FPL. Its leaves are what each claim delivers if it holds, calibrated as a fulfillment:
-"saves 20% of the energy" may fulfil the energy requirement at 0.8. Its edges say how the goal ranges over its parts:
+"saves 20% of the energy" may fulfil the energy requirement at 0.8. Its edges show how the goal ranges over its parts:
 "reliably" is an "and" (in every realm or cell the question asks about), "possibly" an "or". Metrics are separate
 leaves, never added.
 
@@ -370,7 +370,7 @@ The price is $1 - u dot "movement"$, so low is urgent, as in Prodrome. It is the
 `Gate(Importance(2, Conj([u, m], 0)), Flat(0))`, since a product is the square of a geometric mean.
 Prodrome's mean reads a member below 0.001 as 0.001, so a test that cannot move a belief costs at least 0.999, not
 exactly 1; a law test pins that floor, so that a change of Prodrome's clamp shows here. The strong test comes first
-(`dialectic tests`). The price says how
+(`dialectic tests`). The price shows how
 much a test could teach about what matters; its cost in samples, wall clock and tokens is weighed beside it, metric by
 metric. A decision-theoretic value of information (the expected gain of the best action after the test) is the exact
 form. It needs the decisions written down, and the expected movement stands in for it until they are.
@@ -390,8 +390,8 @@ a claim of its own, _the simulated houses predict the real one_, which has its o
 
 == 3. Two flows
 
-Belief flows up by probability (the Fréchet bounds, and products where independence is marked). Usefulness flows down
-by FPL. The price of a test combines them: usefulness times expected movement.
+A parent's belief is computed from its parts' beliefs by probability (the Fréchet bounds, and products where
+independence is marked). A claim's usefulness is computed down the goal tree by FPL. The price of a test combines them: usefulness times expected movement.
 
 == 4. No double counting
 
@@ -406,7 +406,7 @@ runs.
 
 Bayes' rule does not average; it weighs. One strong failure (1/20) against seven agreeing results of ratio 2 still
 leaves 0.865 from a prior of 0.5, because seven independent, diagnostic results outweigh one. That is right only if
-they are independent and diagnostic, which is what ACH's sixth step checks: how sensitive the conclusion is to a few
+they are independent and diagnostic, which is what we check in ACH's sixth step: how sensitive the conclusion is to a few
 critical items. If the seven were tests that the rival also passes, their ratios are 1 and the failure leaves 0.048.
 And for a claim about generality, the failed cell stays a failed trial in the Beta, whatever the other cells say.
 
@@ -421,7 +421,7 @@ and still proves its time, because its object exists in the history before the r
 
 == 7. Goodhart
 
-A tree that prices experiments invites running whatever moves the number. What resists it: likelihoods registered
+A tree that prices experiments tempts us to run whatever moves the number. What resists it: likelihoods registered
 before the outcome; the rival rule, which gives an easy test a ratio of 1; scoring every forecaster; GRADE's downgrade
 for selective reporting; a conjunction's belief, which can only fall when parts are added; and, in the usefulness tree,
 FPL's minimum, which padding with easy requirements does not raise. Before the tree's prices are trusted, rank a few
@@ -430,7 +430,7 @@ that the computed beliefs and prices rank them the same way.
 
 = The alternative: FPL as the belief algebra
 
-An earlier draft composed belief itself with FPL: a "surety" in [0, 1], "and" as the minimum, "or" as the maximum, and
+In an earlier draft we composed belief itself with FPL: a "surety" in [0, 1], "and" as the minimum, "or" as the maximum, and
 a failure as a "not" that caps its claim. It has real merits, and the comparison shows where it breaks:
 
 #tbl(
@@ -445,9 +445,9 @@ a failure as a "not" that caps its claim. It has real merits, and the comparison
   [Eight agreeing seeds, ratio 3 each], [by a rule, 0.9], [], [0.9998],
 )
 
-- FPL's minimum does not punish refining a claim, ignores a shared run, and does not let guesses add up. But it says
-  nothing about odds: four parts at 0.8 read 0.8, though all four hold with probability 0.41 if they are independent.
-- Probability punishes depth correctly when the parts are independent, and the Fréchet bounds say what is known when
+- FPL's minimum does not punish refining a claim, ignores a shared run, and does not let guesses add up. But it holds
+  no odds: four parts at 0.8 read 0.8, though all four hold with probability 0.41 if they are independent.
+- Probability punishes depth correctly when the parts are independent, and the Fréchet bounds show what is known when
   they are not. Its known failure, counting correlated evidence many times, is answered by seed groups and by counting
   a run once in each direction, not by changing the algebra.
 - The power means between the extremes ($p = 0$) are neither: they let a failure average away and let easy parts pad a
@@ -461,16 +461,16 @@ good); and the bounds, where the minimum is the probability of an "and" of perfe
 
 The records live in a Prodrome store from the first one written. Three rules of this note are facts of history: a
 prediction's outcome is written once, its probabilities are written before its outcome, and it is registered before its
-run. A file edited in place keeps none of them, because nothing in it shows which line was written first. A store keeps
+run. A file edited in place holds none of them, because nothing in it shows which line was written first. A store keeps
 all three: it only adds objects, each named by the SHA-256 of its bytes and resting on what its writer held, so a
 record cannot be changed afterwards and its place in the history cannot be faked.
 
-*One store per audience.* A store is the unit that a project shares, and an object cannot move to another store,
-because every object names the store's first object, its _genesis_. So a project keeps one store for each group of
+*One store per audience.* A store is the unit that a team shares, and an object cannot move to another store,
+because every object names the store's first object, its _genesis_. So a team keeps one store for each group of
 readers (the team, the public), and not one store per kind of record: inside one store a prediction names its claim and
 a run its predictions with nothing new. Prodrome's guide "A store you can share later" lists the choices that cannot
 change after the first object, and dialectic keeps them. `dialectic init DIR` writes the genesis, labelled by the
-directory's name, so the name should be one the project can publish. Each person and each agent writes under an actor
+directory's name, so the name should be one the team can publish. Each person and each agent writes under an actor
 name of its own from its first record, because the stored events never change and a reader can only tell writers apart
 by their names.
 
@@ -529,7 +529,7 @@ a store, or another program, can still bring one; the reading then names the fir
 default), so "what did we believe before the study" is a reading, not a search through old versions. A reader may name
 actors it does not trust (`--untrusted`). Their outcomes, recalls, readings, papers, lineages, pools, tuned marks and withdrawals are then claims: kept and shown,
 but moving no belief. What they state before a result (a claim, a registration, a run, the goal) binds, because the
-result checks it and its forecast is scored. Where the reading that trusts every writer differs, both are printed.
+result can be checked against it and its forecast is scored. Where the reading that trusts every writer differs, both are printed.
 
 *Belief is computed in the reading, never stored.* A number written only because other events were written goes stale
 silently, and two writers who each compute it conflict on every claim. Where another store must read a claim's price
@@ -538,8 +538,8 @@ holds the computed number, names the version of dialectic that computed it, and 
 A reader then sees when an assessment is older than the evidence, and anyone can compute it again. Assessments are not
 built yet, because no reader needs one; whether Prodrome should carry the pattern is an open question there.
 
-*What the declaration language could not say when the schema was written.* Each is written here as the smallest record
-that shows it, with what Prodrome says about it now. The stored events keep their first forms, because an event that
+*What the declaration language could not express when the schema was written.* Each is written here as the smallest record
+that shows it, with what Prodrome offers for it now. The stored events keep their first forms, because an event that
 changes its fields leaves the stores written at it unreadable (rule 4 of AGENTS.md). A new event may use a newer form.
 
 - *A real number.* `Predicted(…, held_if_claim=0.8, …)` needs a field of a real type. Dialectic stores priors,
@@ -569,7 +569,7 @@ inflationary register whose settled phases are incomparable, as a prediction's a
 `mail:<hash>`, to which dialectic adds `claim:`, `prediction:` and `run:<hash>`); attachments named by SHA-256; and
 `prodrome pages`, which draws a store as Typst pages at one instant.
 
-Dialectic links Prodrome's crates from crates.io, each at exactly 0.12.0, as Prodrome's README asks, so that they
+Dialectic links Prodrome's crates from crates.io, each at exactly 0.12.0, as the maintainers of Prodrome ask in its README, so that they
 resolve to one build of its data crate: `prodrome-term` and `prodrome-fpl` for the terms, and `prodrome-data`,
 `prodrome-declared`, `prodrome-dag` and `prodrome-store` for the store. It builds the goal and the price with `mk_ref`,
 `mk_least`, `mk_conj`, `mk_importance`, `mk_gate` and `mk_flat`, binds the references with `link_term`, reads the result
@@ -595,7 +595,7 @@ What changed upstream since the first version of this note:
   the body. The event `Defined` belongs to Prodrome's todo schema, and dialectic's price is computed outside any store,
   so it uses none. The complement is a definition over `Gate`, as `worth::not` writes it, and no new primitive is
   planned for it.
-- *The two needs* that this note held back are recorded on gh-127 as requirements from a second user: a price that
+- *The two needs* that we held back in this note are recorded on gh-127 as requirements from a second user: a price that
   reads a number from its entity's own registers (a claim's belief, so that its urgency follows its evidence), and
   prices on declared schemas, which have none today. Belief itself is not a price: it is a probability, computed in
   each reading outside Prodrome's FPL evaluator, and never stored.
@@ -613,7 +613,7 @@ What changed upstream since the first version of this note:
 + *Records in a store, from the first user* (done). The declared schema, one command per record, readings at an instant
   under a reader's trust, and the worked example as a script of commands (`examples/heat_pump.console`) that the golden
   test runs against a scratch store, so that it also checks the order of the writes.
-+ *A first user.* A project keeps its claims and predictions in a store, computes beliefs beside its hand-set numbers
++ *A first user.* A team keeps its claims and predictions in a store, computes beliefs beside its hand-set numbers
   for a few weeks, registers new predictions with their two probabilities, and scores them. Each disagreement is read,
   and changes a rule or a hand number.
 + *Prices in the store*, when gh-127 and gh-125 land; assessments first, if another store needs a claim's price before
@@ -630,17 +630,17 @@ What changed upstream since the first version of this note:
   and single runs start low; risk of bias (asymmetric setups), inconsistency, indirectness (scope), imprecision (seed
   counts, correlated samples counted once) and selective reporting each lower it.* These are GRADE's own factors, read
   as a research project meets them.
-+ *A claim reports both its belief within its tested cells and its generality to the next cell.* The two answer
++ *Dialectic reports both a claim's belief within its tested cells and its generality to the next cell.* The two answer
   different questions, "is it true where we looked" and "will it hold where we look next", and both are needed.
-+ *A parent reports the Fréchet interval; a point estimate only where correlations are marked.* The interval is what
++ *Dialectic reports a parent as the Fréchet interval, and a point estimate only where correlations are marked.* The interval is what
   is known whatever the correlation, and a point would otherwise assume one.
-+ *A parent's next cell is its rule over its parts' next cells.* A part's belief says the part is true where it was
++ *A parent's next cell is its rule over its parts' next cells.* A part's belief is that the part is true where it was
   tested. A parent that read only beliefs would be established for every system by one part that held on one system:
-  an "any" parent over parts tested on one family each read 1.000. So a parent reports two numbers, as a claim tested
-  directly does, and each is composed from the same number of its parts, with the same interval and the same marks.
+  an "any" parent over parts tested on one family each read 1.000. So we report two numbers for a parent, as for a claim tested
+  directly, and each is composed from the same number of its parts, with the same interval and the same marks.
   The rules are monotone, so a parent generalizes no further than its parts do (a law test).
 + *Papers enter with an indirectness downgrade: their ratio moves one or two scale steps toward 1 when their scope
-  differs.* A step of the coarse scale is the unit of evidence the project already uses, so the discount is written in
+  differs.* A step of the coarse scale is the unit of evidence we already use, so the discount is written in
   it.
 + *New predictions state P(held | claim) and P(held | rival); old ones are not back-filled; the base rate's Brier
   score is the bar to beat.* Probabilities written after the outcome would be written knowing it.
@@ -667,7 +667,7 @@ after tuning. Each is open to change by the maintainer.
   cannot be taken out of a lineage afterwards.
 + *A lineage is declared by `--group`, repeated*, as `--cell` and `--part` are, and extended by writing the same name
   again.
-+ *A tuned mark moves a ratio one step toward 1, and lowers GRADE's rating by one level* as its own word, `tuned`, and
++ *A tuned mark means that we move a ratio one step toward 1 and lower GRADE's rating by one level* as its own word, `tuned`, and
   not as `selective`, which marks a result and moves no ratio.
 + *Lineages and tuned marks are results for a reader that distrusts their writer*: that reader sees the groups apart
   and the prediction unmarked.
