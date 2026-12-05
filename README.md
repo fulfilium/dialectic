@@ -78,6 +78,10 @@ urgent first, and `dialectic score` prints each registrant's Brier score beside 
 `--at`, so `show --at 2026-09-11` says what was believed before the study was cited, and `--untrusted assistant` reads
 an agent's results as claims and prints the reading that trusts every writer where the two differ.
 
+`dialectic json --store DIR` prints the same reading as one JSON object, for a program: each claim's statement,
+belief and next cell (low, high and point), confidence, usefulness, and its evidence with outcomes. A program reads
+this, never the table that `show` lays out for a person.
+
 ## Build
 
 `nix develop` gives the Rust toolchain and Typst, `nix build` builds the command line, and `nix flake check` runs the

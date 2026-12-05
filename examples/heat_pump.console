@@ -242,3 +242,6 @@ goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(
 goal at the expected deliveries: 0.420
 lineage cold-fixes: cold-1, cold-2, cold-3
 pool generator: house-1, house-2, house-3, house-4
+
+# For a program, the same reading as one JSON object (not shown here).
+$ dialectic json --store heat-pump

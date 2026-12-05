@@ -8,7 +8,9 @@
 //! - `show` prints each claim's belief, likelihood word, generality to the next pool of cells, tested pools over the
 //!   pools of its scope, confidence and usefulness, then the goal as a Prodrome term and its value, then each lineage of
 //!   groups and each pool of cells that the reading counts as one unit of evidence; `tests` prints each open prediction with its price,
-//!   most urgent first; `score` prints the Brier score of each registrant's stated predictions, beside the base rate's.
+//!   most urgent first; `score` prints the Brier score of each registrant's stated predictions, beside the base rate's;
+//!   `json` prints the confirmed reading as one JSON object for a program (each claim's statement, numbers at full
+//!   precision, and its evidence with outcomes).
 //!   Each reads the store at `--at` (every write when it is absent). With `--untrusted ACTOR`, it reads that actor's
 //!   results as claims, and after the confirmed reading prints the lines of the reading that trusts every writer where
 //!   the two differ.
@@ -50,7 +52,7 @@ const USAGE: &str = "usage:
   dialectic pool NAME --cell CELL... WRITE
   dialectic run NAME --group GROUP --test PREDICTION... --command TEXT WRITE
   dialectic goal NAME --rule all|any --part CLAIM... [--p P] WRITE
-  dialectic show|tests|score --store DIR [--at INSTANT] [--untrusted ACTOR...]
+  dialectic show|tests|score|json --store DIR [--at INSTANT] [--untrusted ACTOR...]
 where WRITE is --store DIR --actor ACTOR [--at INSTANT]; P and D are numbers in [0, 1] with at most three decimals,
 and R is a ratio of the coarse scale: 1/100, 1/20, 1/5, 1/2, 1, 2, 5, 20 or 100";
 
@@ -342,6 +344,116 @@ fn scope_pools(tree: &Tree, leaf: &Leaf) -> usize {
     leaf.cells.iter().map(|c| pool_of(&tree.pools, c)).collect::<BTreeSet<_>>().len()
 }
 
+/// A text as a JSON string.
+fn quoted(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// The reading as one JSON object, for a program: what `show` prints, with each number at full precision, each
+/// claim's statement, and each piece of evidence with its outcome.
+fn json(tree: &Tree) -> Vec<String> {
+    let known = beliefs(tree, &BTreeMap::new());
+    let next_cells = next_cells(tree);
+    let number = |x: f64| format!("{x}");
+    let interval = |i: Interval| {
+        let point = i.point.map_or("null".to_owned(), number);
+        format!("{{\"low\": {}, \"high\": {}, \"point\": {point}}}", number(i.low), number(i.high))
+    };
+    let list = |items: Vec<String>| format!("[{}]", items.join(", "));
+    let texts = |items: &mut dyn Iterator<Item = &str>| list(items.map(quoted).collect());
+    let mut claims = Vec::new();
+    for (name, claim) in &tree.claims {
+        let mut fields = vec![
+            format!("\"name\": {}", quoted(name)),
+            format!("\"says\": {}", quoted(&claim.says)),
+            format!("\"belief\": {}", interval(known[name])),
+            format!("\"next_cell\": {}", interval(next_cells[name])),
+            format!("\"confidence\": {}", quoted(&confidence(tree, name).to_string())),
+            format!("\"usefulness\": {}", number(usefulness(tree, name))),
+        ];
+        match &claim.kind {
+            Kind::Leaf(leaf) => {
+                let evidence = leaf.evidence.iter().map(|e| {
+                    let (kind, outcome) = match &e.source {
+                        Source::Reading(_) => ("reading", "read"),
+                        Source::Paper(..) => ("paper", "read"),
+                        Source::Prediction(p) => (
+                            "prediction",
+                            match p.outcome {
+                                Outcome::Open => "open",
+                                Outcome::Held => "held",
+                                Outcome::Failed => "failed",
+                                Outcome::Runs { .. } => "counted",
+                                Outcome::Void => "withdrawn",
+                                Outcome::Contested => "contested",
+                            },
+                        ),
+                    };
+                    format!(
+                        "{{\"id\": {}, \"kind\": \"{kind}\", \"outcome\": \"{outcome}\", \"cell\": {}, \"group\": {}, \"at\": {}}}",
+                        quoted(&e.id),
+                        quoted(&e.cell),
+                        quoted(&e.group),
+                        quoted(&iso(e.at))
+                    )
+                });
+                fields.extend([
+                    "\"kind\": \"tested\"".to_owned(),
+                    format!("\"prior\": {}", number(leaf.prior.p)),
+                    format!("\"why\": {}", quoted(&leaf.prior.why)),
+                    format!("\"cells\": {}", texts(&mut leaf.cells.iter().map(String::as_str))),
+                    format!("\"tested_pools\": {}", pool_log_ratios(&leaf.evidence).len()),
+                    format!("\"scope_pools\": {}", scope_pools(tree, leaf)),
+                    format!("\"grade\": {}", quoted(&grade(leaf).to_string())),
+                    format!("\"evidence\": {}", list(evidence.collect())),
+                ]);
+            }
+            Kind::Parent(parent) => fields.extend([
+                "\"kind\": \"composed\"".to_owned(),
+                format!(
+                    "\"rule\": \"{}\"",
+                    match parent.rule {
+                        Rule::All => "all",
+                        Rule::Any => "any",
+                    }
+                ),
+                format!(
+                    "\"correlation\": \"{}\"",
+                    match parent.correlation {
+                        Correlation::Unmarked => "unmarked",
+                        Correlation::Independent => "independent",
+                        Correlation::Correlated => "correlated",
+                    }
+                ),
+                format!("\"parts\": {}", texts(&mut parent.parts.iter().map(String::as_str))),
+            ]),
+        }
+        claims.push(format!("{{{}}}", fields.join(", ")));
+    }
+    let goal = match &tree.goal {
+        Some(goal) => format!(
+            "{{\"term\": {}, \"value\": {}}}",
+            quoted(&dialectic::print_term(goal)),
+            number(value(goal, &expected(tree, &BTreeMap::new()), tree.at))
+        ),
+        None => "null".to_owned(),
+    };
+    vec![format!("{{\"at\": {}, \"goal\": {goal}, \"claims\": {}}}", quoted(&iso(tree.at)), list(claims))]
+}
+
 fn tests(tree: &Tree) -> Vec<String> {
     let mut rows = Vec::new();
     let mut contested = Vec::new();
@@ -414,6 +526,7 @@ fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
     let render: fn(&Tree) -> Vec<String> = match command {
         "show" => show,
         "tests" => tests,
+        "json" => json,
         _ => score,
     };
     let dir = args.need("store")?;
@@ -433,8 +546,11 @@ fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
     } else {
         format!("not trusting {}", names.join(", "))
     };
-    let mut lines = vec![format!("read at {}, {whom}", iso(confirmed.at))];
     let shown = render(&confirmed);
+    if command == "json" {
+        return Ok(shown);
+    }
+    let mut lines = vec![format!("read at {}, {whom}", iso(confirmed.at))];
     if !names.is_empty() {
         let claimed = render(&tree(&dag, at, &Trust::default()).map_err(|e| e.0)?);
         let differing: Vec<String> = claimed.into_iter().filter(|line| !shown.contains(line)).collect();
@@ -462,7 +578,7 @@ fn main() -> ExitCode {
             }
             _ => Err(USAGE.to_owned()),
         },
-        "show" | "tests" | "score" => read(command, args),
+        "show" | "tests" | "score" | "json" => read(command, args),
         _ => write(command, args).map(|name| vec![name]),
     });
     match result {
