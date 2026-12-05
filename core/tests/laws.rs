@@ -9,6 +9,7 @@ use dialectic::grade::grade;
 use dialectic::record::{Correlation, Evidence, Forecast, Kind, Outcome, Prediction, Rule, Source, Tree, Tuning};
 use dialectic::scale::{LABELS, Likelihood, Step};
 use dialectic::schema::{On, Record, Verdict, event};
+use dialectic::score::scored;
 use dialectic::store::{self, Trust};
 use dialectic::worth::{goal, price, value};
 use dialectic::{Error, reading};
@@ -691,6 +692,70 @@ fn a_tuned_mark_discounts_its_prediction_from_its_own_instant() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A withdrawn prediction is as if it had never been registered, for every number: the belief, the generality, the
+/// rating and the score are those of the store without it, whatever it had forecast, from the withdrawal's instant on
+/// and only for a reader that trusts its writer. A test that was read is never withdrawn, and a withdrawn test is
+/// never read: the store writes neither, so a failure cannot be withdrawn. The guard is against a withdrawal that
+/// removes evidence.
+#[test]
+fn a_withdrawn_prediction_moves_nothing_and_a_read_one_is_not_withdrawn() {
+    let predicted = |held_if_claim: i64, held_if_rival: i64| Record::Prediction {
+        on: on("mild", "runs"),
+        rival: "chance".into(),
+        held_if_claim,
+        held_if_rival,
+    };
+    let settled = |verdict| Record::Outcome { verdict, concerns: vec![] };
+    let void = || Record::Void { reason: "the runs trained the wrong tree".into() };
+    let base = vec![
+        record("warm", "2026-09-01T09:00:00", "lead", claim()),
+        record("q", "2026-09-02T09:00:00", "lead", predicted(800, 100)),
+        record("q", "2026-09-03T09:00:00", "lead", settled(Verdict::Held)),
+    ];
+    let without = read(&written("vbase", &base), None).expect("a tree");
+    for (held_if_claim, held_if_rival) in [(800, 100), (100, 800), (500, 500), (999, 1)] {
+        let mut records = base.clone();
+        records.push(record("p", "2026-09-02T10:00:00", "lead", predicted(held_if_claim, held_if_rival)));
+        records.push(record("p", "2026-09-04T09:00:00", "assistant", void()));
+        let dag = written("void", &records);
+        let with = read(&dag, None).expect("a tree");
+        let p = warm(&with).evidence.iter().find(|e| e.id == "p").expect("the withdrawn prediction is kept");
+        assert!(matches!(&p.source, Source::Prediction(q) if q.outcome == Outcome::Void));
+        assert_eq!(ratio(p), None, "a withdrawn prediction has no ratio");
+        assert_eq!(leaf_belief(&with), leaf_belief(&without));
+        let general = |tree: &Tree| generality(warm(tree).prior.p, &warm(tree).evidence);
+        assert_eq!(general(&with), general(&without));
+        assert_eq!(grade(warm(&with)).to_string(), grade(warm(&without)).to_string());
+        assert_eq!(scored(&with).len(), scored(&without).len(), "a withdrawn forecast is not scored");
+        let before = read(&dag, Some("2026-09-03T12:00:00")).expect("a tree");
+        let open = warm(&before).evidence.iter().find(|e| e.id == "p").expect("p");
+        assert!(matches!(&open.source, Source::Prediction(q) if q.outcome == Outcome::Open), "before, it is open");
+        let distrust = Trust::except([Actor::new("assistant".to_owned()).expect("an actor")]);
+        let claims = reading::tree(&dag, None, &distrust).expect("a tree");
+        let kept = warm(&claims).evidence.iter().find(|e| e.id == "p").expect("p");
+        assert!(matches!(&kept.source, Source::Prediction(q) if q.outcome == Outcome::Open), "an untrusted withdrawal");
+    }
+
+    let (dir, s) = scratch("vrefused");
+    append(&s, "warm", "2026-09-01T09:00:00", "lead", &claim()).expect("a claim");
+    append(&s, "p", "2026-09-02T09:00:00", "lead", &predicted(800, 100)).expect("a prediction");
+    append(&s, "q", "2026-09-02T09:00:00", "lead", &predicted(800, 100)).expect("a prediction");
+    append(&s, "q", "2026-09-03T09:00:00", "lead", &settled(Verdict::Failed)).expect("an outcome");
+    for (case, name, when) in [
+        ("a name with no prediction", "nothing", "2026-09-04T09:00:00"),
+        ("a withdrawal before its registration", "p", "2026-09-01T12:00:00"),
+        ("a withdrawal of a prediction that failed", "q", "2026-09-04T09:00:00"),
+    ] {
+        assert!(append(&s, name, when, "lead", &void()).is_err(), "{case}: the store wrote it");
+    }
+    append(&s, "p", "2026-09-04T09:00:00", "lead", &void()).expect("a withdrawal");
+    assert!(
+        append(&s, "p", "2026-09-05T09:00:00", "lead", &settled(Verdict::Held)).is_err(),
+        "an outcome after a withdrawal: the store wrote it"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The schema a store is opened at is pinned by its name, the SHA-256 of its text, and every event and register of the
 /// first schema stores were written at is in it unchanged. Changing an event's fields would leave every store already
 /// written unreadable, so a change of schema is new events in a new text that keeps every old event unchanged
@@ -714,7 +779,7 @@ fn the_schema_keeps_every_event_stores_were_written_at() {
     }
     let name = dialectic::schema::declaration().name().as_str().to_owned();
     assert_eq!(
-        name, "9a8a85757d18b38c6a624e49de936df20f3c85380c8b9e33f966dcec41dcff23",
+        name, "7377e18a22dae6f576c8a846a8a44db0c128a7cbee0831becc4a3965bbc7a6f3",
         "the schema's text changed; the old events must still be in it"
     );
 }

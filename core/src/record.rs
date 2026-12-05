@@ -243,6 +243,9 @@ pub enum Outcome {
         /// The runs on which it failed.
         failed: u32,
     },
+    /// Withdrawn before it was read: its runs were invalidated, or were never made. It moves nothing, is not scored
+    /// and is no longer an open test. A prediction that was read is never withdrawn: a failure stays a failure.
+    Void,
     /// Two outcomes were written apart, neither seeing the other: held and failed, say, in two copies of a store. A
     /// phase only climbs, so no later write settles it; it moves nothing and is not scored.
     Contested,

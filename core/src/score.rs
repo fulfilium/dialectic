@@ -31,7 +31,7 @@ pub fn brier(forecast: f64, held: bool) -> f64 {
 /// Whether each read run of a prediction held: a line read as a whole is one run.
 fn outcomes(outcome: Outcome) -> Vec<bool> {
     match outcome {
-        Outcome::Open | Outcome::Contested => vec![],
+        Outcome::Open | Outcome::Void | Outcome::Contested => vec![],
         Outcome::Held => vec![true],
         Outcome::Failed => vec![false],
         Outcome::Runs { held, failed } => {

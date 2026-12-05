@@ -36,7 +36,9 @@ probabilities were asked for, with its outcome), `outcome`, `count` (an outcome 
 read without a registered line), `paper`, `lineage` (groups of runs made one after another on one question, which count
 as one group), `pool` (cells that are samples of one system under one learner configuration, which count as one
 cell), `tuned` (a mark on a prediction registered after its method was tuned on its cell, which moves its ratio
-one step toward 1), `run` and `goal`. A record that a reading of the store would refuse is not
+one step toward 1), `void` (a prediction whose test will never be read, because its runs were invalidated or never
+made: it moves nothing, is not scored and leaves the open tests; a prediction that was read cannot be withdrawn),
+`run` and `goal`. A record that a reading of the store would refuse is not
 written: an unknown claim, a rival the claim does not name, a probability out of range, a second outcome. `dialectic`
 alone prints every command's flags.
 
