@@ -17,8 +17,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::ExitCode;
 
-use dialectic::belief::{belief, generality, movement, pool_log_ratios};
-use dialectic::bounds::beliefs;
+use dialectic::belief::{belief, movement, pool_log_ratios};
+use dialectic::bounds::{Interval, beliefs, next_cells};
 use dialectic::grade::{confidence, grade};
 use dialectic::reading::tree;
 use dialectic::record::{Concern, Correlation, Forecast, Kind, Leaf, Outcome, Rule, Scope, Source, Tree, pool_of};
@@ -260,20 +260,22 @@ fn write(command: &str, mut args: Args) -> Result<String, String> {
 
 fn show(tree: &Tree) -> Vec<String> {
     let known = beliefs(tree, &BTreeMap::new());
+    let next_cells = next_cells(tree);
+    let read = |interval: Interval| match interval.point {
+        Some(p) => format!("{p:.3}"),
+        None => format!("[{:.3}, {:.3}]", interval.low, interval.high),
+    };
     let mut lines = vec![format!(
-        "{:<20} {:<16} {:<23} {:<10} {:<6} {:<11} {:<11} grade",
+        "{:<20} {:<16} {:<23} {:<16} {:<6} {:<11} {:<11} grade",
         "claim", "belief", "likelihood", "next cell", "cells", "confidence", "usefulness"
     )];
     for (name, claim) in &tree.claims {
         let interval = known[name];
-        let belief = match interval.point {
-            Some(p) => format!("{p:.3}"),
-            None => format!("[{:.3}, {:.3}]", interval.low, interval.high),
-        };
+        let belief = read(interval);
+        let next = read(next_cells[name]);
         let word = interval.point.map_or("-".to_owned(), |p| Likelihood::of(p).to_string());
-        let (next, cells, notes) = match &claim.kind {
+        let (cells, notes) = match &claim.kind {
             Kind::Leaf(leaf) => (
-                format!("{:.3}", generality(leaf.prior.p, &leaf.evidence).mean()),
                 format!("{}/{}", pool_log_ratios(&leaf.evidence).len(), scope_pools(tree, leaf)),
                 grade(leaf).to_string(),
             ),
@@ -287,11 +289,11 @@ fn show(tree: &Tree) -> Vec<String> {
                     Correlation::Independent => "independent",
                     Correlation::Correlated => "correlated",
                 };
-                ("-".to_owned(), "-".to_owned(), format!("{rule} of {}, {correlation}", parent.parts.join(", ")))
+                ("-".to_owned(), format!("{rule} of {}, {correlation}", parent.parts.join(", ")))
             }
         };
         lines.push(format!(
-            "{name:<20} {belief:<16} {word:<23} {next:<10} {cells:<6} {:<11} {:<11.3} {notes}",
+            "{name:<20} {belief:<16} {word:<23} {next:<16} {cells:<6} {:<11} {:<11.3} {notes}",
             confidence(tree, name).to_string(),
             usefulness(tree, name),
         ));

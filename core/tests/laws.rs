@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use dialectic::belief::{belief, generality, movement, pool_log_ratios, ratio};
-use dialectic::bounds::{Interval, frechet, point};
+use dialectic::bounds::{Interval, beliefs, frechet, next_cells, point};
 use dialectic::grade::grade;
 use dialectic::record::{Correlation, Evidence, Forecast, Kind, Outcome, Prediction, Rule, Source, Tree, Tuning};
 use dialectic::scale::{LABELS, Likelihood, Step};
@@ -588,6 +588,57 @@ fn pools_join_through_a_shared_cell_and_belong_to_their_instant() {
     append(&s, "warm", "2026-09-01T09:00:00", "lead", &claim()).expect("a claim");
     assert!(append(&s, "none", "2026-09-02T09:00:00", "lead", &pool(&[])).is_err(), "no cells: written");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A parent generalizes no further than its parts. Its next cell is its rule over its parts' next cells, never over
+/// their beliefs, and the rule is monotone: parts that are each no more general than they are believed give a parent
+/// that is no more general than it is believed, in the interval and in the point of either mark. The guard is against
+/// a parent stated about every system that reads 1 because one of its parts held on one system.
+#[test]
+fn a_parent_generalizes_no_further_than_its_parts() {
+    let mut rng = Xorshift(0x2545f4914f6cdd1d);
+    for n in 1..=4usize {
+        for trial in 0..2000 {
+            let believed: Vec<f64> = (0..n).map(|_| rng.next()).collect();
+            let general: Vec<f64> = believed.iter().map(|b| b * rng.next()).collect();
+            let intervals = |ps: &[f64]| ps.iter().map(|p| Interval::exact(*p)).collect::<Vec<_>>();
+            for rule in [Rule::All, Rule::Any] {
+                let (low, high) = frechet(rule, &intervals(&believed));
+                let (next_low, next_high) = frechet(rule, &intervals(&general));
+                assert!(next_low <= low + 1e-12 && next_high <= high + 1e-12, "n {n}, trial {trial}, {rule:?}");
+                for mark in [Correlation::Independent, Correlation::Correlated] {
+                    let p = point(rule, mark, &believed).expect("a marked parent has a point");
+                    let next = point(rule, mark, &general).expect("a marked parent has a point");
+                    assert!(next <= p + 1e-12, "n {n}, trial {trial}, {rule:?} {mark:?}: {next} above {p}");
+                }
+            }
+        }
+    }
+
+    let parent = Record::Parent {
+        says: "some home stays warm".into(),
+        rule: Rule::Any,
+        parts: vec!["warm".into()],
+        correlation: Correlation::Correlated,
+        delivers: 0,
+    };
+    let tree = read(
+        &written(
+            "pnext",
+            &[
+                record("warm", "2026-09-01T09:00:00", "lead", claim()),
+                record("some", "2026-09-01T10:00:00", "lead", parent),
+                record("e", "2026-09-02T09:00:00", "lead", observed("mild", "runs", "100")),
+            ],
+        ),
+        None,
+    )
+    .expect("a tree");
+    let (believed, next) = (beliefs(&tree, &BTreeMap::new())["some"], next_cells(&tree)["some"]);
+    assert_eq!(believed.point, Some(leaf_belief(&tree)), "the parent's belief is its one part's");
+    let general = generality(warm(&tree).prior.p, &warm(&tree).evidence).mean();
+    assert_eq!(next, Interval::exact(general), "the parent's next cell is its one part's");
+    assert!(general < leaf_belief(&tree) - 0.2, "one mild home of two cells: {general} against {}", leaf_belief(&tree));
 }
 
 /// A tuned mark discounts the prediction it names and no other, from its own instant on, and only if its writer is

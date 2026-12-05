@@ -623,6 +623,11 @@ What changed upstream since the first version of this note:
   different questions, "is it true where we looked" and "will it hold where we look next", and both are needed.
 + *A parent reports the Fréchet interval; a point estimate only where correlations are marked.* The interval is what
   is known whatever the correlation, and a point would otherwise assume one.
++ *A parent's next cell is its rule over its parts' next cells.* A part's belief says the part is true where it was
+  tested. A parent that read only beliefs would be established for every system by one part that held on one system:
+  an "any" parent over parts tested on one family each read 1.000. So a parent reports two numbers, as a claim tested
+  directly does, and each is composed from the same number of its parts, with the same interval and the same marks.
+  The rules are monotone, so a parent generalizes no further than its parts do (a law test).
 + *Papers enter with an indirectness downgrade: their ratio moves one or two scale steps toward 1 when their scope
   differs.* A step of the coarse scale is the unit of evidence the project already uses, so the discount is written in
   it.

@@ -58,18 +58,19 @@ outputs they print, which the golden test runs against a scratch store. Partway 
 ```console
 $ dialectic show --store heat-pump
 read at 2026-09-16T09:00:00, trusting every writer
-claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
-few_real_days        0.429            about as likely as not  0.543      1/1    very low    0.400       low -imprecision
-saves_energy         0.632            about as likely as not  0.411      1/3    medium      0.300       high -indirectness
-trains_in_an_hour    0.400            about as likely as not  0.400      0/1    very low    0.300       low -imprecision
-worth_it             [0.000, 0.400]   -                       -          -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
+few_real_days        0.429            about as likely as not  0.543            1/1    very low    0.400       low -imprecision
+saves_energy         0.632            about as likely as not  0.411            1/3    medium      0.300       high -indirectness
+trains_in_an_hour    0.400            about as likely as not  0.400            0/1    very low    0.300       low -imprecision
+worth_it             [0.000, 0.400]   -                       [0.000, 0.400]   -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.300
 ```
 
 The energy claim started at 0.3. A registered prediction against a rival (a lower set point) and a study from another
 climate raised it to 0.632; a second prediction that the rival would also pass moved nothing. Its generality is lower
-than its belief, because only one of its three climates was tested. In the `cells` column, the first number counts the
+than its belief, because only one of its three climates was tested. A parent's next cell is its rule over its parts'
+next cells, so a parent stated generally is not established by a part that held in one place. In the `cells` column, the first number counts the
 tested cells and the second the cells of the claim's scope; cells declared one pool count once in both. `dialectic tests` lists the open predictions, most
 urgent first, and `dialectic score` prints each registrant's Brier score beside the base rate's. Each reading takes
 `--at`, so `show --at 2026-09-11` says what was believed before the study was cited, and `--untrusted assistant` reads
