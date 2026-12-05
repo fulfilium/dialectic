@@ -380,6 +380,10 @@ fn json(tree: &Tree) -> Vec<String> {
             format!("\"name\": {}", quoted(name)),
             format!("\"says\": {}", quoted(&claim.says)),
             format!("\"belief\": {}", interval(known[name])),
+            format!(
+                "\"likelihood\": {}",
+                known[name].point.map_or("null".to_owned(), |p| quoted(&Likelihood::of(p).to_string()))
+            ),
             format!("\"next_cell\": {}", interval(next_cells[name])),
             format!("\"confidence\": {}", quoted(&confidence(tree, name).to_string())),
             format!("\"usefulness\": {}", number(usefulness(tree, name))),
