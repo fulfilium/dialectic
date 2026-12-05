@@ -6,11 +6,11 @@
 //! writer thought it was in `at`, and who wrote it in `actor`, so no record has a field for its author. An entity is of
 //! one kind, the kind of its events: a claim (`Claimed`), a parent claim (`Composed`), a prediction (`Predicted` or
 //! `Recalled`, then `Settled`, `Counted` and `Tuned`), a reading (`Observed`), a paper (`Cited`), a run (`Launched`), a
-//! lineage of groups (`Chained`) or the goal (`Aimed`).
+//! lineage of groups (`Chained`), a pool of cells (`Pooled`) or the goal (`Aimed`).
 //!
 //! A prediction's `phase` only climbs: `registered` below `held`, `failed` and `counted`, which are incomparable, so the
 //! store refuses a second outcome and two outcomes written apart read as a conflict. A claim's cells and rivals, an
-//! entry's concerns and a lineage's groups are sets that only grow. Every other register takes the last write, and two writes that do not see
+//! entry's concerns, a lineage's groups and a pool's members are sets that only grow. Every other register takes the last write, and two writes that do not see
 //! each other are a conflict until a write that has seen both.
 //!
 //! The declared types have no real number, so a prior, a probability and a delivery are integers in thousandths (0.3 is
@@ -75,6 +75,7 @@ pub fn form() -> Form {
         ("Counted", vec![("phase", phase()), ("held", integer()), ("failed", integer()), ("concerns", concerns())]),
         ("Launched", vec![("group", text()), ("tests", Type::List(Box::new(Type::Reference))), ("command", text())]),
         ("Observed", [on(), vec![("ratio", ratio()), ("concerns", concerns())]].concat()),
+        ("Pooled", vec![("members", Type::List(Box::new(text())))]),
         (
             "Predicted",
             [
@@ -122,7 +123,7 @@ pub fn form() -> Form {
     ] {
         register(field, Poset::Discrete, false, field);
     }
-    for field in ["cells", "concerns", "groups", "rivals"] {
+    for field in ["cells", "concerns", "groups", "members", "rivals"] {
         register(field, Poset::Inclusion, true, field);
     }
     let covers = ["counted", "failed", "held"].map(|settled| ("registered".to_owned(), settled.to_owned())).to_vec();
@@ -285,6 +286,12 @@ pub enum Record {
         /// The groups. A group named by two lineages joins them (`reading::tree`).
         groups: Vec<String>,
     },
+    /// Cells that are one pool: samples of one system under one learner configuration, so that evidence on them is
+    /// one sample (`Pooled`). Writing it again under the same name adds cells.
+    Pool {
+        /// The cells. A cell named by two pools joins them (`reading::tree`).
+        cells: Vec<String>,
+    },
     /// A mark on a prediction: it was registered after its method was tuned on the cell it tests (`Tuned`).
     Tuning {
         /// What the forecaster had seen in the cell, and what it changed in response.
@@ -442,6 +449,7 @@ pub fn event(name: &str, at: Instant, actor: &str, record: &Record) -> Result<De
             ],
         ),
         Record::Lineage { groups } => ("Chained", vec![("groups", texts(groups))]),
+        Record::Pool { cells } => ("Pooled", vec![("members", texts(cells))]),
         Record::Tuning { reason } => ("Tuned", vec![("reason", Value::str(reason))]),
         Record::Goal { term } => ("Aimed", vec![("term", Value::str(print_term(term)))]),
     };

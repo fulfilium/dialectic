@@ -34,7 +34,8 @@ reading of the store at an instant. The design, its worked example and its sourc
 written by `--actor`: `claim`, `compose` (a claim made of others), `predict`, `recall` (a prediction registered before
 probabilities were asked for, with its outcome), `outcome`, `count` (an outcome read run by run), `observe` (a result
 read without a registered line), `paper`, `lineage` (groups of runs made one after another on one question, which count
-as one group), `tuned` (a mark on a prediction registered after its method was tuned on its cell, which moves its ratio
+as one group), `pool` (cells that are samples of one system under one learner configuration, which count as one
+cell), `tuned` (a mark on a prediction registered after its method was tuned on its cell, which moves its ratio
 one step toward 1), `run` and `goal`. A record that a reading of the store would refuse is not
 written: an unknown claim, a rival the claim does not name, a probability out of range, a second outcome. `dialectic`
 alone prints every command's flags.
@@ -68,7 +69,8 @@ goal at the expected deliveries: 0.300
 
 The energy claim started at 0.3. A registered prediction against a rival (a lower set point) and a study from another
 climate raised it to 0.632; a second prediction that the rival would also pass moved nothing. Its generality is lower
-than its belief, because only one of its three climates was tested. `dialectic tests` lists the open predictions, most
+than its belief, because only one of its three climates was tested. In the `cells` column, the first number counts the
+tested cells and the second the cells of the claim's scope; cells declared one pool count once in both. `dialectic tests` lists the open predictions, most
 urgent first, and `dialectic score` prints each registrant's Brier score beside the base rate's. Each reading takes
 `--at`, so `show --at 2026-09-11` says what was believed before the study was cited, and `--untrusted assistant` reads
 an agent's results as claims and prints the reading that trusts every writer where the two differ.

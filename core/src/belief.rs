@@ -1,11 +1,12 @@
 //! Belief: a prior updated by Bayes' rule in log-odds, each piece of evidence a likelihood ratio against a named rival
 //! (docs/design.typ, "Belief"). Bayes' rule lives here and nowhere else.
 //!
-//! Evidence from one unit counts once in each direction: within a unit and a cell, a claim takes the strongest ratio for
-//! it and the strongest against it. A unit is the runs of one group, or the runs of every group of a lineage, which
-//! were made one after another on one question. A claim's belief within its tested cells adds every cell's log ratio to
-//! the prior's log-odds. Its generality, the belief that it holds in the next cell of its scope, is
-//! the mean of a Beta distribution over cells.
+//! Evidence from one unit counts once in each direction: within a unit and a pool, a claim takes the strongest ratio
+//! for it and the strongest against it. A unit is the runs of one group, or the runs of every group of a lineage, which
+//! were made one after another on one question. A pool is one cell, or every cell of a declared pool, which are
+//! samples of one system under one learner configuration. A claim's belief within its tested pools adds every pool's
+//! log ratio to the prior's log-odds. Its generality, the belief that it holds in the next cell of its scope, is the
+//! mean of a Beta distribution over pools.
 
 use std::collections::BTreeMap;
 
@@ -69,22 +70,23 @@ pub fn ratio(evidence: &Evidence) -> Option<Ratio> {
     }
 }
 
-/// The log of each tested cell's combined ratio: per unit (a group, or a lineage of groups), the strongest log ratio for
-/// plus the strongest against.
-pub fn cell_log_ratios(evidence: &[Evidence]) -> BTreeMap<&str, f64> {
+/// The log of each tested pool's combined ratio: per unit (a group, or a lineage of groups), the strongest log ratio
+/// for plus the strongest against, over the evidence from every cell of the pool. A cell that no pool names is a pool of
+/// its own.
+pub fn pool_log_ratios(evidence: &[Evidence]) -> BTreeMap<&str, f64> {
     let mut units: BTreeMap<(&str, &str), (f64, f64)> = BTreeMap::new();
     for e in evidence {
         if let Some(r) = ratio(e) {
-            let (best_for, best_against) = units.entry((e.cell.as_str(), e.lineage.as_str())).or_insert((0.0, 0.0));
+            let (best_for, best_against) = units.entry((e.pool.as_str(), e.lineage.as_str())).or_insert((0.0, 0.0));
             *best_for = best_for.max(r.ln());
             *best_against = best_against.min(r.ln());
         }
     }
-    let mut cells: BTreeMap<&str, f64> = BTreeMap::new();
-    for ((cell, _), (best_for, best_against)) in units {
-        *cells.entry(cell).or_insert(0.0) += best_for + best_against;
+    let mut pools: BTreeMap<&str, f64> = BTreeMap::new();
+    for ((pool, _), (best_for, best_against)) in units {
+        *pools.entry(pool).or_insert(0.0) += best_for + best_against;
     }
-    cells
+    pools
 }
 
 /// The probability after adding `log_ratio` to the log-odds of `prior`.
@@ -93,12 +95,12 @@ pub fn posterior(prior: f64, log_ratio: f64) -> f64 {
     1.0 / (1.0 + (-log_odds).exp())
 }
 
-/// The probability that a claim with this prior and evidence holds in the cells it was tested in.
+/// The probability that a claim with this prior and evidence holds in the pools it was tested in.
 pub fn belief(prior: f64, evidence: &[Evidence]) -> f64 {
-    posterior(prior, cell_log_ratios(evidence).values().sum())
+    posterior(prior, pool_log_ratios(evidence).values().sum())
 }
 
-/// A Beta distribution over the share of a scope's cells in which a claim holds.
+/// A Beta distribution over the share of a scope's pools in which a claim holds.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Beta {
     /// The weight of holding.
@@ -113,18 +115,18 @@ impl Beta {
         self.a / (self.a + self.b)
     }
 
-    /// The concentration: how many cells' worth of evidence it holds, the prior's two included.
+    /// The concentration: how many pools' worth of evidence it holds, the prior's two included.
     pub fn weight(self) -> f64 {
         self.a + self.b
     }
 }
 
-/// The Beta over cells: it starts at the prior with the weight of two cells, Beta(2 prior, 2 (1 - prior)), and each
-/// informative cell adds its own belief as a fractional success. A cell whose evidence nets to a ratio of 1 adds
+/// The Beta over pools: it starts at the prior with the weight of two pools, Beta(2 prior, 2 (1 - prior)), and each
+/// informative pool adds its own belief as a fractional success. A pool whose evidence nets to a ratio of 1 adds
 /// nothing.
 pub fn generality(prior: f64, evidence: &[Evidence]) -> Beta {
     let beliefs: Vec<f64> =
-        cell_log_ratios(evidence).values().filter(|r| **r != 0.0).map(|r| posterior(prior, *r)).collect();
+        pool_log_ratios(evidence).values().filter(|r| **r != 0.0).map(|r| posterior(prior, *r)).collect();
     Beta {
         a: 2.0 * prior + beliefs.iter().sum::<f64>(),
         b: 2.0 * (1.0 - prior) + beliefs.iter().map(|p| 1.0 - p).sum::<f64>(),

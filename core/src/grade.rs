@@ -3,12 +3,12 @@
 //!
 //! The rating starts high when a pre-registered prediction rests on four or more independent units, and low otherwise
 //! (exploratory or post-hoc reads, single runs, papers). Each concern found lowers it one level, however many pieces of
-//! evidence show it; an effect of a ratio of 100 or more in one cell raises it one level.
+//! evidence show it; an effect of a ratio of 100 or more in one pool of cells raises it one level.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::belief::{cell_log_ratios, ratio};
+use crate::belief::{pool_log_ratios, ratio};
 use crate::record::{Concern, Kind, Leaf, Scope, Source, Tree, Tuning};
 use crate::scale::{Confidence, RATIOS};
 
@@ -119,7 +119,7 @@ pub fn grade(leaf: &Leaf) -> Grade {
     }
     let directions: BTreeSet<bool> =
         read.iter().filter_map(|e| ratio(e).map(|r| r.ln())).filter(|ln| *ln != 0.0).map(|ln| ln > 0.0).collect();
-    let cells = cell_log_ratios(&leaf.evidence);
+    let pools = pool_log_ratios(&leaf.evidence);
 
     let mut downgrades = Vec::new();
     if read.iter().any(|e| e.concerns.contains(&Concern::Asymmetric)) {
@@ -145,7 +145,7 @@ pub fn grade(leaf: &Leaf) -> Grade {
     }
 
     let large = RATIOS[RATIOS.len() - 1].ln();
-    let upgrades = if cells.values().any(|r| r.abs() >= large - 1e-9) { vec![Upgrade::LargeEffect] } else { vec![] };
+    let upgrades = if pools.values().any(|r| r.abs() >= large - 1e-9) { vec![Upgrade::LargeEffect] } else { vec![] };
     Grade { start, downgrades, upgrades }
 }
 

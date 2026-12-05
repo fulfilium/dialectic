@@ -20,6 +20,8 @@ pub struct Tree {
     pub delivers: BTreeMap<String, f64>,
     /// The lineages that two or more groups share at the instant read, each with the names it was declared under.
     pub lineages: Vec<Lineage>,
+    /// The pools that two or more cells share at the instant read, each with the names it was declared under.
+    pub pools: Vec<Pool>,
     /// The goal, if one is written: a Prodrome term whose `Ref(name)` leaves read each claim's expected delivery.
     pub goal: Option<Term>,
 }
@@ -40,6 +42,29 @@ impl Lineage {
     pub fn representative(&self) -> &str {
         self.groups.first().expect("a lineage has groups")
     }
+}
+
+/// Cells declared to be one pool: samples of one system under one learner configuration, such as members drawn from one
+/// generator and run with one method, so that evidence on them is one sample and not one per cell.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pool {
+    /// The names it was declared under: one, or several that a shared cell joined.
+    pub names: BTreeSet<String>,
+    /// Its cells, two or more.
+    pub cells: BTreeSet<String>,
+}
+
+impl Pool {
+    /// The name its evidence counts under: the least of its cells, so that no pool shares a name with a cell outside
+    /// it.
+    pub fn representative(&self) -> &str {
+        self.cells.first().expect("a pool has cells")
+    }
+}
+
+/// The pool a cell counts in: the pool's representative, and the cell itself where no pool names it.
+pub fn pool_of<'a>(pools: &'a [Pool], cell: &'a str) -> &'a str {
+    pools.iter().find(|p| p.cells.contains(cell)).map_or(cell, Pool::representative)
 }
 
 /// A statement, and what its belief is computed from.
@@ -123,10 +148,13 @@ pub struct Evidence {
     pub at: Instant,
     /// The cell of the claim's scope it was measured in, or the cell it is read into for a paper.
     pub cell: String,
+    /// The pool of its cell, named by the pool's least cell, and the cell itself where no pool names it. Evidence from
+    /// one pool counts as one sample of one system.
+    pub pool: String,
     /// The runs it reads.
     pub group: String,
-    /// The unit it counts in: the lineage of its group, named by the lineage's least group, and the group itself where
-    /// no lineage names it. Evidence from one unit counts once in each direction.
+    /// The lineage of its group, named by the lineage's least group, and the group itself where no lineage names it.
+    /// Evidence from one lineage in one pool counts once in each direction.
     pub lineage: String,
     /// The independent units it rests on: seeds, with learners that share data counted as one.
     pub units: u32,
