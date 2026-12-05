@@ -2,26 +2,26 @@
 //! computes (docs/design.typ).
 //!
 //! - `init DIR` begins a store.
-//! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `tuned`, `observe`, `paper`, `lineage`, `run` and
+//! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `tuned`, `observe`, `paper`, `lineage`, `pool`, `run` and
 //!   `goal` each append one event under `--actor`, dated `--at` (the clock when it is absent), and print the new
 //!   object's name. A record that a reading of the store would refuse is not written.
-//! - `show` prints each claim's belief, likelihood word, generality to the next cell, tested cells, confidence and
-//!   usefulness, then the goal as a Prodrome term and its value, then each lineage that the reading counts as one unit
-//!   of evidence; `tests` prints each open prediction with its price,
+//! - `show` prints each claim's belief, likelihood word, generality to the next pool of cells, tested pools over the
+//!   pools of its scope, confidence and usefulness, then the goal as a Prodrome term and its value, then each lineage of
+//!   groups and each pool of cells that the reading counts as one unit of evidence; `tests` prints each open prediction with its price,
 //!   most urgent first; `score` prints the Brier score of each registrant's stated predictions, beside the base rate's.
 //!   Each reads the store at `--at` (every write when it is absent). With `--untrusted ACTOR`, it reads that actor's
 //!   results as claims, and after the confirmed reading prints the lines of the reading that trusts every writer where
 //!   the two differ.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::ExitCode;
 
-use dialectic::belief::{belief, cell_log_ratios, generality, movement};
+use dialectic::belief::{belief, generality, movement, pool_log_ratios};
 use dialectic::bounds::beliefs;
 use dialectic::grade::{confidence, grade};
 use dialectic::reading::tree;
-use dialectic::record::{Concern, Correlation, Forecast, Kind, Outcome, Rule, Scope, Source, Tree};
+use dialectic::record::{Concern, Correlation, Forecast, Kind, Leaf, Outcome, Rule, Scope, Source, Tree, pool_of};
 use dialectic::scale::{Likelihood, Step};
 use dialectic::schema::{On, Record, Verdict, event};
 use dialectic::score::{base_rate, brier, scored};
@@ -46,6 +46,7 @@ const USAGE: &str = "usage:
   dialectic paper NAME --claim CLAIM --cell CELL --group GROUP [--seeds K] --ratio R --scope same|near|far
             [--concern ...] WRITE
   dialectic lineage NAME --group GROUP... WRITE
+  dialectic pool NAME --cell CELL... WRITE
   dialectic run NAME --group GROUP --test PREDICTION... --command TEXT WRITE
   dialectic goal NAME --rule all|any --part CLAIM... [--p P] WRITE
   dialectic show|tests|score --store DIR [--at INSTANT] [--untrusted ACTOR...]
@@ -209,6 +210,7 @@ fn record(command: &str, args: &mut Args, dag: &store::History) -> Result<Record
         },
         "tuned" => Record::Tuning { reason: args.need("why")? },
         "lineage" => Record::Lineage { groups: args.many("group") },
+        "pool" => Record::Pool { cells: args.many("cell") },
         "observe" => Record::Reading { on: on(args)?, ratio: ratio(&args.need("ratio")?)?, concerns: concerns(args)? },
         "paper" => Record::Paper {
             on: on(args)?,
@@ -272,7 +274,7 @@ fn show(tree: &Tree) -> Vec<String> {
         let (next, cells, notes) = match &claim.kind {
             Kind::Leaf(leaf) => (
                 format!("{:.3}", generality(leaf.prior.p, &leaf.evidence).mean()),
-                format!("{}/{}", cell_log_ratios(&leaf.evidence).len(), leaf.cells.len()),
+                format!("{}/{}", pool_log_ratios(&leaf.evidence).len(), scope_pools(tree, leaf)),
                 grade(leaf).to_string(),
             ),
             Kind::Parent(parent) => {
@@ -309,7 +311,17 @@ fn show(tree: &Tree) -> Vec<String> {
         let groups: Vec<&str> = lineage.groups.iter().map(String::as_str).collect();
         lines.push(format!("lineage {}: {}", names.join(", "), groups.join(", ")));
     }
+    for pool in &tree.pools {
+        let names: Vec<&str> = pool.names.iter().map(String::as_str).collect();
+        let cells: Vec<&str> = pool.cells.iter().map(String::as_str).collect();
+        lines.push(format!("pool {}: {}", names.join(", "), cells.join(", ")));
+    }
     lines
+}
+
+/// The number of pools in a claim's scope: its cells, with the cells of one pool counted once.
+fn scope_pools(tree: &Tree, leaf: &Leaf) -> usize {
+    leaf.cells.iter().map(|c| pool_of(&tree.pools, c)).collect::<BTreeSet<_>>().len()
 }
 
 fn tests(tree: &Tree) -> Vec<String> {

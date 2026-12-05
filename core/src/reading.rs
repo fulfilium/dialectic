@@ -23,8 +23,8 @@ use prodrome_term::term::{Term, TermF};
 
 use crate::bounds::beliefs;
 use crate::record::{
-    Claim, Concern, Correlation, Evidence, Forecast, Kind, Leaf, Lineage, Outcome, Parent, Prediction, Prior, Rule,
-    Scope, Source, Tree, Tuning,
+    Claim, Concern, Correlation, Evidence, Forecast, Kind, Leaf, Lineage, Outcome, Parent, Pool, Prediction, Prior,
+    Rule, Scope, Source, Tree, Tuning, pool_of,
 };
 use crate::scale::Step;
 use crate::schema::declaration;
@@ -154,6 +154,7 @@ enum Built {
     Claim(Claim, BTreeSet<String>, f64),
     Evidence { claim: String, rival: Option<String>, evidence: Evidence },
     Lineage(BTreeSet<String>),
+    Pool(BTreeSet<String>),
     Goal(Term),
     Nothing,
 }
@@ -168,6 +169,7 @@ enum Entry {
     Paper,
     Run,
     Lineage,
+    Pool,
     Goal,
 }
 
@@ -180,6 +182,7 @@ fn entry(constructor: &str) -> Entry {
         "Cited" => Entry::Paper,
         "Launched" => Entry::Run,
         "Chained" => Entry::Lineage,
+        "Pooled" => Entry::Pool,
         "Aimed" => Entry::Goal,
         other => unreachable!("the schema has no event {other}"),
     }
@@ -195,29 +198,29 @@ impl fmt::Display for Entry {
             Entry::Paper => "paper",
             Entry::Run => "run",
             Entry::Lineage => "lineage",
+            Entry::Pool => "pool",
             Entry::Goal => "goal",
         })
     }
 }
 
-/// The lineages that declarations make: each declaration's groups, joined with every lineage that shares a group with
-/// them, so that the result does not depend on the order of the declarations. A lineage of one group changes nothing
-/// and is left out.
-fn join(declared: Vec<(String, BTreeSet<String>)>) -> Vec<Lineage> {
-    let mut joined: Vec<Lineage> = Vec::new();
-    for (name, groups) in declared {
-        let (sharing, apart): (Vec<Lineage>, Vec<Lineage>) =
-            joined.into_iter().partition(|l| !l.groups.is_disjoint(&groups));
-        let mut lineage = Lineage { names: BTreeSet::from([name]), groups };
-        for shared in sharing {
-            lineage.names.extend(shared.names);
-            lineage.groups.extend(shared.groups);
+/// The sets that declarations make: each declaration's members, joined with every set that shares a member with them,
+/// so that the result does not depend on the order of the declarations. Each result holds the names it was declared
+/// under and its members, and a set of one member changes nothing and is left out. The least member comes first.
+fn join(declared: Vec<(String, BTreeSet<String>)>) -> Vec<(BTreeSet<String>, BTreeSet<String>)> {
+    let mut joined: Vec<(BTreeSet<String>, BTreeSet<String>)> = Vec::new();
+    for (name, members) in declared {
+        let (sharing, apart): (Vec<_>, Vec<_>) = joined.into_iter().partition(|(_, m)| !m.is_disjoint(&members));
+        let mut set = (BTreeSet::from([name]), members);
+        for (shared_names, shared_members) in sharing {
+            set.0.extend(shared_names);
+            set.1.extend(shared_members);
         }
         joined = apart;
-        joined.push(lineage);
+        joined.push(set);
     }
-    joined.retain(|l| l.groups.len() >= 2);
-    joined.sort_by(|a, b| a.representative().cmp(b.representative()));
+    joined.retain(|(_, members)| members.len() >= 2);
+    joined.sort_by(|a, b| a.1.first().cmp(&b.1.first()));
     joined
 }
 
@@ -229,7 +232,7 @@ fn join(declared: Vec<(String, BTreeSet<String>)>) -> Vec<Lineage> {
 /// out of range; a leaf with no cells; a prediction registered twice, whose phase its event may not write, or marked tuned with no registration read; an
 /// outcome over runs without stated probabilities; evidence on a claim that is not a leaf, or a rival the claim does
 /// not name; a run that names an object which is not a registration in its group; parts that name an unknown claim or
-/// loop; a lineage with no groups; two goals; a goal that names an unknown claim, one that delivers nothing, or one
+/// loop; a lineage with no groups; a pool with no cells; two goals; a goal that names an unknown claim, one that delivers nothing, or one
 /// whose belief is only an interval; a register in conflict.
 pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Declared>) -> Result<Tree, Error> {
     let nodes = dag.nodes().map_err(|e| Error(e.to_string()))?;
@@ -239,6 +242,7 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
     let mut delivery = BTreeMap::new();
     let mut evidence = Vec::new();
     let mut declared = Vec::new();
+    let mut pooled = Vec::new();
     let mut goals = Vec::new();
     let mut latest = None;
     for (key, stream) in folded.entities() {
@@ -266,17 +270,21 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
             }
             Built::Evidence { claim, rival, evidence: e } => evidence.push((claim, rival, e)),
             Built::Lineage(groups) => declared.push((name.to_owned(), groups)),
+            Built::Pool(cells) => pooled.push((name.to_owned(), cells)),
             Built::Goal(term) => goals.push((name.to_owned(), term)),
             Built::Nothing => {}
         }
     }
-    // Each piece of evidence arrives counting in its own group; the lineages that group into units are known only now.
-    let lineages = join(declared);
+    // Each piece of evidence arrives counting in its own group and cell; the lineages and pools that group them into
+    // units are known only now.
+    let lineages: Vec<Lineage> = join(declared).into_iter().map(|(names, groups)| Lineage { names, groups }).collect();
+    let pools: Vec<Pool> = join(pooled).into_iter().map(|(names, cells)| Pool { names, cells }).collect();
     for (claim, rival, mut e) in evidence {
         e.lineage = lineages
             .iter()
             .find(|l| l.groups.contains(&e.group))
             .map_or_else(|| e.group.clone(), |l| l.representative().to_owned());
+        e.pool = pool_of(&pools, &e.cell).to_owned();
         let Some(Claim { kind: Kind::Leaf(leaf), .. }) = claims.get_mut(&claim) else {
             return fail(format!("{}: it bears on {claim}, which is not a claim tested directly", e.id));
         };
@@ -291,7 +299,7 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
         [(name, term)] => (goal(name, term, &claims, &delivery)?, Some(term.clone())),
         [(a, _), (b, _), ..] => return fail(format!("{a} and {b} are both goals; a store has one")),
     };
-    let tree = Tree { at: at.or(latest).unwrap_or(Instant::MIN), claims, delivers, lineages, goal };
+    let tree = Tree { at: at.or(latest).unwrap_or(Instant::MIN), claims, delivers, lineages, pools, goal };
     let known = beliefs(&tree, &BTreeMap::new());
     if let Some(name) = tree.delivers.keys().find(|name| known[*name].point.is_none()) {
         return fail(format!(
@@ -374,6 +382,7 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
                     id: name.to_owned(),
                     at: Entity::latest(&entity.reading("ratio")),
                     cell: entity.text("cell")?,
+                    pool: entity.text("cell")?,
                     group: group.clone(),
                     lineage: group,
                     units: entity.seeds()?,
@@ -411,6 +420,13 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
                 return fail(format!("{name}: a lineage needs groups"));
             }
             Built::Lineage(groups)
+        }
+        Entry::Pool => {
+            let cells = entity.set("members");
+            if cells.is_empty() {
+                return fail(format!("{name}: a pool needs cells"));
+            }
+            Built::Pool(cells)
         }
         Entry::Goal => {
             let text = entity.text("term")?;
@@ -528,6 +544,7 @@ fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
                 _ => Entity::latest(&reached),
             },
             cell: text("cell"),
+            pool: text("cell"),
             group: text("group"),
             lineage: text("group"),
             units,

@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use dialectic::belief::{belief, cell_log_ratios, generality, movement, ratio};
+use dialectic::belief::{belief, generality, movement, pool_log_ratios, ratio};
 use dialectic::bounds::{Interval, frechet, point};
 use dialectic::grade::grade;
 use dialectic::record::{Correlation, Evidence, Forecast, Kind, Outcome, Prediction, Rule, Source, Tree, Tuning};
@@ -27,6 +27,7 @@ fn reading(id: &str, cell: &str, group: &str, r: &str) -> Evidence {
         id: id.into(),
         at: at(),
         cell: cell.into(),
+        pool: cell.into(),
         group: group.into(),
         lineage: group.into(),
         units: 1,
@@ -304,13 +305,56 @@ fn a_lineage_never_counts_a_direction_for_more_than_its_groups_do_apart() {
         for (side, keep) in [("for", (|ln: f64| ln >= 0.0) as fn(f64) -> bool), ("against", |ln: f64| ln <= 0.0)] {
             let only = |all: &[Evidence]| -> BTreeMap<String, f64> {
                 let kept: Vec<Evidence> = all.iter().filter(|e| keep(ratio(e).expect("read").ln())).cloned().collect();
-                cell_log_ratios(&kept).into_iter().map(|(cell, ln)| (cell.to_owned(), ln)).collect()
+                pool_log_ratios(&kept).into_iter().map(|(cell, ln)| (cell.to_owned(), ln)).collect()
             };
             let (apart, together) = (only(&evidence), only(&joined));
             for (cell, ln) in &together {
                 let separate = apart[cell];
                 let fewer = if side == "for" { *ln <= separate + 1e-12 } else { *ln >= separate - 1e-12 };
                 assert!(fewer, "trial {trial}, {side}, {cell}: a lineage counts {ln}, the groups apart {separate}");
+            }
+        }
+    }
+}
+
+/// Counting several cells as one pool never counts a direction for more than the cells do apart: within each pool of a
+/// random assignment, the evidence for a claim is at most the sum of its cells' strongest, and the evidence against
+/// likewise. The guard is against a pool that adds evidence where it should merge it.
+#[test]
+fn a_pool_never_counts_a_direction_for_more_than_its_cells_do_apart() {
+    let mut rng = Xorshift(0x2545f4914f6cdd1d);
+    for trial in 0..3000 {
+        let cells = 1 + (rng.next() * 5.0) as usize;
+        let evidence: Vec<Evidence> = (0..1 + (rng.next() * 8.0) as usize)
+            .map(|k| {
+                let label = LABELS[(rng.next() * LABELS.len() as f64) as usize];
+                let cell = format!("c{}", (rng.next() * cells as f64) as usize);
+                reading(&format!("e{k}"), &cell, ["g0", "g1"][(rng.next() * 2.0) as usize], label)
+            })
+            .collect();
+        // A random assignment of the cells to pools, named by the least cell of each, as the reading names them.
+        let pool_of: Vec<usize> = (0..cells).map(|_| (rng.next() * cells as f64) as usize).collect();
+        let least = |c: usize| (0..cells).filter(|h| pool_of[*h] == pool_of[c]).min().expect("c itself");
+        let pooled: Vec<Evidence> = evidence
+            .iter()
+            .map(|e| {
+                let c: usize = e.cell[1..].parse().expect("a cell index");
+                Evidence { pool: format!("c{}", least(c)), ..e.clone() }
+            })
+            .collect();
+        for (side, keep) in [("for", (|ln: f64| ln >= 0.0) as fn(f64) -> bool), ("against", |ln: f64| ln <= 0.0)] {
+            let only = |all: &[Evidence]| -> BTreeMap<String, f64> {
+                let kept: Vec<Evidence> = all.iter().filter(|e| keep(ratio(e).expect("read").ln())).cloned().collect();
+                pool_log_ratios(&kept).into_iter().map(|(pool, ln)| (pool.to_owned(), ln)).collect()
+            };
+            let (apart, together) = (only(&evidence), only(&pooled));
+            for (pool, ln) in &together {
+                let separate: f64 = (0..cells)
+                    .filter(|c| format!("c{}", least(*c)) == *pool)
+                    .filter_map(|c| apart.get(&format!("c{c}")))
+                    .sum();
+                let fewer = if side == "for" { *ln <= separate + 1e-12 } else { *ln >= separate - 1e-12 };
+                assert!(fewer, "trial {trial}, {side}, {pool}: a pool counts {ln}, the cells apart {separate}");
             }
         }
     }
@@ -363,6 +407,10 @@ fn observed(cell: &str, group: &str, ratio: &str) -> Record {
 
 fn lineage(groups: &[&str]) -> Record {
     Record::Lineage { groups: groups.iter().map(|g| (*g).to_owned()).collect() }
+}
+
+fn pool(cells: &[&str]) -> Record {
+    Record::Pool { cells: cells.iter().map(|c| (*c).to_owned()).collect() }
 }
 
 fn warm(tree: &Tree) -> &dialectic::Leaf {
@@ -465,6 +513,83 @@ fn lineages_join_through_a_shared_group_and_belong_to_their_instant() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A pool that holds one cell, or cells that no evidence names, changes no belief, generality or rating. A pool of one
+/// cell is not shown.
+#[test]
+fn a_pool_of_one_cell_changes_nothing() {
+    let base = || {
+        vec![
+            record("warm", "2026-09-01T09:00:00", "lead", claim()),
+            record("a", "2026-09-02T09:00:00", "lead", observed("mild", "g1", "5")),
+            record("b", "2026-09-02T09:05:00", "lead", observed("mild", "g2", "1/2")),
+            record("c", "2026-09-02T09:10:00", "lead", observed("cold", "g3", "20")),
+        ]
+    };
+    let without = read(&written("pone", &base()), None).expect("a tree");
+    let cases = [
+        ("one cell with evidence", pool(&["cold"]), 0),
+        ("a cell with no evidence", pool(&["nowhere"]), 0),
+        ("cells with no evidence", pool(&["nowhere", "never"]), 1),
+    ];
+    for (case, declared, shown) in cases {
+        let mut records = base();
+        records.push(record("family", "2026-09-03T09:00:00", "lead", declared));
+        let with = read(&written("pone", &records), None).expect("a tree");
+        let (a, b) = (warm(&without), warm(&with));
+        assert_eq!(belief(a.prior.p, &a.evidence), belief(b.prior.p, &b.evidence), "{case}: belief");
+        assert_eq!(generality(a.prior.p, &a.evidence), generality(b.prior.p, &b.evidence), "{case}: generality");
+        assert_eq!(grade(a), grade(b), "{case}: rating");
+        assert_eq!(with.pools.len(), shown, "{case}: the pools shown");
+    }
+}
+
+/// Pools join through a shared cell, whatever the order they were declared in, and a reading at an instant before a
+/// declaration does not see it. Twenty cells read by one group, each agreeing, count as one sample when they are
+/// declared one pool, and as twenty when they are not (the over-count that pools answer). A pool is one cell where the
+/// scope's cells are counted.
+#[test]
+fn pools_join_through_a_shared_cell_and_belong_to_their_instant() {
+    let cells: Vec<String> = (0..20).map(|k| format!("c{k:02}")).collect();
+    let history = |declarations: Vec<(String, &'static str, &'static str, Record)>| {
+        let mut records = vec![record("warm", "2026-09-01T09:00:00", "lead", claim())];
+        for (k, cell) in cells.iter().enumerate() {
+            records.push(record(&format!("e{k:02}"), "2026-09-02T09:00:00", "lead", observed(cell, "family", "2")));
+        }
+        records.extend(declarations);
+        written("pjoin", &records)
+    };
+    let names = |range: std::ops::Range<usize>| cells[range].iter().map(String::as_str).collect::<Vec<_>>();
+    let first = record("first", "2026-09-03T09:00:00", "lead", pool(&names(0..10)));
+    let second = record("second", "2026-09-03T10:00:00", "lead", pool(&names(9..20)));
+
+    let apart = read(&history(vec![]), None).expect("a tree");
+    let forward = read(&history(vec![first.clone(), second.clone()]), None).expect("a tree");
+    let backward = read(&history(vec![second.clone(), first.clone()]), None).expect("a tree");
+    assert_eq!(forward.pools, backward.pools, "the order of the declarations changed the pools");
+    assert_eq!(forward.pools.len(), 1, "c09 is in both, so the two pools are one");
+    assert_eq!(forward.pools[0].cells.len(), 20, "the joined pool holds every cell");
+    assert_eq!(forward.pools[0].names.len(), 2, "the joined pool keeps both names");
+    assert_eq!(pool_log_ratios(&warm(&forward).evidence).len(), 1, "one pool is one tested cell");
+    let prior = warm(&apart).prior.p;
+    let one_ratio_of_2 = 2.0 * prior / (1.0 - prior);
+    assert!((leaf_belief(&forward) - one_ratio_of_2 / (1.0 + one_ratio_of_2)).abs() < 1e-12, "one pool is one ratio");
+    assert!(leaf_belief(&apart) > 0.999, "twenty cells that agree count as twenty: {}", leaf_belief(&apart));
+
+    let dag = history(vec![first, second]);
+    let before = read(&dag, Some("2026-09-03T08:00:00")).expect("a tree");
+    assert_eq!(leaf_belief(&before), leaf_belief(&apart), "a reading before both declarations sees none");
+    assert!(before.pools.is_empty());
+    let between = read(&dag, Some("2026-09-03T09:30:00")).expect("a tree");
+    assert_eq!(between.pools.len(), 1);
+    assert_eq!(between.pools[0].cells.len(), 10, "a reading between them sees the first alone");
+    assert!(leaf_belief(&between) > leaf_belief(&forward), "the second half counts apart until it is declared");
+
+    let (dir, s) = scratch("pempty");
+    append(&s, "warm", "2026-09-01T09:00:00", "lead", &claim()).expect("a claim");
+    assert!(append(&s, "none", "2026-09-02T09:00:00", "lead", &pool(&[])).is_err(), "no cells: written");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A tuned mark discounts the prediction it names and no other, from its own instant on, and only if its writer is
 /// trusted; the store does not write a mark that names no registered prediction, or that is dated before the
 /// registration. The rating takes one downgrade for the marks.
@@ -538,7 +663,7 @@ fn the_schema_keeps_every_event_stores_were_written_at() {
     }
     let name = dialectic::schema::declaration().name().as_str().to_owned();
     assert_eq!(
-        name, "f9db63aaeb4cc9e065cce7bd756cc79760f11dceae32bcedf5bef928aa21daf6",
+        name, "9a8a85757d18b38c6a624e49de936df20f3c85380c8b9e33f966dcec41dcff23",
         "the schema's text changed; the old events must still be in it"
     );
 }

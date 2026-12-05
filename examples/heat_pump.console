@@ -197,3 +197,48 @@ worth_it             [0.265, 0.600]   -                       -          -      
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.420
 lineage cold-fixes: cold-1, cold-2, cold-3
+
+# Four simulated houses, drawn by one generator and run with one controller. A claim about any house the generator
+# draws has the four houses as its scope. One group of runs read them, and each house reads a ratio of 5. Each house
+# is a cell of its own, so four cells count: the readings multiply to 625, and the claim is at 0.996.
+$ dialectic claim any_house --store heat-pump --actor lead --at 2026-10-12T09:00:00 \
+    --says "the learned controller saves energy in any house the generator draws" \
+    --prior 0.3 --why "the generator's houses differ only in their size and insulation" \
+    --cell house-1 --cell house-2 --cell house-3 --cell house-4 --rival "the savings come from a lower set point"
+$ dialectic observe house-1 --store heat-pump --actor engineer --at 2026-10-13T09:00:00 \
+    --claim any_house --cell house-1 --group houses --seeds 4 --ratio 5
+$ dialectic observe house-2 --store heat-pump --actor engineer --at 2026-10-13T09:05:00 \
+    --claim any_house --cell house-2 --group houses --seeds 4 --ratio 5
+$ dialectic observe house-3 --store heat-pump --actor engineer --at 2026-10-13T09:10:00 \
+    --claim any_house --cell house-3 --group houses --seeds 4 --ratio 5
+$ dialectic observe house-4 --store heat-pump --actor engineer --at 2026-10-13T09:15:00 \
+    --claim any_house --cell house-4 --group houses --seeds 4 --ratio 5
+$ dialectic show --store heat-pump
+read at 2026-10-13T09:15:00, trusting every writer
+claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
+any_house            0.996            virtually certain       0.555      4/4    low         0.000       low
+few_real_days        0.600            about as likely as not  0.600      1/1    low         0.700       high -inconsistency -tuned
+saves_energy         0.896            likely                  0.478      2/3    medium      0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523      1/1    high        0.420       high
+worth_it             [0.265, 0.600]   -                       -          -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
+goal at the expected deliveries: 0.420
+lineage cold-fixes: cold-1, cold-2, cold-3
+
+# The four houses are one pool: samples of one system, the generator's houses, under one learner configuration. A pool
+# counts as one cell, as a lineage counts as one group, so the four readings are one ratio of 5, and the scope is one
+# pool. The belief falls from 0.996 to 0.682. `show` lists the pool under the lineage.
+$ dialectic pool generator --store heat-pump --actor lead --at 2026-10-14T09:00:00 \
+    --cell house-1 --cell house-2 --cell house-3 --cell house-4
+$ dialectic show --store heat-pump
+read at 2026-10-14T09:00:00, trusting every writer
+claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
+any_house            0.682            likely                  0.427      1/1    low         0.000       low
+few_real_days        0.600            about as likely as not  0.600      1/1    low         0.700       high -inconsistency -tuned
+saves_energy         0.896            likely                  0.478      2/3    medium      0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523      1/1    high        0.420       high
+worth_it             [0.265, 0.600]   -                       -          -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
+goal at the expected deliveries: 0.420
+lineage cold-fixes: cold-1, cold-2, cold-3
+pool generator: house-1, house-2, house-3, house-4

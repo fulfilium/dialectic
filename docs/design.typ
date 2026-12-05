@@ -58,10 +58,12 @@ specification) and quality (comfort and energy).
     data), the experiment, and the SHA-256 of each output. Outputs live outside the store, named by hash.],
   [Lineage], [Groups of runs made one after another on one question, each informed by the last, which count as one
     unit of evidence.],
+  [Pool], [Cells that are samples of one system under one learner configuration, such as members drawn from one
+    generator, which count as one cell.],
 )
 
 Every kind is kept in a Prodrome store from the first record, and each record is written by one command. The section
-"Records in a store" says how. Today the store holds the question's goal, claims, predictions, readings, papers, lineages and
+"Records in a store" says how. Today the store holds the question's goal, claims, predictions, readings, papers, lineages, pools and
 runs (a run with its group, the predictions it tests and its command); experiments, commits, machines and outputs are
 not records yet. Content is Typst, and because the project and its agents write it, a document may use Typst's HTML
 export: a run's video beside the number it backs, or an interactive plot.
@@ -176,6 +178,36 @@ to hide them. The usual case, follow-ups that all agree, only loses evidence by 
 worked example, three follow-ups of ratio 5 in the cold climate read 125 and put the energy claim at 0.995; declared a
 lineage, they read 5, and the claim is at 0.896.
 
+*A pool* (`dialectic pool NAME --cell C --cell D …`, the event `Pooled`) answers the same over-count along the other
+axis. A claim is tested cell by cell, and a team may register one forecast for each member of a family: eight houses
+drawn from one generator, run with one specification and one learner. Each member is a cell of its own, so a lineage
+cannot merge them, and eight correlated outcomes would count as eight independent trials. A pool says that these cells
+are samples of one system under one learner configuration, so evidence on them is one sample. A unit of evidence is
+then the evidence of one lineage in one pool: a claim takes the strongest ratio for it and the strongest against it
+among that evidence, and adds one log ratio per pool, as it adds one per cell where no pool is declared. A cell that no
+pool names is its own pool, so a store with no pool reads as before. The pool is also the counting unit for the
+next-cell generality, because its members are one system: a pool is one trial of "it holds here" in the Beta, and a
+claim's scope counts a pool once. The rules are those of a lineage, applied to cells:
+
+- *Pools join.* Writing `pool` again under the same name adds cells, because a pool's cells are a set that only grows.
+  A cell that two pools name makes them one pool, whatever the order of the declarations, and the joined pool keeps
+  both names. The reasons are those given for lineages: a reading never fails over a pool, and it errs toward counting
+  less. `show` lists each pool with its cells.
+- *A pool belongs to its instant.* A reading at an instant before the declaration counts the cells apart.
+- *An untrusted writer's pool is a claim.* A pool can move a belief, so a reader that does not trust its writer reads
+  the cells apart.
+- *A pool of one cell, or of cells that no evidence names, changes nothing*, and a pool of one cell is not shown.
+  Pooling cells never changes GRADE's count of units for the imprecision downgrade, which already counts once per
+  lineage whatever the number of cells it read.
+
+Like a lineage, a pool never counts a direction for more than its cells do apart: within a pool, the evidence for the
+claim is at most the sum of the cells' strongest, and the evidence against is too (a law test checks it). The two
+directions together can grow, for the reason given for lineages: a pool counts a failure once. So a pool is declared
+over cells that are samples of one system, and not over a failing cell to hide it. In the worked example, four
+simulated houses read by one group, each at a ratio of 5, put the claim about any house the generator draws at 0.996;
+declared one pool, they read 5 and the claim is at 0.682. The `cells` column of `show` then reads the tested pools over
+the pools of the claim's scope: 1/1, where it read 4/4.
+
 *A tuned mark* (`dialectic tuned NAME --why TEXT`, the event `Tuned`) says that a prediction was registered after the
 method was tuned on the cell it tests. It is its own event, written after the fact by anyone who knows how the forecast
 was made, so a prediction registered blind is never edited. The mark moves the prediction's ratio one step toward 1 on
@@ -212,7 +244,8 @@ project they read as follows:
   [Inconsistency], [Evidence that points in both directions: some ratios above 1 and some below.],
   [Indirectness], [Evidence from a cell outside the claim's scope, or a paper whose scope differs from the claim's.],
   [Imprecision], [Fewer than four independent units in all. Each group's units count once, however many predictions
-    read it, and learners that share data are one unit. The groups of a lineage count as one group.],
+    read it or in how many cells, and learners that share data are one unit. The groups of a lineage count as one
+    group.],
   [Selective reporting], [GRADE's publication bias: arms that were not run or not explained, a reading chosen among
     several. The record marks the evidence `selective`.],
   [Tuned], [A prediction registered after its method was tuned on the cell it tests. The record marks the
@@ -235,7 +268,8 @@ its own belief as a fractional success, starting from the prior with the weight 
 prior 0.3 gives Beta(0.6, 1.4); the mild climate at 0.63 and the cold one at 0.81 make the mean 0.511 with
 concentration 4. Adding the hot climate, where a strong failure (ratio 1/20) leaves 0.02, makes it 0.413 with
 concentration 5. The probability that the claim holds in all three, if the cells were
-independent, is 0.011.
+independent, is 0.011. Cells declared one pool are one
+trial, since they are samples of one system.
 
 == Scored forecasting
 
@@ -355,7 +389,9 @@ by FPL. The price of a test combines them: usefulness times expected movement.
 Evidence from the same runs counts once in each direction: when several predictions read one seed group, a claim takes
 the strongest ratio for it and the strongest against it, not the product of all of them. Learners that share data are
 one unit. A paper that reuses a run's data is not a second source. Groups of runs made one after another on one
-question are one lineage, declared as such, and count as one group. A parent marks the children that share runs.
+question are one lineage, declared as such, and count as one group. Cells that are samples of one system under one
+learner configuration are one pool, declared as such, and count as one cell. A parent marks the children that share
+runs.
 
 == 5. Failures do not average away
 
@@ -452,6 +488,7 @@ at an earlier text reads with the same answers. Each record is one event, writte
   [`run`], [`Launched`], [A launch: its group, the registrations it tests, and its command.],
   [`goal`], [`Aimed`], [The goal, a Prodrome term over the claims.],
   [`lineage`], [`Chained`], [Groups of runs that are one lineage. Writing it again under the name adds groups.],
+  [`pool`], [`Pooled`], [Cells that are one pool. Writing it again under the name adds cells.],
   [`tuned`], [`Tuned`], [A mark on a registered prediction: its method was tuned on its cell before it was registered,
     and why.],
 )
@@ -468,7 +505,7 @@ prediction's registration. A prediction's phase only climbs: `registered` is bel
 those three are incomparable (`Poset::Machine`, inflationary). So the store refuses a second outcome before it writes
 any object. Two outcomes written apart, in two copies of a store, read as a conflict that no later write settles; such a
 prediction moves nothing and is not scored. A claim's cells and rivals, and a record's concerns, are sets that only
-grow (`Inclusion`), and so are a lineage's groups. Every other register takes the last write (`Discrete`), and two writes that did not see each other
+grow (`Inclusion`), and so are a lineage's groups and a pool's cells. Every other register takes the last write (`Discrete`), and two writes that did not see each other
 are a conflict until a write that has seen both. A forecast is scored from the evidence read before its registration,
 as the history dates them, and not from the order of lines in a file.
 
@@ -479,7 +516,7 @@ a store, or another program, can still bring one; the reading then names the fir
 
 *Readings at an instant, under a policy.* `show`, `tests` and `score` read the store at `--at` (every write, by
 default), so "what did we believe before the study" is a reading, not a search through old versions. A reader may name
-actors it does not trust (`--untrusted`). Their outcomes, recalls, readings, papers, lineages and tuned marks are then claims: kept and shown,
+actors it does not trust (`--untrusted`). Their outcomes, recalls, readings, papers, lineages, pools and tuned marks are then claims: kept and shown,
 but moving no belief. What they state before a result (a claim, a registration, a run, the goal) binds, because the
 result checks it and its forecast is scored. Where the reading that trusts every writer differs, both are printed.
 
@@ -560,7 +597,7 @@ What changed upstream since the first version of this note:
   base rate. Its laws: a run counts once in each direction, in any order; a ratio of 1 moves nothing; the parent
   interval contains every consistent assignment; the likelihood words partition [0, 1]; "any" is the dual of "all";
   the price floors each factor at 0.001; a lineage of one group changes nothing, and never counts a direction for more
-  than its groups do apart; a tuned mark never moves a ratio away from 1; the schema keeps every event stores were
+  than its groups do apart, and a pool of cells likewise; a tuned mark never moves a ratio away from 1; the schema keeps every event stores were
   written at.
 + *Records in a store, from the first user* (done). The declared schema, one command per record, readings at an instant
   under a reader's trust, and the worked example as a script of commands (`examples/heat_pump.console`) that the golden
@@ -618,6 +655,24 @@ after tuning. Each is open to change by the maintainer.
   not as `selective`, which marks a result and moves no ratio.
 + *Lineages and tuned marks are results for a reader that distrusts their writer*: that reader sees the groups apart
   and the prediction unmarked.
+
+= Decisions on pools (made for the maintainer, 2026-12-04)
+
+These follow the maintainer's request to count the members of one family of systems once. Each is open to change by
+the maintainer.
+
++ *A pool counts as one cell does*: a unit of evidence is one lineage in one pool, and a claim takes the strongest ratio
+  for and the strongest against within it. The pool is named by its least cell, as a lineage is by its least group, so
+  that no pool shares a name with a cell outside it.
++ *Pools join through a shared cell*, for the reason given for lineages: a reading never refuses over one.
++ *A pool is declared by `--cell`, repeated*, as a claim's scope is, and extended by writing the same name again. Its
+  event keeps its cells in a register of its own (`members`), because the register `cells` belongs to the claim's
+  scope, and giving it a second writer would change its declaration.
++ *The cells that `show` prints, and the Beta of the next-cell generality, count pools.* A pool is one system, so it is
+  one trial. The claim's scope counts a pool once, so that the tested pools and the scope's pools are the same kind of
+  number.
++ *GRADE's units are unchanged*: they are already counted once per lineage, whatever the cells it read.
++ *Pools are results for a reader that distrusts their writer*: that reader sees the cells apart.
 
 = Sources
 
