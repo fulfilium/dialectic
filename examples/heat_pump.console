@@ -70,11 +70,11 @@ $ dialectic recall pilot --store heat-pump --actor lead --at 2026-09-16T09:00:00
 # nothing. Its generality is lower than its belief, because one of its three climates was tested.
 $ dialectic show --store heat-pump
 read at 2026-09-16T09:00:00, trusting every writer
-claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
-few_real_days        0.429            about as likely as not  0.543      1/1    very low    0.400       low -imprecision
-saves_energy         0.632            about as likely as not  0.411      1/3    medium      0.300       high -indirectness
-trains_in_an_hour    0.400            about as likely as not  0.400      0/1    very low    0.300       low -imprecision
-worth_it             [0.000, 0.400]   -                       -          -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
+few_real_days        0.429            about as likely as not  0.543            1/1    very low    0.400       low -imprecision
+saves_energy         0.632            about as likely as not  0.411            1/3    medium      0.300       high -indirectness
+trains_in_an_hour    0.400            about as likely as not  0.400            0/1    very low    0.300       low -imprecision
+worth_it             [0.000, 0.400]   -                       [0.000, 0.400]   -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.300
 $ dialectic tests --store heat-pump
@@ -94,11 +94,11 @@ base rate            3         0.222   (a constant forecast of 0.667: the bar to
 # What was believed before the study was cited: a reading at an earlier instant.
 $ dialectic show --store heat-pump --at 2026-09-11T00:00:00
 read at 2026-09-11T00:00:00, trusting every writer
-claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
-few_real_days        0.600            about as likely as not  0.600      0/1    very low    0.369       low -imprecision
-saves_energy         0.462            about as likely as not  0.354      1/3    high        0.400       high
-trains_in_an_hour    0.400            about as likely as not  0.400      0/1    very low    0.369       low -imprecision
-worth_it             [0.000, 0.400]   -                       -          -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
+few_real_days        0.600            about as likely as not  0.600            0/1    very low    0.369       low -imprecision
+saves_energy         0.462            about as likely as not  0.354            1/3    high        0.400       high
+trains_in_an_hour    0.400            about as likely as not  0.400            0/1    very low    0.369       low -imprecision
+worth_it             [0.000, 0.400]   -                       [0.000, 0.354]   -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.369
 
@@ -107,17 +107,17 @@ goal at the expected deliveries: 0.369
 $ dialectic outcome strong held --store heat-pump --actor assistant --at 2026-09-20T09:00:00
 $ dialectic show --store heat-pump --untrusted assistant
 read at 2026-09-16T09:00:00, not trusting assistant
-claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
-few_real_days        0.429            about as likely as not  0.543      1/1    very low    0.400       low -imprecision
-saves_energy         0.632            about as likely as not  0.411      1/3    medium      0.300       high -indirectness
-trains_in_an_hour    0.400            about as likely as not  0.400      0/1    very low    0.300       low -imprecision
-worth_it             [0.000, 0.400]   -                       -          -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
+few_real_days        0.429            about as likely as not  0.543            1/1    very low    0.400       low -imprecision
+saves_energy         0.632            about as likely as not  0.411            1/3    medium      0.300       high -indirectness
+trains_in_an_hour    0.400            about as likely as not  0.400            0/1    very low    0.300       low -imprecision
+worth_it             [0.000, 0.400]   -                       [0.000, 0.400]   -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.300
 trusting every writer, it reads instead:
-few_real_days        0.429            about as likely as not  0.543      1/1    very low    0.505       low -imprecision
-trains_in_an_hour    0.769            likely                  0.523      1/1    high        0.300       high
-worth_it             [0.000, 0.429]   -                       -          -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+few_real_days        0.429            about as likely as not  0.543            1/1    very low    0.505       low -imprecision
+trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.300       high
+worth_it             [0.000, 0.429]   -                       [0.000, 0.411]   -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 
 # Three follow-ups on the energy claim in the cold climate. The engineer changed the controller after each one, so each
 # is read from runs that the one before informed, and each was recorded as a group of its own. Counted as three
@@ -130,11 +130,11 @@ $ dialectic observe cold-3 --store heat-pump --actor engineer --at 2026-09-27T09
     --claim saves_energy --cell cold --group cold-3 --seeds 4 --ratio 5
 $ dialectic show --store heat-pump
 read at 2026-09-27T09:00:00, trusting every writer
-claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
-few_real_days        0.429            about as likely as not  0.543      1/1    very low    0.700       low -imprecision
-saves_energy         0.995            virtually certain       0.553      2/3    high        0.300       high -indirectness +large
-trains_in_an_hour    0.769            likely                  0.523      1/1    high        0.300       high
-worth_it             [0.193, 0.429]   -                       -          -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
+few_real_days        0.429            about as likely as not  0.543            1/1    very low    0.700       low -imprecision
+saves_energy         0.995            virtually certain       0.553            2/3    high        0.300       high -indirectness +large
+trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.300       high
+worth_it             [0.193, 0.429]   -                       [0.000, 0.523]   -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.300
 
@@ -145,11 +145,11 @@ $ dialectic lineage cold-fixes --store heat-pump --actor lead --at 2026-09-28T09
     --group cold-1 --group cold-2 --group cold-3
 $ dialectic show --store heat-pump
 read at 2026-09-28T09:00:00, trusting every writer
-claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
-few_real_days        0.429            about as likely as not  0.543      1/1    very low    0.700       low -imprecision
-saves_energy         0.896            likely                  0.478      2/3    medium      0.300       high -indirectness
-trains_in_an_hour    0.769            likely                  0.523      1/1    high        0.300       high
-worth_it             [0.093, 0.429]   -                       -          -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
+few_real_days        0.429            about as likely as not  0.543            1/1    very low    0.700       low -imprecision
+saves_energy         0.896            likely                  0.478            2/3    medium      0.300       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.300       high
+worth_it             [0.093, 0.429]   -                       [0.000, 0.478]   -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.300
 lineage cold-fixes: cold-1, cold-2, cold-3
@@ -157,11 +157,11 @@ lineage cold-fixes: cold-1, cold-2, cold-3
 # A lineage belongs to its instant: a reading from before it was declared counts the groups apart.
 $ dialectic show --store heat-pump --at 2026-09-27T12:00:00
 read at 2026-09-27T12:00:00, trusting every writer
-claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
-few_real_days        0.429            about as likely as not  0.543      1/1    very low    0.700       low -imprecision
-saves_energy         0.995            virtually certain       0.553      2/3    high        0.300       high -indirectness +large
-trains_in_an_hour    0.769            likely                  0.523      1/1    high        0.300       high
-worth_it             [0.193, 0.429]   -                       -          -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
+few_real_days        0.429            about as likely as not  0.543            1/1    very low    0.700       low -imprecision
+saves_energy         0.995            virtually certain       0.553            2/3    high        0.300       high -indirectness +large
+trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.300       high
+worth_it             [0.193, 0.429]   -                       [0.000, 0.523]   -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.300
 
@@ -189,11 +189,11 @@ price  movement  usefulness  claim                prediction   P(h|H)   P(h|R)  
 $ dialectic outcome retest held --store heat-pump --actor engineer --at 2026-10-10T09:00:00
 $ dialectic show --store heat-pump
 read at 2026-10-10T09:00:00, trusting every writer
-claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
-few_real_days        0.600            about as likely as not  0.600      1/1    low         0.700       high -inconsistency -tuned
-saves_energy         0.896            likely                  0.478      2/3    medium      0.420       high -indirectness
-trains_in_an_hour    0.769            likely                  0.523      1/1    high        0.420       high
-worth_it             [0.265, 0.600]   -                       -          -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
+few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
+saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.420
 lineage cold-fixes: cold-1, cold-2, cold-3
@@ -215,12 +215,12 @@ $ dialectic observe house-4 --store heat-pump --actor engineer --at 2026-10-13T0
     --claim any_house --cell house-4 --group houses --seeds 4 --ratio 5
 $ dialectic show --store heat-pump
 read at 2026-10-13T09:15:00, trusting every writer
-claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
-any_house            0.996            virtually certain       0.555      4/4    low         0.000       low
-few_real_days        0.600            about as likely as not  0.600      1/1    low         0.700       high -inconsistency -tuned
-saves_energy         0.896            likely                  0.478      2/3    medium      0.420       high -indirectness
-trains_in_an_hour    0.769            likely                  0.523      1/1    high        0.420       high
-worth_it             [0.265, 0.600]   -                       -          -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
+any_house            0.996            virtually certain       0.555            4/4    low         0.000       low
+few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
+saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.420
 lineage cold-fixes: cold-1, cold-2, cold-3
@@ -232,12 +232,12 @@ $ dialectic pool generator --store heat-pump --actor lead --at 2026-10-14T09:00:
     --cell house-1 --cell house-2 --cell house-3 --cell house-4
 $ dialectic show --store heat-pump
 read at 2026-10-14T09:00:00, trusting every writer
-claim                belief           likelihood              next cell  cells  confidence  usefulness  grade
-any_house            0.682            likely                  0.427      1/1    low         0.000       low
-few_real_days        0.600            about as likely as not  0.600      1/1    low         0.700       high -inconsistency -tuned
-saves_energy         0.896            likely                  0.478      2/3    medium      0.420       high -indirectness
-trains_in_an_hour    0.769            likely                  0.523      1/1    high        0.420       high
-worth_it             [0.265, 0.600]   -                       -          -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
+any_house            0.682            likely                  0.427            1/1    low         0.000       low
+few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
+saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.420
 lineage cold-fixes: cold-1, cold-2, cold-3

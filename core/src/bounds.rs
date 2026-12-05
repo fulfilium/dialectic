@@ -1,4 +1,7 @@
-//! A parent claim's belief from its parts' beliefs, by probability (docs/design.typ, "Higher-level conclusions").
+//! A parent claim's belief from its parts' beliefs, by probability (docs/design.typ, "Higher-level conclusions"),
+//! and its generality from its parts' generalities, by the same rule. A parent stated generally cannot read its
+//! parts' beliefs for that: a part's belief says the part is true where it was tested, so one tested system would
+//! establish a parent about every system.
 //!
 //! Whatever the correlation of the parts, the probability that all of them hold lies in the Fréchet interval
 //! [max(0, sum p - (n - 1)), min p], and that some part holds in [max p, min(1, sum p)]. A point estimate exists only
@@ -7,8 +10,8 @@
 
 use std::collections::BTreeMap;
 
-use crate::belief::belief;
-use crate::record::{Correlation, Kind, Rule, Tree};
+use crate::belief::{belief, generality};
+use crate::record::{Correlation, Kind, Leaf, Rule, Tree};
 
 /// What is known of a claim's belief.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -55,22 +58,38 @@ pub fn point(rule: Rule, correlation: Correlation, points: &[f64]) -> Option<f64
 
 /// Every claim's belief, with the claims in `fixed` held at the given probability instead of their own.
 pub fn beliefs(tree: &Tree, fixed: &BTreeMap<&str, f64>) -> BTreeMap<String, Interval> {
+    composed(tree, fixed, |leaf| belief(leaf.prior.p, &leaf.evidence))
+}
+
+/// Every claim's belief that it holds in the next cell of its scope: a claim tested directly reads the mean of its
+/// Beta over pools, and a parent composes its parts' next cells as it composes their beliefs.
+pub fn next_cells(tree: &Tree) -> BTreeMap<String, Interval> {
+    composed(tree, &BTreeMap::new(), |leaf| generality(leaf.prior.p, &leaf.evidence).mean())
+}
+
+fn composed(tree: &Tree, fixed: &BTreeMap<&str, f64>, leaf: fn(&Leaf) -> f64) -> BTreeMap<String, Interval> {
     let mut known = BTreeMap::new();
     for name in tree.claims.keys() {
-        visit(tree, fixed, name, &mut known);
+        visit(tree, fixed, leaf, name, &mut known);
     }
     known
 }
 
-fn visit(tree: &Tree, fixed: &BTreeMap<&str, f64>, name: &str, known: &mut BTreeMap<String, Interval>) -> Interval {
+fn visit(
+    tree: &Tree,
+    fixed: &BTreeMap<&str, f64>,
+    leaf: fn(&Leaf) -> f64,
+    name: &str,
+    known: &mut BTreeMap<String, Interval>,
+) -> Interval {
     if let Some(i) = known.get(name) {
         return *i;
     }
     let interval = match (fixed.get(name), &tree.claims[name].kind) {
         (Some(p), _) => Interval::exact(*p),
-        (None, Kind::Leaf(leaf)) => Interval::exact(belief(leaf.prior.p, &leaf.evidence)),
+        (None, Kind::Leaf(l)) => Interval::exact(leaf(l)),
         (None, Kind::Parent(parent)) => {
-            let parts: Vec<Interval> = parent.parts.iter().map(|p| visit(tree, fixed, p, known)).collect();
+            let parts: Vec<Interval> = parent.parts.iter().map(|p| visit(tree, fixed, leaf, p, known)).collect();
             let (low, high) = frechet(parent.rule, &parts);
             let points: Option<Vec<f64>> = parts.iter().map(|i| i.point).collect();
             Interval { low, high, point: points.and_then(|ps| point(parent.rule, parent.correlation, &ps)) }
