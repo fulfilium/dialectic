@@ -226,6 +226,15 @@ an untrusted writer's mark is a claim. In the worked example, a retest with a ra
 claim from 0.429 to 0.789 untuned, and to 0.600 when marked tuned. One step is a convention, and the store holds what is
 needed to revisit it: the forecasts of marked and unmarked predictions, each scored by its Brier score.
 
+*A withdrawal* (`dialectic void NAME --why TEXT`, the event `Voided`) says that a registered prediction's test will
+never be read: its runs were found invalid before anyone read them, or were never made. Without it such a prediction
+stays an open test for ever, with a price, and its registrant's score waits on an outcome that cannot come. A
+withdrawn prediction is kept and shown, moves no belief, takes no part in the generality or the rating, is not
+scored, and is not listed among the open tests. The rule that keeps it honest is one-sided: the store writes a
+withdrawal only while the prediction has no outcome, and writes no outcome after one, so a line that was read and
+failed cannot be withdrawn. Like a tuned mark, it names a registered prediction, is dated at or after the
+registration, and is a claim when its writer is not trusted.
+
 == Confidence: GRADE's ratings, mapped to experiments
 
 GRADE, which the WHO and Cochrane use for health evidence, rates the certainty of a conclusion as high, moderate, low
@@ -491,6 +500,8 @@ at an earlier text reads with the same answers. Each record is one event, writte
   [`pool`], [`Pooled`], [Cells that are one pool. Writing it again under the name adds cells.],
   [`tuned`], [`Tuned`], [A mark on a registered prediction: its method was tuned on its cell before it was registered,
     and why.],
+  [`void`], [`Voided`], [A withdrawal of a registered prediction that has no outcome: its test will never be read,
+    and why.],
 )
 
 Every event names its entity, the instant its writer gave it, and its actor. An entity is of one kind, the kind of its
@@ -516,7 +527,7 @@ a store, or another program, can still bring one; the reading then names the fir
 
 *Readings at an instant, under a policy.* `show`, `tests` and `score` read the store at `--at` (every write, by
 default), so "what did we believe before the study" is a reading, not a search through old versions. A reader may name
-actors it does not trust (`--untrusted`). Their outcomes, recalls, readings, papers, lineages, pools and tuned marks are then claims: kept and shown,
+actors it does not trust (`--untrusted`). Their outcomes, recalls, readings, papers, lineages, pools, tuned marks and withdrawals are then claims: kept and shown,
 but moving no belief. What they state before a result (a claim, a registration, a run, the goal) binds, because the
 result checks it and its forecast is scored. Where the reading that trusts every writer differs, both are printed.
 

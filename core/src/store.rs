@@ -120,7 +120,7 @@ impl Policy<Declared> for Trust {
     fn standing(&self, _object: &Hash, event: &Declared) -> Standing {
         let result = matches!(
             event.constructor(),
-            "Settled" | "Counted" | "Recalled" | "Observed" | "Cited" | "Chained" | "Pooled" | "Tuned"
+            "Settled" | "Counted" | "Recalled" | "Observed" | "Cited" | "Chained" | "Pooled" | "Tuned" | "Voided"
         );
         if result && self.untrusted.contains(event.actor()) { Standing::Claims } else { Standing::Binds }
     }

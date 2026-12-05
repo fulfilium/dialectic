@@ -5,7 +5,7 @@
 //! the store's objects, and its name is the SHA-256 of that text. Every event names its entity in `name`, says when its
 //! writer thought it was in `at`, and who wrote it in `actor`, so no record has a field for its author. An entity is of
 //! one kind, the kind of its events: a claim (`Claimed`), a parent claim (`Composed`), a prediction (`Predicted` or
-//! `Recalled`, then `Settled`, `Counted` and `Tuned`), a reading (`Observed`), a paper (`Cited`), a run (`Launched`), a
+//! `Recalled`, then `Settled`, `Counted`, `Tuned` and `Voided`), a reading (`Observed`), a paper (`Cited`), a run (`Launched`), a
 //! lineage of groups (`Chained`), a pool of cells (`Pooled`) or the goal (`Aimed`).
 //!
 //! A prediction's `phase` only climbs: `registered` below `held`, `failed` and `counted`, which are incomparable, so the
@@ -90,6 +90,7 @@ pub fn form() -> Form {
         ),
         ("Settled", vec![("phase", phase()), ("concerns", concerns())]),
         ("Tuned", vec![("reason", text())]),
+        ("Voided", vec![("reason", text())]),
     ];
     let mut registers: Vec<Register> = Vec::new();
     let mut register = |name: &str, order: Poset, inflationary: bool, field: &str| {
@@ -297,6 +298,12 @@ pub enum Record {
         /// What the forecaster had seen in the cell, and what it changed in response.
         reason: String,
     },
+    /// A withdrawal of a prediction whose test will never be read: its runs were invalidated, or were never made
+    /// (`Voided`). It is written only while the prediction has no outcome, and no outcome follows it.
+    Void {
+        /// Why the test cannot be read.
+        reason: String,
+    },
     /// A launch of runs (`Launched`).
     Run {
         /// The group its runs belong to.
@@ -451,6 +458,7 @@ pub fn event(name: &str, at: Instant, actor: &str, record: &Record) -> Result<De
         Record::Lineage { groups } => ("Chained", vec![("groups", texts(groups))]),
         Record::Pool { cells } => ("Pooled", vec![("members", texts(cells))]),
         Record::Tuning { reason } => ("Tuned", vec![("reason", Value::str(reason))]),
+        Record::Void { reason } => ("Voided", vec![("reason", Value::str(reason))]),
         Record::Goal { term } => ("Aimed", vec![("term", Value::str(print_term(term)))]),
     };
     let at = datetime_of(at).map_err(|e| Error(e.to_string()))?;

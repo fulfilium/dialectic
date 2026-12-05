@@ -177,7 +177,7 @@ fn entry(constructor: &str) -> Entry {
     match constructor {
         "Claimed" => Entry::Claim,
         "Composed" => Entry::Parent,
-        "Predicted" | "Recalled" | "Settled" | "Counted" | "Tuned" => Entry::Prediction,
+        "Predicted" | "Recalled" | "Settled" | "Counted" | "Tuned" | "Voided" => Entry::Prediction,
         "Observed" => Entry::Reading,
         "Cited" => Entry::Paper,
         "Launched" => Entry::Run,
@@ -229,7 +229,7 @@ fn join(declared: Vec<(String, BTreeSet<String>)>) -> Vec<(BTreeSet<String>, BTr
 /// # Errors
 ///
 /// An entity written as two kinds; a claim name that is not a Prodrome todo id; a prior, a probability or a delivery
-/// out of range; a leaf with no cells; a prediction registered twice, whose phase its event may not write, or marked tuned with no registration read; an
+/// out of range; a leaf with no cells; a prediction registered twice, whose phase its event may not write, or marked tuned or withdrawn with no registration read, or withdrawn with an outcome; an
 /// outcome over runs without stated probabilities; evidence on a claim that is not a leaf, or a rival the claim does
 /// not name; a run that names an object which is not a registration in its group; parts that name an unknown claim or
 /// loop; a lineage with no groups; a pool with no cells; two goals; a goal that names an unknown claim, one that delivers nothing, or one
@@ -439,7 +439,8 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
 fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
     let name = entity.name;
     let phase = declaration().register("phase").expect("the schema declares it");
-    for stamp in entity.admitted.iter().filter(|s| s.event.constructor() != "Tuned") {
+    let marked = |mark: &str| entity.admitted.iter().any(|s| s.event.constructor() == mark);
+    for stamp in entity.admitted.iter().filter(|s| !matches!(s.event.constructor(), "Tuned" | "Voided")) {
         let written = match stamp.event.written(phase) {
             Some(Datum::Alternative(p)) => p.as_str(),
             _ => "",
@@ -461,10 +462,13 @@ fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
         }
     }
     let registration = match registrations.as_slice() {
-        // An outcome whose registration does not bind in this reading is left out of it. A tuned mark has no such
-        // excuse: it names a registration, and is dated at or after it.
-        [] if entity.admitted.iter().any(|s| s.event.constructor() == "Tuned") => {
+        // An outcome whose registration does not bind in this reading is left out of it. A tuned mark and a
+        // withdrawal have no such excuse: each names a registration, and is dated at or after it.
+        [] if marked("Tuned") => {
             return fail(format!("{name}: it is marked tuned, but no registration of it is read here"));
+        }
+        [] if marked("Voided") => {
+            return fail(format!("{name}: it is withdrawn, but no registration of it is read here"));
         }
         [] => return Ok(Built::Nothing),
         [one] => *one,
@@ -508,6 +512,10 @@ fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
         })
         .collect();
     let outcome = match phases.iter().copied().collect::<Vec<_>>().as_slice() {
+        ["registered"] if marked("Voided") => Outcome::Void,
+        _ if marked("Voided") => {
+            return fail(format!("{name}: it is withdrawn and has an outcome; a test that was read is not withdrawn"));
+        }
         ["registered"] => Outcome::Open,
         ["held"] => Outcome::Held,
         ["failed"] => Outcome::Failed,
@@ -555,11 +563,7 @@ fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
                 rival: text("rival"),
                 forecast,
                 outcome,
-                tuning: if entity.admitted.iter().any(|s| s.event.constructor() == "Tuned") {
-                    Tuning::Tuned
-                } else {
-                    Tuning::Blind
-                },
+                tuning: if marked("Tuned") { Tuning::Tuned } else { Tuning::Blind },
             }),
         },
     })

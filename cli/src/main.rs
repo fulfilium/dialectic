@@ -2,7 +2,7 @@
 //! computes (docs/design.typ).
 //!
 //! - `init DIR` begins a store.
-//! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `tuned`, `observe`, `paper`, `lineage`, `pool`, `run` and
+//! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `tuned`, `void`, `observe`, `paper`, `lineage`, `pool`, `run` and
 //!   `goal` each append one event under `--actor`, dated `--at` (the clock when it is absent), and print the new
 //!   object's name. A record that a reading of the store would refuse is not written.
 //! - `show` prints each claim's belief, likelihood word, generality to the next pool of cells, tested pools over the
@@ -42,6 +42,7 @@ const USAGE: &str = "usage:
   dialectic outcome NAME held|failed [--concern ...] WRITE
   dialectic count NAME --held K --failed K [--concern ...] WRITE
   dialectic tuned NAME --why TEXT WRITE
+  dialectic void NAME --why TEXT WRITE
   dialectic observe NAME --claim CLAIM --cell CELL --group GROUP [--seeds K] --ratio R [--concern ...] WRITE
   dialectic paper NAME --claim CLAIM --cell CELL --group GROUP [--seeds K] --ratio R --scope same|near|far
             [--concern ...] WRITE
@@ -209,6 +210,7 @@ fn record(command: &str, args: &mut Args, dag: &store::History) -> Result<Record
             concerns: concerns(args)?,
         },
         "tuned" => Record::Tuning { reason: args.need("why")? },
+        "void" => Record::Void { reason: args.need("why")? },
         "lineage" => Record::Lineage { groups: args.many("group") },
         "pool" => Record::Pool { cells: args.many("cell") },
         "observe" => Record::Reading { on: on(args)?, ratio: ratio(&args.need("ratio")?)?, concerns: concerns(args)? },
@@ -312,6 +314,20 @@ fn show(tree: &Tree) -> Vec<String> {
         let names: Vec<&str> = lineage.names.iter().map(String::as_str).collect();
         let groups: Vec<&str> = lineage.groups.iter().map(String::as_str).collect();
         lines.push(format!("lineage {}: {}", names.join(", "), groups.join(", ")));
+    }
+    let withdrawn: Vec<&str> = tree
+        .claims
+        .values()
+        .filter_map(|claim| match &claim.kind {
+            Kind::Leaf(leaf) => Some(&leaf.evidence),
+            Kind::Parent(_) => None,
+        })
+        .flatten()
+        .filter(|e| matches!(&e.source, Source::Prediction(p) if p.outcome == Outcome::Void))
+        .map(|e| e.id.as_str())
+        .collect();
+    if !withdrawn.is_empty() {
+        lines.push(format!("withdrawn: {}", withdrawn.join(", ")));
     }
     for pool in &tree.pools {
         let names: Vec<&str> = pool.names.iter().map(String::as_str).collect();
