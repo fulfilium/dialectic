@@ -1,23 +1,23 @@
 # dialectic
 
-Dialectic is a tool for keeping science as data. A research project writes down its claims, the predictions it
-registers before each experiment, and the runs and papers that bear on them. From these records dialectic computes
+Dialectic is a tool for keeping science as data. In a research project, we write down the claims, the predictions we
+register before each experiment, and the runs and papers that bear on them. From these records dialectic computes
 four things for each claim: a *belief* (the probability that the claim is true where it was tested), a *generality*
 (the probability that it holds in the next cell of its scope), a *confidence* (how much evidence, and how good, stands
 behind the belief), and a *usefulness* (how much the claim matters to the project's goal). It then prices each open
 test by how much it could teach about what matters.
 
-Belief and confidence follow practice that large communities already use. Each prediction names the rival
-explanation it tests against, as in Heuer's Analysis of Competing Hypotheses, and states before the run how likely it
-is to hold under the claim and under the rival. The outcome updates the belief by Bayes' rule in log-odds, with the
+Belief and confidence follow practice that large communities already use. When we register a prediction, we name
+the rival explanation it tests against, as in Heuer's Analysis of Competing Hypotheses, and state before the run how
+likely it is to hold under the claim and under the rival. The outcome updates the belief by Bayes' rule in log-odds, with the
 ratio rounded to a coarse scale (1, 2, 5, 20, 100). A test that the rival would pass too moves nothing, and evidence
 read from the same runs counts once in each direction. Beliefs are reported in the IPCC's likelihood words, and
-confidence is GRADE's certainty rating in the IPCC's confidence words. A claim made of other claims reports the
-Fréchet interval, which holds whatever their correlation. Each stated prediction is a forecast, scored by Brier's
+confidence is GRADE's certainty rating in the IPCC's confidence words. Dialectic reports a claim made of other
+claims as the Fréchet interval, which holds whatever their correlation. Each stated prediction is a forecast, scored by Brier's
 rule against the project's base rate.
 
 Usefulness and prices are terms of [Fulfillment Priority Logic](https://github.com/fulfilium/fulfillment-priority-logic)
-(FPL), the language of power means that turns several requirements, each met to a degree in [0, 1], into one score.
+(FPL), a language of power means for turning several requirements, each met to a degree in [0, 1], into one score.
 Dialectic builds them with the term crates of [Prodrome](https://github.com/fulfilium/prodrome) and reads them with
 Prodrome's evaluator.
 
@@ -69,8 +69,8 @@ goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(
 goal at the expected deliveries: 0.300
 ```
 
-The energy claim started at 0.3. A registered prediction against a rival (a lower set point) and a study from another
-climate raised it to 0.632; a second prediction that the rival would also pass moved nothing. Its generality is lower
+The energy claim started at 0.3. Dialectic raises it to 0.632 on a registered prediction against a rival (a lower set point) and a study from
+another climate, and leaves it where it was on a second prediction that the rival would also pass. Its generality is lower
 than its belief, because only one of its three climates was tested. A parent's next cell is its rule over its parts'
 next cells, so a parent stated generally is not established by a part that held in one place. In the `cells` column, the first number counts the
 tested cells and the second the cells of the claim's scope; cells declared one pool count once in both. `dialectic tests` lists the open predictions, most

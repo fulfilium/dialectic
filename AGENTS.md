@@ -38,18 +38,18 @@ These follow the FPL package's `AGENTS.md`, which is the model for every fulfili
    them. No trait objects or builders where a function will do.
 6. **Keep it simple.** Inline a one-line helper that has one caller. Do not add a parameter that no caller sets.
    Delete dead code. Add a dependency only for what the standard library and Prodrome do not give.
-7. **Few tests: golden runs and laws.** A test states one law (a run counts once in each direction; a ratio of 1
+7. **Few tests: golden runs and laws.** A test checks one law (a run counts once in each direction; a ratio of 1
    moves nothing; the parent interval contains every consistent assignment; the likelihood words partition [0, 1]) or
    guards one bug that nothing else would catch. Loop over the cases inside the test and name the case in the assert
    message. `cli/tests/golden.rs` runs the worked example, `examples/heat_pump.console`, a script of commands with
    explicit instants and the outputs they print, against a scratch store. When an output is meant to change, write
    the new output into the script in the same commit as the change, and the design note's numbers with it.
-8. **Docs give the contract; comments say why.** Put a doc comment on every public item. Never write history ("now",
+8. **In docs we give the contract; in comments we say why.** Put a doc comment on every public item. Never write history ("now",
    "used to") in either.
 
 ## Rules for the numbers
 
-These are what the design note argues for. Change one only together with the note.
+The design note gives the reasons for these. Change one only together with the note.
 
 1. **Belief is a probability; usefulness is a fulfillment.** Never multiply a usefulness like a probability, and never
    compose a belief with a power mean.
@@ -60,8 +60,8 @@ These are what the design note argues for. Change one only together with the not
 4. **Evidence counts once.** Runs that share data or a seed group are one unit. Evidence from one group of runs
    counts once in each direction.
 5. **Report on the established scales.** Belief in the IPCC's seven core likelihood words with its probability, and
-   confidence in its five words, computed by GRADE's rules as the note maps them. A parent reports the Fréchet
-   interval, and a point only where its parts' correlation is marked.
+   confidence in its five words, computed by GRADE's rules as the note maps them. Report a parent as the Fréchet
+   interval, and give a point only where its parts' correlation is marked.
 6. **No back-filling.** A prediction registered without probabilities is recalled with its outcome and its coarse
    ratio; its probabilities are never written after the outcome, and the store refuses a second outcome.
 7. **Belief is computed in the reading, never stored.** A number written only because other events were written goes
@@ -72,16 +72,24 @@ These are what the design note argues for. Change one only together with the not
 
 Write for a reader who does not know the project yet. Use short, plain sentences in the active voice, with a
 concrete subject and a plain verb. Define a term the first time you use it. Do not drop "the" and "a", and do not
-write slogans or riddles. Documents are Typst; a document that needs a video or an interactive plot may use Typst's
+write slogans or riddles. Documents are Typst; a document with a video or an interactive plot may use Typst's
 HTML export.
 
 | Do not write | Write |
 |---|---|
-| failures don't wash out | A failed prediction lowers the belief by its registered ratio, and a failed cell stays a failed trial. |
+| failures don't wash out | Dialectic lowers the belief by the registered ratio of a failed prediction, and a failed cell stays a failed trial. |
 | scope-aware composition | A run supports a claim only where the run's scope and the claim's scope overlap. |
 | belief flows up | A claim's belief is computed from its prior and the likelihood ratios of its evidence. |
 
-A commit has a title that names the change, then a short body that says what was wrong and what changed. It has no
+A thing does not do a thing. A person, "we", a model or a running program acts. A project, a document, a plan, a file or
+an idea does not write, decide, promise, keep, say, want, know or learn; a text may describe, list, name, show or hold
+what is in it. A running program is an actor ("the server refuses the write" is right). Use "we" for what the authors
+do and "you" for what the reader does, and use a passive only where the actor does not matter.
+
+- Wrong: "A research project writes down its claims."
+- Right: "In a research project, we write down the claims."
+
+A commit has a title that names the change, then a short body that describes what was wrong and what changed. It has no
 trailers and no session links, and its author and committer use the GitHub noreply address.
 
 The repository is public. Do not write private names, paths, accounts, claims or results in code, tests, documents
