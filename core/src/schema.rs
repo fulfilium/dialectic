@@ -6,15 +6,17 @@
 //! writer thought it was in `at`, and who wrote it in `actor`, so no record has a field for its author. An entity is of
 //! one kind, the kind of its events: a claim (`Claimed`), a parent claim (`Composed`), a prediction (`Predicted` or
 //! `Recalled`, then `Settled`, `Counted`, `Tuned` and `Voided`), a reading (`Observed`), a paper (`Cited`), a run (`Launched`), a
-//! lineage of groups (`Chained`), a pool of cells (`Pooled`) or the goal (`Aimed`).
+//! lineage of groups (`Chained`), a pool of cells (`Pooled`), the goal (`Aimed`), a goal edge (`Served`) or a proposal
+//! (`Proposed`, then `Closed`).
 //!
 //! A prediction's `phase` only climbs: `registered` below `held`, `failed` and `counted`, which are incomparable, so the
 //! store refuses a second outcome and two outcomes written apart read as a conflict. A claim's cells and rivals, an
 //! entry's concerns, a lineage's groups and a pool's members are sets that only grow. Every other register takes the last write, and two writes that do not see
 //! each other are a conflict until a write that has seen both.
 //!
-//! The declared types have no real number, so a prior, a probability and a delivery are integers in thousandths (0.3 is
-//! 300), and the goal is the text of a Prodrome term. The reading checks their ranges and parses the term
+//! The declared types have no real number, so a prior, a probability, a delivery and a weight are integers
+//! in thousandths (0.3 is 300), a cost is an integer in thousandths of an hour, and the goal
+//! is the text of a Prodrome term. A proposal's tests and lifts are lists of texts `claim:thousandths[:thousandths]`. The reading checks their ranges and parses the term
 //! (`reading::tree`); a command writes only what that check accepts (`store::write`).
 
 use std::sync::LazyLock;
@@ -34,6 +36,9 @@ use crate::scale::{LABELS, Step};
 /// The phases of a prediction, from its registration to its outcome.
 pub const PHASES: [&str; 4] = ["counted", "failed", "held", "registered"];
 
+/// The states of a proposal: it is open until it is done or dropped.
+pub const STATES: [&str; 3] = ["done", "dropped", "open"];
+
 /// The schema as a form: its events, each with its fields in order, and its registers.
 pub fn form() -> Form {
     let text = || Type::Text;
@@ -42,6 +47,8 @@ pub fn form() -> Form {
     let concerns = || Type::List(Box::new(choice(&["asymmetric", "selective"])));
     let ratio = || choice(&LABELS);
     let phase = || choice(&PHASES);
+    let state = || choice(&STATES);
+    let texts = || Type::List(Box::new(Type::Text));
     let on = || vec![("claim", text()), ("cell", text()), ("group", text()), ("seeds", integer())];
     let events: Vec<(&str, Vec<(&str, Type)>)> = vec![
         ("Aimed", vec![("term", text())]),
@@ -72,10 +79,23 @@ pub fn form() -> Form {
                 ("delivers", integer()),
             ],
         ),
+        ("Closed", vec![("status", state()), ("reason", text())]),
         ("Counted", vec![("phase", phase()), ("held", integer()), ("failed", integer()), ("concerns", concerns())]),
         ("Launched", vec![("group", text()), ("tests", Type::List(Box::new(Type::Reference))), ("command", text())]),
         ("Observed", [on(), vec![("ratio", ratio()), ("concerns", concerns())]].concat()),
         ("Pooled", vec![("members", Type::List(Box::new(text())))]),
+        (
+            "Proposed",
+            vec![
+                ("intent", text()),
+                ("cost", integer()),
+                ("bears", texts()),
+                ("lifts", texts()),
+                ("requires", texts()),
+                ("works", integer()),
+                ("status", state()),
+            ],
+        ),
         (
             "Predicted",
             [
@@ -88,6 +108,7 @@ pub fn form() -> Form {
             "Recalled",
             [on(), vec![("rival", text()), ("ratio", ratio()), ("phase", phase()), ("concerns", concerns())]].concat(),
         ),
+        ("Served", vec![("child", text()), ("parent", text()), ("weight", integer())]),
         ("Settled", vec![("phase", phase()), ("concerns", concerns())]),
         ("Tuned", vec![("reason", text())]),
         ("Voided", vec![("reason", text())]),
@@ -102,17 +123,24 @@ pub fn form() -> Form {
         registers.push(Register { name: name.to_owned(), order, inflationary, writes });
     };
     for field in [
+        "bears",
         "cell",
+        "child",
         "claim",
         "command",
         "correlation",
+        "cost",
         "delivers",
         "group",
         "held_if_claim",
         "held_if_rival",
+        "intent",
+        "lifts",
+        "parent",
         "parts",
         "prior",
         "ratio",
+        "requires",
         "rival",
         "rule",
         "says",
@@ -120,7 +148,9 @@ pub fn form() -> Form {
         "seeds",
         "term",
         "tests",
+        "weight",
         "why",
+        "works",
     ] {
         register(field, Poset::Discrete, false, field);
     }
@@ -129,6 +159,8 @@ pub fn form() -> Form {
     }
     let covers = ["counted", "failed", "held"].map(|settled| ("registered".to_owned(), settled.to_owned())).to_vec();
     register("phase", Poset::Machine(covers), true, "phase");
+    let closings = ["done", "dropped"].map(|closed| ("open".to_owned(), closed.to_owned())).to_vec();
+    register("status", Poset::Machine(closings), true, "status");
     register("runs_failed", Poset::Discrete, false, "failed");
     register("runs_held", Poset::Discrete, false, "held");
     let stamp = [("name", text()), ("at", Type::Instant), ("actor", text())];
@@ -187,6 +219,15 @@ impl Verdict {
             Verdict::Failed => "failed",
         }
     }
+}
+
+/// How a proposal ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Closing {
+    /// The action was carried out.
+    Done,
+    /// The action will not be carried out.
+    Dropped,
 }
 
 /// One record, as a command writes it. Probabilities, priors and deliveries are in thousandths.
@@ -318,6 +359,39 @@ pub enum Record {
     Goal {
         /// The term.
         term: Term,
+    },
+    /// A goal edge: `child` serves `parent` with a weight (`Served`). Its entity is named by the pair. Writing it again
+    /// revises its weight.
+    Serve {
+        /// The claim that serves.
+        child: String,
+        /// The claim served.
+        parent: String,
+        /// The share of the parent's usefulness that the child carries, in thousandths, in (0, 1000].
+        weight: i64,
+    },
+    /// An action not yet taken (`Proposed`). Writing it again revises it.
+    Proposal {
+        /// What the action is.
+        intent: String,
+        /// Its cost, in thousandths of an hour of the scarce resource.
+        cost: i64,
+        /// The tests it would run: a claim, and the probabilities, in thousandths, that the line holds if the claim does
+        /// and if its rival does.
+        tests: Vec<(String, i64, i64)>,
+        /// What it would add to a claim's delivery if it succeeds, in thousandths.
+        lifts: Vec<(String, i64)>,
+        /// The proposals that must be done before it can start.
+        requires: Vec<String>,
+        /// The probability, in thousandths, that it succeeds.
+        works: i64,
+    },
+    /// The end of a proposal (`Closed`).
+    Close {
+        /// How it ended.
+        closing: Closing,
+        /// Why, for a dropped proposal; empty for a done one.
+        reason: String,
     },
 }
 
@@ -460,6 +534,39 @@ pub fn event(name: &str, at: Instant, actor: &str, record: &Record) -> Result<De
         Record::Tuning { reason } => ("Tuned", vec![("reason", Value::str(reason))]),
         Record::Void { reason } => ("Voided", vec![("reason", Value::str(reason))]),
         Record::Goal { term } => ("Aimed", vec![("term", Value::str(print_term(term)))]),
+        Record::Serve { child, parent, weight } => (
+            "Served",
+            vec![("child", Value::str(child)), ("parent", Value::str(parent)), ("weight", Value::int(*weight))],
+        ),
+        Record::Proposal { intent, cost, tests, lifts, requires, works } => {
+            let bears: Vec<String> = tests.iter().map(|(c, a, b)| format!("{c}:{a}:{b}")).collect();
+            let lifts: Vec<String> = lifts.iter().map(|(c, d)| format!("{c}:{d}")).collect();
+            (
+                "Proposed",
+                vec![
+                    ("intent", Value::str(intent)),
+                    ("cost", Value::int(*cost)),
+                    ("bears", texts(&bears)),
+                    ("lifts", texts(&lifts)),
+                    ("requires", texts(requires)),
+                    ("works", Value::int(*works)),
+                    ("status", Value::str("open")),
+                ],
+            )
+        }
+        Record::Close { closing, reason } => (
+            "Closed",
+            vec![
+                (
+                    "status",
+                    Value::str(match closing {
+                        Closing::Done => "done",
+                        Closing::Dropped => "dropped",
+                    }),
+                ),
+                ("reason", Value::str(reason)),
+            ],
+        ),
     };
     let at = datetime_of(at).map_err(|e| Error(e.to_string()))?;
     let stamp = [("name", Value::str(name)), ("at", Value::Datetime(at)), ("actor", Value::str(actor))];

@@ -70,10 +70,19 @@ pub fn expected(tree: &Tree, fixed: &BTreeMap<&str, f64>) -> BTreeMap<String, f6
 
 /// How much a claim's holding adds to the goal, every claim it does not decide at its own belief. Zero for a claim
 /// the goal does not reach, and in a tree with no goal.
-pub fn usefulness(tree: &Tree, name: &str) -> f64 {
+fn direct(tree: &Tree, name: &str) -> f64 {
     let Some(goal) = &tree.goal else { return 0.0 };
     let at = |p: f64| value(goal, &expected(tree, &BTreeMap::from([(name, p)])), tree.at);
     at(1.0) - at(0.0)
+}
+
+/// A claim's usefulness: what its holding adds to the goal directly, plus, for each goal edge that it serves, the
+/// edge's weight times the usefulness of the claim served, at most 1. A goal edge changes no delivery, belief or
+/// value of the goal; it says only that the child is relevant to the parent. The edges are acyclic (`reading::tree`).
+pub fn usefulness(tree: &Tree, name: &str) -> f64 {
+    let pulled: f64 =
+        tree.serves.iter().filter(|s| s.child == name).map(|s| s.weight * usefulness(tree, &s.parent)).sum();
+    (direct(tree, name) + pulled).clamp(0.0, 1.0)
 }
 
 /// The price at `at` of a test: `1 - u m`, written as the term `Not(Importance(2, Conj([u, m], 0)))`, since the

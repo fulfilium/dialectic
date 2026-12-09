@@ -23,8 +23,8 @@ use prodrome_term::term::{Term, TermF};
 
 use crate::bounds::beliefs;
 use crate::record::{
-    Claim, Concern, Correlation, Evidence, Forecast, Kind, Leaf, Lineage, Outcome, Parent, Pool, Prediction, Prior,
-    Rule, Scope, Source, Tree, Tuning, pool_of,
+    Bearing, Claim, Concern, Correlation, Evidence, Forecast, Kind, Leaf, Lineage, Outcome, Parent, Pool, Prediction,
+    Prior, Proposal, Rule, Scope, Serve, Source, Status, Tree, Tuning, pool_of,
 };
 use crate::scale::Step;
 use crate::schema::declaration;
@@ -156,6 +156,8 @@ enum Built {
     Lineage(BTreeSet<String>),
     Pool(BTreeSet<String>),
     Goal(Term),
+    Serve(Serve),
+    Proposal(Proposal),
     Nothing,
 }
 
@@ -171,6 +173,8 @@ enum Entry {
     Lineage,
     Pool,
     Goal,
+    Serve,
+    Proposal,
 }
 
 fn entry(constructor: &str) -> Entry {
@@ -184,6 +188,8 @@ fn entry(constructor: &str) -> Entry {
         "Chained" => Entry::Lineage,
         "Pooled" => Entry::Pool,
         "Aimed" => Entry::Goal,
+        "Served" => Entry::Serve,
+        "Proposed" | "Closed" => Entry::Proposal,
         other => unreachable!("the schema has no event {other}"),
     }
 }
@@ -200,6 +206,8 @@ impl fmt::Display for Entry {
             Entry::Lineage => "lineage",
             Entry::Pool => "pool",
             Entry::Goal => "goal",
+            Entry::Serve => "goal edge",
+            Entry::Proposal => "proposal",
         })
     }
 }
@@ -244,6 +252,8 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
     let mut declared = Vec::new();
     let mut pooled = Vec::new();
     let mut goals = Vec::new();
+    let mut serves = Vec::new();
+    let mut proposals = BTreeMap::new();
     let mut latest = None;
     for (key, stream) in folded.entities() {
         let admitted: Vec<&Stamp<Declared>> = stream
@@ -272,6 +282,10 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
             Built::Lineage(groups) => declared.push((name.to_owned(), groups)),
             Built::Pool(cells) => pooled.push((name.to_owned(), cells)),
             Built::Goal(term) => goals.push((name.to_owned(), term)),
+            Built::Serve(serve) => serves.push((name.to_owned(), serve)),
+            Built::Proposal(proposal) => {
+                proposals.insert(name.to_owned(), proposal);
+            }
             Built::Nothing => {}
         }
     }
@@ -299,7 +313,10 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
         [(name, term)] => (goal(name, term, &claims, &delivery)?, Some(term.clone())),
         [(a, _), (b, _), ..] => return fail(format!("{a} and {b} are both goals; a store has one")),
     };
-    let tree = Tree { at: at.or(latest).unwrap_or(Instant::MIN), claims, delivers, lineages, pools, goal };
+    let serves = check_serves(serves, &claims)?;
+    check_proposals(&proposals, &claims)?;
+    let tree =
+        Tree { at: at.or(latest).unwrap_or(Instant::MIN), claims, delivers, lineages, pools, goal, serves, proposals };
     let known = beliefs(&tree, &BTreeMap::new());
     if let Some(name) = tree.delivers.keys().find(|name| known[*name].point.is_none()) {
         return fail(format!(
@@ -428,10 +445,102 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
             }
             Built::Pool(cells)
         }
+        Entry::Serve => {
+            let weight = entity.share("weight", false)?;
+            if weight == 0.0 {
+                return fail(format!("{name}: a goal edge carries a weight above 0"));
+            }
+            Built::Serve(Serve { child: entity.text("child")?, parent: entity.text("parent")?, weight })
+        }
+        Entry::Proposal => {
+            if !entity.admitted.iter().any(|s| s.event.constructor() == "Proposed") {
+                return Ok(Built::Nothing);
+            }
+            Built::Proposal(proposal(entity)?)
+        }
         Entry::Goal => {
             let text = entity.text("term")?;
             Built::Goal(parse_term(&text).map_err(|e| Error(format!("{name}: its term does not parse: {}", e.0)))?)
         }
+    })
+}
+
+/// The items of a register that holds a list of texts.
+fn items(entity: &Entity<'_>, register: &str) -> Result<Vec<String>, Error> {
+    match entity.one(register)?.0 {
+        Datum::List(items) => Ok(items
+            .iter()
+            .filter_map(|d| match d {
+                Datum::Text(t) => Some(t.clone()),
+                _ => None,
+            })
+            .collect()),
+        other => fail(format!("{}: its {register} is {other:?}, not a list", entity.name)),
+    }
+}
+
+/// A proposal: what it says and where it stands. Its claims and requirements are checked once all are read.
+fn proposal(entity: &Entity<'_>) -> Result<Proposal, Error> {
+    let name = entity.name;
+    let cost = entity.integer("cost")?;
+    if cost <= 0 {
+        return fail(format!("{name}: its cost is {cost} thousandths of an hour; it must be above 0"));
+    }
+    let works = entity.share("works", false)?;
+    if works == 0.0 {
+        return fail(format!("{name}: its chance of working is above 0"));
+    }
+    // An item is `claim:a[:b]`, the claim named first and each number in thousandths.
+    let numbers = |item: &str, count: usize| -> Result<(String, Vec<f64>), Error> {
+        let mut parts = item.rsplitn(count + 1, ':');
+        let numbers: Option<Vec<f64>> =
+            (0..count).map(|_| parts.next()?.parse::<i64>().ok().map(|n| n as f64 / 1000.0)).collect();
+        match (parts.next(), numbers) {
+            (Some(claim), Some(mut numbers)) => {
+                numbers.reverse();
+                Ok((claim.to_owned(), numbers))
+            }
+            _ => fail(format!("{name}: {item:?} is not a claim and {count} number(s) in thousandths")),
+        }
+    };
+    let mut tests = Vec::new();
+    for item in items(entity, "bears")? {
+        let (claim, n) = numbers(&item, 2)?;
+        if n.iter().any(|p| *p <= 0.0 || *p >= 1.0) {
+            return fail(format!("{name}: the probabilities of its test of {claim} lie strictly between 0 and 1"));
+        }
+        tests.push(Bearing { claim, held_if_claim: n[0], held_if_rival: n[1] });
+    }
+    let mut lifts = Vec::new();
+    for item in items(entity, "lifts")? {
+        let (claim, n) = numbers(&item, 1)?;
+        if !(0.0..=1.0).contains(&n[0]) {
+            return fail(format!("{name}: its lift of {claim} lies from 0 to 1"));
+        }
+        lifts.push((claim, n[0]));
+    }
+    let states: BTreeSet<&str> = entity
+        .reading("status")
+        .iter()
+        .filter_map(|s| match s.event.written(declaration().register("status").expect("the schema declares it")) {
+            Some(Datum::Alternative(p)) => Some(p.as_str()),
+            _ => None,
+        })
+        .collect();
+    let status = match states.iter().copied().collect::<Vec<_>>().as_slice() {
+        ["open"] => Status::Open,
+        ["done"] => Status::Done,
+        ["dropped"] => Status::Dropped,
+        _ => Status::Contested,
+    };
+    Ok(Proposal {
+        intent: entity.text("intent")?,
+        cost: cost as f64 / 1000.0,
+        tests,
+        lifts,
+        requires: items(entity, "requires")?,
+        works,
+        status,
     })
 }
 
@@ -631,4 +740,84 @@ fn check_parts(claims: &BTreeMap<String, Claim>) -> Result<(), Error> {
         walk(claims, name, &mut Vec::new(), &mut done)?;
     }
     Ok(())
+}
+
+/// A path that loops among `edges` (each name to the names it leads to), as text, if one does.
+fn find_loop(edges: &BTreeMap<&str, Vec<&str>>) -> Option<String> {
+    fn walk<'a>(
+        edges: &BTreeMap<&'a str, Vec<&'a str>>,
+        name: &'a str,
+        path: &mut Vec<&'a str>,
+        done: &mut BTreeSet<&'a str>,
+    ) -> Option<String> {
+        if done.contains(name) {
+            return None;
+        }
+        if path.contains(&name) {
+            return Some(format!("{} -> {name}", path.join(" -> ")));
+        }
+        path.push(name);
+        for next in edges.get(name).into_iter().flatten() {
+            if let Some(found) = walk(edges, next, path, done) {
+                return Some(found);
+            }
+        }
+        path.pop();
+        done.insert(name);
+        None
+    }
+    let mut done = BTreeSet::new();
+    edges.keys().find_map(|name| walk(edges, name, &mut Vec::new(), &mut done))
+}
+
+/// Refuses goal edges that name unknown claims or that serve themselves, that give a parent weights above 1 in all, or
+/// that loop, and answers the edges.
+fn check_serves(serves: Vec<(String, Serve)>, claims: &BTreeMap<String, Claim>) -> Result<Vec<Serve>, Error> {
+    let mut shares: BTreeMap<&str, f64> = BTreeMap::new();
+    for (name, serve) in &serves {
+        for claim in [&serve.child, &serve.parent] {
+            if !claims.contains_key(claim) {
+                return fail(format!("{name}: {claim} is not a claim"));
+            }
+        }
+        if serve.child == serve.parent {
+            return fail(format!("{name}: a claim cannot serve itself"));
+        }
+        *shares.entry(&serve.parent).or_default() += serve.weight;
+    }
+    if let Some((parent, total)) = shares.iter().find(|(_, total)| **total > 1.0 + 1e-9) {
+        return fail(format!("{parent}: the weights of its serving claims sum to {total:.3}; they sum to at most 1"));
+    }
+    let mut edges: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for (_, serve) in &serves {
+        edges.entry(&serve.parent).or_default().push(&serve.child);
+    }
+    if let Some(found) = find_loop(&edges) {
+        return fail(format!("the goal edges loop: {found}"));
+    }
+    Ok(serves.into_iter().map(|(_, serve)| serve).collect())
+}
+
+/// Refuses proposals that test a claim that is not tested directly, lift a claim that is not one, require a proposal
+/// that is not written, or loop.
+fn check_proposals(proposals: &BTreeMap<String, Proposal>, claims: &BTreeMap<String, Claim>) -> Result<(), Error> {
+    for (name, proposal) in proposals {
+        for test in &proposal.tests {
+            if !matches!(claims.get(&test.claim), Some(Claim { kind: Kind::Leaf(_), .. })) {
+                return fail(format!("{name}: it tests {}, which is not a claim tested directly", test.claim));
+            }
+        }
+        if let Some((claim, _)) = proposal.lifts.iter().find(|(claim, _)| !claims.contains_key(claim)) {
+            return fail(format!("{name}: it lifts {claim}, which is not a claim"));
+        }
+        if let Some(missing) = proposal.requires.iter().find(|r| !proposals.contains_key(*r)) {
+            return fail(format!("{name}: it requires {missing}, which is not a proposal"));
+        }
+    }
+    let edges: BTreeMap<&str, Vec<&str>> =
+        proposals.iter().map(|(n, p)| (n.as_str(), p.requires.iter().map(String::as_str).collect())).collect();
+    match find_loop(&edges) {
+        Some(found) => fail(format!("the requirements loop: {found}")),
+        None => Ok(()),
+    }
 }
