@@ -60,10 +60,14 @@ specification) and quality (comfort and energy).
     unit of evidence.],
   [Pool], [Cells that are samples of one system under one learner configuration, such as members drawn from one
     generator, which count as one cell.],
+  [Goal edge], [A claim that serves another with a weight, so that the goal reaches claims it does not name. It changes
+    usefulness and never belief.],
+  [Proposal], [An action not yet taken: its cost in hours of the scarce resource, the tests it would run, what it
+    would deliver, what it needs first and its chance of working. It is open until it is done or dropped.],
 )
 
 Every kind is kept in a Prodrome store from the first record, and each record is written by one command. The section
-"Records in a store" describes how. Today the store holds the question's goal, claims, predictions, readings, papers, lineages, pools and
+"Records in a store" describes how. Today the store holds the question's goal, claims, predictions, readings, papers, lineages, pools, goal edges, proposals and
 runs (a run with its group, the predictions it tests and its command); experiments, commits, machines and outputs are
 not records yet. Content is Typst, and because the team and its agents write it, a document may use Typst's HTML
 export: a run's video beside the number it backs, or an interactive plot.
@@ -374,6 +378,66 @@ exactly 1; a law test pins that floor, so that a change of Prodrome's clamp show
 much a test could teach about what matters; its cost in samples, wall clock and tokens is weighed beside it, metric by
 metric. A decision-theoretic value of information (the expected gain of the best action after the test) is the exact
 form. It needs the decisions written down, and the expected movement stands in for it until they are.
+
+== Goal edges: usefulness below the named claims
+
+A goal that names only the top claims leaves a mechanism claim, learned on the way to them, with a usefulness of 0:
+nothing connects it to the goal. `dialectic serve CHILD --to PARENT --weight W` writes a *goal edge*, which says that
+the child is relevant to the parent and carries a share $W$, above 0 and at most 1, of the parent's usefulness. A claim may serve
+several parents, so the edges form a directed acyclic graph. A parent's weights sum to at most 1, and a write that
+breaks this, serves a claim from itself or closes a loop is refused.
+
+The usefulness of a claim $c$ is
+
+$ u(c) = min(1, d(c) + sum_(c -> q) W_(c q) dot u(q)), $
+
+where $d(c)$ is the usefulness as defined above: the goal with $c$ held at 1, less the goal with it at 0, every other
+claim at its expected delivery. It is 0 for a claim the goal does not reach. The parents are read before the children,
+so a claim that feeds several parents sums their pulls, as issue 6 asks. Through one parent a child's pull is at most the
+parent's usefulness, because $W <= 1$.
+
+An edge is not evidence that its parent is achieved, so it changes nothing else. It leaves the goal's term, every
+delivery, every belief and the goal's value as they were, and it leaves the usefulness of every claim that is not below
+the parent as it was. A claim on an edge need not deliver anything, because only $d$ reads a delivery. In the example,
+`one_number` delivers nothing by itself and is not named by the goal. It serves `few_real_days` with a weight of 0.6,
+and its usefulness is $0.6 times 0.700 = 0.420$ where it was 0.
+
+*Belief and usefulness are two graphs.* `compose` says what makes a claim true, and its edges carry belief by the
+Fréchet bounds. `serve` says what a claim matters to, and its edges carry usefulness. A claim that is composed of
+others need not serve them, and a claim may serve what it is not part of. Serving never changes a belief, and composing
+never changes a usefulness except through the claim's own delivery.
+
+= Proposals and the plan
+
+A research project picks its next action by value. A *proposal* (`dialectic propose NAME --says TEXT --cost HOURS`) is an
+action not yet taken: an experiment, a paper to read, an instrument to build. The *cost* is in hours of the scarce
+resource (an engineer's time, or machine time when that is what limits the project), and is above 0. A proposal may name
+
+- `--test CLAIM:P_HELD_IF_CLAIM:P_HELD_IF_RIVAL`, a line it would register, with the two probabilities a prediction
+  states, on a claim tested directly;
+- `--delivers CLAIM:DELTA`, the rise in $[0, 1]$ of that claim's delivery if the action succeeds;
+- `--requires PROPOSAL`, a proposal that must be done first;
+- `--works P`, its chance of succeeding, 1 when absent.
+
+Its *information* is the sum, over its tests, of the claim's usefulness times the expected movement of the claim's
+belief. The movement is the one the price table above computes from the two probabilities, and is the same code. Its
+*progress* is the sum, over what it delivers, of the claim's usefulness times DELTA. Its *value* is $v = "works" dot
+("information" + "progress")$. A proposal registers no prediction: when it is run, its lines are registered with
+`predict` as always, and the two are not coupled.
+
+Doing an action may open another. The *index* of a proposal is the Gittins index of the best chain that starts at it
+through proposals that require the one before. For a chain $x_0, x_1, ..., x_k$, with $T_t$ the cost of the steps
+before step $t$ and $gamma$ the discount per hour,
+
+$ "index" = max_k (sum_(t <= k) gamma^(T_t) (product_(s < t) "works"_s) v_t) / (sum_(t <= k) gamma^(T_t) (product_(s < t) "works"_s) c_t). $
+
+A step counts only if the steps before it worked, and costs only if they did. The prefix of one step is the proposal
+alone, so the index is never below its own $v / c$. A proposal with no usefulness in any of its tests and lifts has
+value 0 and index 0. A later step may require other proposals too, and joins a chain when they are done or earlier in
+it. `dialectic plan` prints the open proposals that can start by index, then those that wait for a requirement that is
+not done, with the index of their own chains as if it were. `done` and `drop` (with `--why`) end a proposal and take it
+out of the plan; dropping a requirement leaves what needs it waiting. `dialectic json` lists every proposal with its
+index.
 
 = The seven questions under this proposal
 
@@ -690,6 +754,25 @@ the maintainer.
 + *GRADE's units are unchanged*: they are already counted once per lineage, whatever the cells it read.
 + *Pools are results for a reader that distrusts their writer*: that reader sees the cells apart.
 
+= Decisions on goal edges and proposals (made for the maintainer, 2026-12-09)
+
+These follow the open issues on usefulness over a goal graph and on ranked proposals. Each is open to change by the
+maintainer.
+
++ *The goal's tree extends below its named claims by `serve`, apart from `compose`*, so that a mechanism claim gets a
+  usefulness without getting a belief from, or lending one to, the claim it serves.
++ *A goal edge adds a share of the parent's usefulness and changes nothing the goal reads.* A weighted mean of the
+  parent's delivery with its servers' would make serving a claim count as evidence that the parent is achieved, move
+  the goal's value, and let a child be worth more than its parent. The sum is clamped to 1.
++ *A parent's weights sum to at most 1*, so that no claim passes on more than all of its parent's usefulness through
+  one edge's share.
++ *A claim on an edge needs no delivery and no point belief*, because the edge never reads either.
++ *A proposal's information uses the movement of an untuned test*, since it is registered before its method is
+  tuned on its cell.
++ *The discount is a flag of the reading, not a record*: it is a reader's rate of impatience for the resource, so two
+  readers may differ. `json` uses 0.99 per hour.
++ *A proposal's requirements are met by `done` alone.* Registering predictions for it is independent of it.
+
 = Sources
 
 Checked against the primary text here: the IPCC note's likelihood table, confidence qualifiers, and evidence and
@@ -699,7 +782,8 @@ probabilities in the matrix (Heuer, R. J., 1999, _Psychology of Intelligence Ana
 Intelligence, chapter 8); GRADE's four levels, starting points and eight factors (Schünemann, H., et al., eds., 2013,
 _GRADE Handbook_, updated October 2013).
 
-From secondary sources only: Kass, R. E., and Raftery, A. E., 1995, "Bayes factors", _Journal of the American
+From secondary sources only: Gittins, J. C., 1979, "Bandit processes and dynamic allocation indices", _Journal of the
+Royal Statistical Society B_ 41, 148--177 (the index of a chain of steps, each worth a reward and a cost); Kass, R. E., and Raftery, A. E., 1995, "Bayes factors", _Journal of the American
 Statistical Association_ 90, 773--795 (the bands above); Jeffreys, H., 1961, _Theory of Probability_, third edition;
 Mellers, B., et al., 2014, "Psychological strategies for winning a geopolitical forecasting tournament", _Psychological
 Science_ 25, 1106--1115; Brier, G. W., 1950, "Verification of forecasts expressed in terms of probability", _Monthly

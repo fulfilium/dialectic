@@ -245,3 +245,73 @@ pool generator: house-1, house-2, house-3, house-4
 
 # For a program, the same reading as one JSON object (not shown here).
 $ dialectic json --store heat-pump
+
+# A claim learned along the way, which the goal does not name and which delivers nothing by itself: the house's heat
+# loss is one number, so a week of readings fits it. It serves `few_real_days` with a weight of 0.6, which says that it
+# is relevant to that claim. Its usefulness is the weight times the usefulness of `few_real_days`. Serving changes no
+# belief, no delivery and no value of the goal, and no claim's usefulness but the child's.
+$ dialectic claim one_number --store heat-pump --actor lead --at 2026-10-20T09:00:00 \
+    --says "the house's heat loss is one number, so a week of readings fits it" \
+    --prior 0.5 --why "the walls are uniform, but nobody has measured the attic" \
+    --cell real --rival "the attic loses heat in its own way"
+$ dialectic claim attic --store heat-pump --actor lead --at 2026-10-20T09:05:00 \
+    --says "the attic is insulated as planned" --prior 0.6 --why "the builder's receipt says so" \
+    --cell real --rival "the receipt is for another house"
+$ dialectic serve one_number --to few_real_days --weight 0.6 --store heat-pump --actor lead --at 2026-10-20T09:10:00
+
+# A parent's weights sum to at most 1, and the edges never loop.
+$ dialectic serve attic --to few_real_days --weight 0.6 --store heat-pump --actor lead --at 2026-10-20T09:11:00
+dialectic serve: few_real_days: the weights of its serving claims sum to 1.200; they sum to at most 1
+$ dialectic serve few_real_days --to one_number --weight 0.1 --store heat-pump --actor lead --at 2026-10-20T09:12:00
+dialectic serve: the goal edges loop: few_real_days -> one_number -> few_real_days
+$ dialectic serve attic --to few_real_days --weight 0.3 --store heat-pump --actor lead --at 2026-10-20T09:13:00
+$ dialectic show --store heat-pump
+read at 2026-10-20T09:13:00, trusting every writer
+claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
+any_house            0.682            likely                  0.427            1/1    low         0.000       low
+attic                0.600            about as likely as not  0.600            0/1    very low    0.210       low -imprecision
+few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
+one_number           0.500            about as likely as not  0.500            0/1    very low    0.420       low -imprecision
+saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
+goal at the expected deliveries: 0.420
+serves: attic -> few_real_days with weight 0.300
+serves: one_number -> few_real_days with weight 0.600
+lineage cold-fixes: cold-1, cold-2, cold-3
+pool generator: house-1, house-2, house-3, house-4
+
+# Proposals: actions not yet taken, each with its cost in hours of the scarce resource (here, the engineer's time), the
+# lines it would register, what it would add to a claim's delivery, and what it needs first. A test's information is
+# the claim's usefulness times the movement the registered probabilities give it, as the price of a test is. The
+# value is the chance of working times information and progress. `plan` ranks the open proposals that can start by
+# the Gittins index of the best chain that begins at each, at a discount of 0.99 per hour, and lists those that wait.
+$ dialectic propose measure_attic --store heat-pump --actor engineer --at 2026-10-21T09:00:00 \
+    --says "measure the attic's heat loss with a camera" --cost 4 --works 0.9 \
+    --test one_number:0.9:0.3 --test attic:0.9:0.5
+$ dialectic propose fit_week --store heat-pump --actor engineer --at 2026-10-21T09:05:00 \
+    --says "fit the model to one week of readings and check it on the next" --cost 3 --works 0.9 \
+    --requires measure_attic --delivers few_real_days:0.8
+$ dialectic propose reread_pilot --store heat-pump --actor engineer --at 2026-10-21T09:10:00 \
+    --says "reread the pilot's logs for the weeks it missed" --cost 1 --test few_real_days:0.7:0.4
+$ dialectic propose rewrite_paper --store heat-pump --actor engineer --at 2026-10-21T09:15:00 \
+    --says "write the results up" --cost 20
+$ dialectic plan --store heat-pump
+read at 2026-10-21T09:15:00, trusting every writer
+index   value   information  progress  cost     proposal             chain
+0.1008  0.1008  0.1008       0.0000    1.00     reread_pilot         reread_pilot
+0.0888  0.1497  0.1663       0.0000    4.00     measure_attic        measure_attic -> fit_week
+0.0000  0.0000  0.0000       0.0000    20.00    rewrite_paper        rewrite_paper
+waiting on others:
+0.1680  0.5040  0.0000       0.5600    3.00     fit_week             fit_week   (needs measure_attic)
+
+# A proposal that is done leaves the plan, and what required it can start; one that is dropped leaves it too.
+$ dialectic done measure_attic --store heat-pump --actor engineer --at 2026-10-22T09:00:00
+$ dialectic drop rewrite_paper --store heat-pump --actor lead --at 2026-10-22T09:05:00 \
+    --why "nothing to write until the real-house retests are in"
+$ dialectic plan --store heat-pump
+read at 2026-10-22T09:05:00, trusting every writer
+index   value   information  progress  cost     proposal             chain
+0.1680  0.5040  0.0000       0.5600    3.00     fit_week             fit_week
+0.1008  0.1008  0.1008       0.0000    1.00     reread_pilot         reread_pilot

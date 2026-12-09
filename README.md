@@ -38,7 +38,7 @@ as one group), `pool` (cells that are samples of one system under one learner co
 cell), `tuned` (a mark on a prediction registered after its method was tuned on its cell, which moves its ratio
 one step toward 1), `void` (a prediction whose test will never be read, because its runs were invalidated or never
 made: it moves nothing, is not scored and leaves the open tests; a prediction that was read cannot be withdrawn),
-`run` and `goal`. A record that a reading of the store would refuse is not
+`run`, `goal`, `serve`, `propose`, `done` and `drop` (the last four below). A record that a reading of the store would refuse is not
 written: an unknown claim, a rival the claim does not name, a probability out of range, a second outcome. `dialectic`
 alone prints every command's flags.
 
@@ -81,6 +81,22 @@ an agent's results as claims and prints the reading that trusts every writer whe
 `dialectic json --store DIR` prints the same reading as one JSON object, for a program: each claim's statement,
 belief and next cell (low, high and point), confidence, usefulness, and its evidence with outcomes. A program reads
 this, never the table that `show` lays out for a person.
+
+## Goal edges and the plan
+
+The goal names a few top claims, so a mechanism claim learned along the way has a usefulness of 0. `dialectic serve
+CHILD --to PARENT --weight W` says that the child is relevant to the parent, with a weight in (0, 1] (a parent's
+weights sum to at most 1; loops are refused). A claim's usefulness is its direct usefulness (the goal with the claim
+held at 1, less the goal with it at 0) plus, for each edge it serves, the weight times the parent's usefulness, at most
+1. `serve` changes no belief, no delivery and not the goal's value, and no claim's usefulness but the child's;
+`compose` alone carries belief, and the design note says why the two graphs are kept apart.
+
+`dialectic propose NAME --says TEXT --cost HOURS [--test CLAIM:P_HELD_IF_CLAIM:P_HELD_IF_RIVAL...]
+[--delivers CLAIM:DELTA...] [--requires PROPOSAL...] [--works P]` writes an action not yet taken, with its cost in
+hours of the scarce resource. `dialectic plan --store DIR [--discount G]` ranks the open proposals that can start by
+the Gittins index of the best chain beginning at each: value per cost, where value is the chance of working times what
+the tests would teach (usefulness times expected movement of belief, from the registered probabilities) plus what the
+proposal would deliver. Proposals that wait on others follow. `done NAME` and `drop NAME --why TEXT` end a proposal.
 
 ## Build
 

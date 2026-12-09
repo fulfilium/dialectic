@@ -2,14 +2,15 @@
 //! computes (docs/design.typ).
 //!
 //! - `init DIR` begins a store.
-//! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `tuned`, `void`, `observe`, `paper`, `lineage`, `pool`, `run` and
-//!   `goal` each append one event under `--actor`, dated `--at` (the clock when it is absent), and print the new
+//! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `tuned`, `void`, `observe`, `paper`, `lineage`, `pool`,
+//!   `run`, `goal`, `serve`, `propose`, `done` and `drop` each append one event under `--actor`, dated `--at` (the clock when it is absent), and print the new
 //!   object's name. A record that a reading of the store would refuse is not written.
 //! - `show` prints each claim's belief, likelihood word, generality to the next pool of cells, tested pools over the
 //!   pools of its scope, confidence and usefulness, then the goal as a Prodrome term and its value, then each lineage of
 //!   groups and each pool of cells that the reading counts as one unit of evidence; `tests` prints each open prediction with its price,
 //!   most urgent first; `score` prints the Brier score of each registrant's stated predictions, beside the base rate's;
-//!   `json` prints the confirmed reading as one JSON object for a program (each claim's statement, numbers at full
+//!   `plan` prints the open proposals that can start, ranked by the Gittins index of their best chain, then those that
+//!   wait on others; `json` prints the confirmed reading as one JSON object for a program (each claim's statement, numbers at full
 //!   precision, and its evidence with outcomes).
 //!   Each reads the store at `--at` (every write when it is absent). With `--untrusted ACTOR`, it reads that actor's
 //!   results as claims, and after the confirmed reading prints the lines of the reading that trusts every writer where
@@ -22,10 +23,13 @@ use std::process::ExitCode;
 use dialectic::belief::{belief, movement, pool_log_ratios};
 use dialectic::bounds::{Interval, beliefs, next_cells};
 use dialectic::grade::{confidence, grade};
+use dialectic::plan::{DISCOUNT, plan, worth};
 use dialectic::reading::tree;
-use dialectic::record::{Concern, Correlation, Forecast, Kind, Leaf, Outcome, Rule, Scope, Source, Tree, pool_of};
+use dialectic::record::{
+    Concern, Correlation, Forecast, Kind, Leaf, Outcome, Rule, Scope, Source, Status, Tree, pool_of,
+};
 use dialectic::scale::{Likelihood, Step};
-use dialectic::schema::{On, Record, Verdict, event};
+use dialectic::schema::{Closing, On, Record, Verdict, event};
 use dialectic::score::{base_rate, brier, scored};
 use dialectic::store::{self, Trust};
 use dialectic::worth::{expected, goal, price, usefulness, value};
@@ -52,9 +56,17 @@ const USAGE: &str = "usage:
   dialectic pool NAME --cell CELL... WRITE
   dialectic run NAME --group GROUP --test PREDICTION... --command TEXT WRITE
   dialectic goal NAME --rule all|any --part CLAIM... [--p P] WRITE
+  dialectic serve CHILD --to PARENT --weight W WRITE
+  dialectic propose NAME --says TEXT --cost HOURS [--test CLAIM:P_HELD_IF_CLAIM:P_HELD_IF_RIVAL...]
+            [--delivers CLAIM:DELTA...] [--requires PROPOSAL...] [--works P] WRITE
+  dialectic done PROPOSAL WRITE
+  dialectic drop PROPOSAL --why TEXT WRITE
   dialectic show|tests|score|json --store DIR [--at INSTANT] [--untrusted ACTOR...]
-where WRITE is --store DIR --actor ACTOR [--at INSTANT]; P and D are numbers in [0, 1] with at most three decimals,
-and R is a ratio of the coarse scale: 1/100, 1/20, 1/5, 1/2, 1, 2, 5, 20 or 100";
+  dialectic plan --store DIR [--discount G] [--at INSTANT] [--untrusted ACTOR...]
+where WRITE is --store DIR --actor ACTOR [--at INSTANT]; P, D, W and DELTA are numbers in [0, 1] with at most three
+decimals (W above 0), HOURS is a positive number of hours of
+the scarce resource, G is a discount per hour in (0, 1] (0.99 when absent), and R is a ratio of the coarse scale:
+1/100, 1/20, 1/5, 1/2, 1, 2, 5, 20 or 100";
 
 /// A command's words: its positional arguments, and its flags, each with its values in order.
 struct Args {
@@ -115,6 +127,35 @@ fn thousandths(text: &str) -> Result<i64, String> {
     }
     let n = whole.parse::<i64>().map_err(|_| refused())? * 1000 + format!("{fraction:0<3}").parse::<i64>().unwrap_or(0);
     if n > 1000 { Err(refused()) } else { Ok(n) }
+}
+
+/// A number with at most three decimals, in thousandths, from `low` to `high` thousandths.
+fn scaled(text: &str, low: i64, high: i64) -> Result<i64, String> {
+    let refused = || {
+        format!(
+            "{text} is not a number from {} to {} with at most three decimals",
+            low as f64 / 1000.0,
+            high as f64 / 1000.0
+        )
+    };
+    let n = (text.parse::<f64>().map_err(|_| refused())? * 1000.0).round();
+    if (n / 1000.0 - text.parse::<f64>().unwrap_or(f64::NAN)).abs() > 1e-9 || n < low as f64 || n > high as f64 {
+        return Err(refused());
+    }
+    Ok(n as i64)
+}
+
+/// `CLAIM:a[:b]`: the claim, then `count` numbers in [0, 1].
+fn claim_with(flag: &str, text: &str, count: usize) -> Result<(String, Vec<i64>), String> {
+    let mut parts = text.rsplitn(count + 1, ':');
+    let numbers: Option<Vec<&str>> = (0..count).map(|_| parts.next()).collect();
+    match (parts.next(), numbers) {
+        (Some(claim), Some(mut numbers)) => {
+            numbers.reverse();
+            Ok((claim.to_owned(), numbers.into_iter().map(thousandths).collect::<Result<_, _>>()?))
+        }
+        _ => Err(format!("--{flag} {text} is not CLAIM followed by {count} number(s), joined by colons")),
+    }
 }
 
 fn instant(text: &str) -> Result<Instant, String> {
@@ -241,13 +282,47 @@ fn record(command: &str, args: &mut Args, dag: &store::History) -> Result<Record
             let p = args.maybe("p")?.map(|p| p.parse::<f64>().map_err(|_| format!("--p {p} is not a number")));
             Record::Goal { term: goal(rule(&args.need("rule")?)?, parts, p.transpose()?).map_err(|e| e.0)? }
         }
+        "serve" => {
+            let parent = args.need("to")?;
+            let weight = thousandths(&args.need("weight")?)?;
+            let child = args.positional.first().ok_or("serve needs the claim that serves")?.clone();
+            Record::Serve { child, parent, weight }
+        }
+        "propose" => Record::Proposal {
+            intent: args.need("says")?,
+            cost: scaled(&args.need("cost")?, 1, i64::MAX / 2)?,
+            tests: args
+                .many("test")
+                .iter()
+                .map(|t| claim_with("test", t, 2).map(|(claim, n)| (claim, n[0], n[1])))
+                .collect::<Result<_, _>>()?,
+            lifts: args
+                .many("delivers")
+                .iter()
+                .map(|d| claim_with("delivers", d, 1).map(|(claim, n)| (claim, n[0])))
+                .collect::<Result<_, _>>()?,
+            requires: args.many("requires"),
+            works: args.maybe("works")?.map_or(Ok(1000), |w| thousandths(&w))?,
+        },
+        "done" => Record::Close { closing: Closing::Done, reason: String::new() },
+        "drop" => Record::Close { closing: Closing::Dropped, reason: args.need("why")? },
         other => return Err(format!("{other} is not a command\n{USAGE}")),
     })
 }
 
+/// The entity a write command names: the first word, and for a goal edge the pair, since a claim may serve several.
+fn entity(command: &str, args: &Args) -> Result<String, String> {
+    let first = args.positional.first().ok_or(format!("{command} needs the name of its record"))?;
+    match (command, args.flags.get("to").map(Vec::as_slice)) {
+        ("serve", Some([parent])) => Ok(format!("{first}>{parent}")),
+        ("serve", _) => Err("--to needs one parent".to_owned()),
+        _ => Ok(first.clone()),
+    }
+}
+
 /// Appends the record a write command describes, and answers its object's name.
 fn write(command: &str, mut args: Args) -> Result<String, String> {
-    let name = args.positional.first().ok_or(format!("{command} needs the name of its record"))?.clone();
+    let name = entity(command, &args)?;
     let dir = args.need("store")?;
     let actor = args.need("actor")?;
     let at = match args.maybe("at")? {
@@ -311,6 +386,9 @@ fn show(tree: &Tree) -> Vec<String> {
             ));
         }
         None => lines.push("goal: none written".to_owned()),
+    }
+    for serve in &tree.serves {
+        lines.push(format!("serves: {} -> {} with weight {:.3}", serve.child, serve.parent, serve.weight));
     }
     for lineage in &tree.lineages {
         let names: Vec<&str> = lineage.names.iter().map(String::as_str).collect();
@@ -455,7 +533,75 @@ fn json(tree: &Tree) -> Vec<String> {
         ),
         None => "null".to_owned(),
     };
-    vec![format!("{{\"at\": {}, \"goal\": {goal}, \"claims\": {}}}", quoted(&iso(tree.at)), list(claims))]
+    let serves = tree.serves.iter().map(|s| {
+        format!(
+            "{{\"child\": {}, \"parent\": {}, \"weight\": {}}}",
+            quoted(&s.child),
+            quoted(&s.parent),
+            number(s.weight)
+        )
+    });
+    let ranked = plan(tree, DISCOUNT);
+    let proposals = tree.proposals.iter().map(|(name, proposal)| {
+        let w = worth(tree, proposal);
+        let rank = ranked.iter().find(|r| r.name == name);
+        let status = match proposal.status {
+            Status::Open => "open",
+            Status::Done => "done",
+            Status::Dropped => "dropped",
+            Status::Contested => "contested",
+        };
+        format!(
+            "{{\"name\": {}, \"says\": {}, \"status\": \"{status}\", \"cost\": {}, \"works\": {}, \"value\": {}, \"information\": {}, \"progress\": {}, \"index\": {}, \"startable\": {}, \"chain\": {}, \"requires\": {}}}",
+            quoted(name),
+            quoted(&proposal.intent),
+            number(proposal.cost),
+            number(proposal.works),
+            number(w.value),
+            number(w.information),
+            number(w.progress),
+            rank.map_or("null".to_owned(), |r| number(r.index)),
+            rank.is_some_and(|r| r.waiting.is_empty()),
+            rank.map_or("[]".to_owned(), |r| texts(&mut r.chain.iter().copied())),
+            texts(&mut proposal.requires.iter().map(String::as_str)),
+        )
+    });
+    vec![format!(
+        "{{\"at\": {}, \"goal\": {goal}, \"claims\": {}, \"serves\": {}, \"proposals\": {}}}",
+        quoted(&iso(tree.at)),
+        list(claims),
+        list(serves.collect()),
+        list(proposals.collect())
+    )]
+}
+
+/// The open proposals that can start, by index, then those that wait on others.
+fn plan_lines(tree: &Tree, discount: f64) -> Vec<String> {
+    let mut lines = vec![format!(
+        "{:<7} {:<7} {:<12} {:<9} {:<8} {:<20} chain",
+        "index", "value", "information", "progress", "cost", "proposal"
+    )];
+    let ranked = plan(tree, discount);
+    let row = |r: &dialectic::plan::Ranked| {
+        let cost = tree.proposals[r.name].cost;
+        format!(
+            "{:<7.4} {:<7.4} {:<12.4} {:<9.4} {:<8.2} {:<20} {}",
+            r.index,
+            r.worth.value,
+            r.worth.information,
+            r.worth.progress,
+            cost,
+            r.name,
+            r.chain.join(" -> ")
+        )
+    };
+    let (ready, waiting): (Vec<_>, Vec<_>) = ranked.iter().partition(|r| r.waiting.is_empty());
+    lines.extend(ready.into_iter().map(row));
+    if !waiting.is_empty() {
+        lines.push("waiting on others:".to_owned());
+        lines.extend(waiting.into_iter().map(|r| format!("{}   (needs {})", row(r), r.waiting.join(", "))));
+    }
+    lines
 }
 
 fn tests(tree: &Tree) -> Vec<String> {
@@ -527,11 +673,22 @@ fn score(tree: &Tree) -> Vec<String> {
 /// The lines a read command prints: the confirmed reading, then, where a writer is untrusted and the reading that
 /// trusts every writer differs, its lines that the confirmed reading does not have.
 fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
-    let render: fn(&Tree) -> Vec<String> = match command {
-        "show" => show,
-        "tests" => tests,
-        "json" => json,
-        _ => score,
+    let discount = match command {
+        "plan" => match args.maybe("discount")? {
+            None => DISCOUNT,
+            Some(g) => match g.parse::<f64>() {
+                Ok(g) if g > 0.0 && g <= 1.0 => g,
+                _ => return Err(format!("--discount {g} is not a number in (0, 1]")),
+            },
+        },
+        _ => DISCOUNT,
+    };
+    let render = |tree: &Tree| match command {
+        "show" => show(tree),
+        "tests" => tests(tree),
+        "json" => json(tree),
+        "plan" => plan_lines(tree, discount),
+        _ => score(tree),
     };
     let dir = args.need("store")?;
     let at = args.maybe("at")?.map(|t| instant(&t)).transpose()?;
@@ -582,7 +739,7 @@ fn main() -> ExitCode {
             }
             _ => Err(USAGE.to_owned()),
         },
-        "show" | "tests" | "score" | "json" => read(command, args),
+        "show" | "tests" | "score" | "json" | "plan" => read(command, args),
         _ => write(command, args).map(|name| vec![name]),
     });
     match result {

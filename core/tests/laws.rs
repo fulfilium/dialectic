@@ -11,8 +11,8 @@ use dialectic::scale::{LABELS, Likelihood, Step};
 use dialectic::schema::{On, Record, Verdict, event};
 use dialectic::score::scored;
 use dialectic::store::{self, Trust};
-use dialectic::worth::{goal, price, value};
-use dialectic::{Error, reading};
+use dialectic::worth::{expected, goal, price, usefulness, value};
+use dialectic::{Error, plan, reading};
 use prodrome_data::event::Actor;
 use prodrome_declared::{Declaration, Form};
 use prodrome_fpl::fpl::{Instant, mk_ref, parse_iso};
@@ -779,7 +779,153 @@ fn the_schema_keeps_every_event_stores_were_written_at() {
     }
     let name = dialectic::schema::declaration().name().as_str().to_owned();
     assert_eq!(
-        name, "7377e18a22dae6f576c8a846a8a44db0c128a7cbee0831becc4a3965bbc7a6f3",
+        name, "a8816cc9c2b8c5018550604217ab2376fd4be80b63a5a7be3375dd639c0d13eb",
         "the schema's text changed; the old events must still be in it"
     );
+}
+
+/// A claim tested directly, delivering `delivers` thousandths to the goal if it holds.
+fn delivering(prior: i64, delivers: i64) -> Record {
+    Record::Claim {
+        says: "a claim".into(),
+        prior,
+        why: "a test".into(),
+        cells: vec!["mild".into()],
+        rivals: vec!["chance".into()],
+        delivers,
+    }
+}
+
+fn serving(child: &str, parent: &str, weight: i64) -> Record {
+    Record::Serve { child: child.into(), parent: parent.into(), weight }
+}
+
+fn proposing(cost: i64, works: i64, tests: &[(&str, i64, i64)], lifts: &[(&str, i64)], requires: &[&str]) -> Record {
+    Record::Proposal {
+        intent: "an action".into(),
+        cost,
+        tests: tests.iter().map(|(c, a, b)| ((*c).to_owned(), *a, *b)).collect(),
+        lifts: lifts.iter().map(|(c, d)| ((*c).to_owned(), *d)).collect(),
+        requires: requires.iter().map(|r| (*r).to_owned()).collect(),
+        works,
+    }
+}
+
+/// A store with the goal `top`, which delivers all, and the claims `side`, `leaf` and `other`, which the goal does not
+/// name; `edges` are written after them, then `rest`.
+fn goal_store(label: &str, edges: Vec<Record>, rest: Vec<(&'static str, Record)>) -> Arc<store::History> {
+    let goal =
+        Record::Goal { term: goal(Rule::All, vec![mk_ref("top".to_owned()).expect("a ref")], None).expect("a goal") };
+    let mut records = vec![
+        record("top", "2026-01-01T00:00:00", "lead", delivering(500, 1000)),
+        record("side", "2026-01-01T00:01:00", "lead", delivering(500, 0)),
+        record("leaf", "2026-01-01T00:01:10", "lead", delivering(400, 0)),
+        record("other", "2026-01-01T00:01:20", "lead", delivering(300, 0)),
+        record("goal", "2026-01-01T00:02:00", "lead", goal),
+    ];
+    for (i, edge) in edges.into_iter().enumerate() {
+        let name =
+            if let Record::Serve { child, parent, .. } = &edge { format!("{child}>{parent}") } else { format!("e{i}") };
+        records.push((name, "2026-01-02T00:00:00", "lead", edge));
+    }
+    for (name, rest) in rest {
+        records.push((name.to_owned(), "2026-01-03T00:00:00", "lead", rest));
+    }
+    written(label, &records)
+}
+
+/// Serving moves usefulness and nothing else: it leaves the goal's value, every belief and the usefulness of every claim
+/// that is not below the parent unchanged. A claim that serves nothing and is not reached by the goal has usefulness
+/// 0. A child's pull through one parent is at most the parent's usefulness, and a chain pulls less at each step.
+#[test]
+fn serving_moves_usefulness_and_nothing_else() {
+    let apart = read(&goal_store("apart", vec![], vec![]), None).expect("a tree");
+    let read_value = |t: &Tree| value(t.goal.as_ref().expect("a goal"), &expected(t, &BTreeMap::new()), t.at);
+    for name in ["side", "leaf", "other"] {
+        assert_eq!(usefulness(&apart, name), 0.0, "{name} serves nothing and the goal does not reach it");
+    }
+    for weight in [100, 500, 1000] {
+        let edges = vec![serving("side", "top", weight), serving("leaf", "side", weight)];
+        let served = read(&goal_store("served", edges, vec![]), None).expect("a tree");
+        let w = weight as f64 / 1000.0;
+        assert_eq!(read_value(&served), read_value(&apart), "weight {weight}: serving moved the goal");
+        assert_eq!(
+            beliefs(&served, &BTreeMap::new()),
+            beliefs(&apart, &BTreeMap::new()),
+            "weight {weight}: a belief moved"
+        );
+        for name in ["top", "other"] {
+            assert_eq!(
+                usefulness(&served, name),
+                usefulness(&apart, name),
+                "weight {weight}: {name} is not below the edge"
+            );
+        }
+        let (top, side, leaf) = (usefulness(&served, "top"), usefulness(&served, "side"), usefulness(&served, "leaf"));
+        assert!(side > 0.0 && side <= top + 1e-12, "weight {weight}: side pulls {side} from {top}");
+        assert!((side - w * top).abs() < 1e-12, "weight {weight}: side pulls {side}, not {}", w * top);
+        assert!(leaf > 0.0 && leaf <= side + 1e-12, "weight {weight}: leaf pulls {leaf} from {side}");
+    }
+}
+
+/// A goal edge never closes a loop, never gives a parent more than all of its mean to its servers, and a proposal never
+/// requires itself, directly or through others.
+#[test]
+fn loops_and_overweight_are_refused() {
+    let (dir, s) = scratch("loops-write");
+    for name in ["top", "side"] {
+        append(&s, name, "2026-01-01T00:00:00", "lead", &delivering(500, 1000)).expect("a claim");
+    }
+    append(&s, "side>top", "2026-01-02T00:00:00", "lead", &serving("side", "top", 500)).expect("an edge");
+    assert!(
+        append(&s, "top>side", "2026-01-02T00:01:00", "lead", &serving("top", "side", 100)).is_err(),
+        "a loop of edges"
+    );
+    assert!(append(&s, "top>top", "2026-01-02T00:02:00", "lead", &serving("top", "top", 100)).is_err(), "a self edge");
+    append(&s, "third", "2026-01-01T00:03:00", "lead", &delivering(500, 1000)).expect("a claim");
+    assert!(
+        append(&s, "third>top", "2026-01-02T00:03:00", "lead", &serving("third", "top", 600)).is_err(),
+        "weights above 1"
+    );
+    append(&s, "a", "2026-01-03T00:00:00", "lead", &proposing(1000, 1000, &[], &[], &[])).expect("a proposal");
+    append(&s, "b", "2026-01-03T00:01:00", "lead", &proposing(1000, 1000, &[], &[], &["a"])).expect("a proposal");
+    assert!(
+        append(&s, "a", "2026-01-03T00:02:00", "lead", &proposing(1000, 1000, &[], &[], &["b"])).is_err(),
+        "a loop of requirements"
+    );
+    assert!(
+        append(&s, "b", "2026-01-03T00:03:00", "lead", &proposing(1000, 1000, &[], &[], &["b"])).is_err(),
+        "a self requirement"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An index is the best ratio over the chain's prefixes, and the first prefix is the proposal alone, so no index falls
+/// below the proposal's own value per cost. A proposal whose tests and lifts name only claims of usefulness 0 is worth 0.
+#[test]
+fn an_index_is_at_least_the_proposals_own_ratio_and_a_useless_one_is_worth_nothing() {
+    let proposals = vec![
+        ("first", proposing(2000, 900, &[("side", 900, 200)], &[], &[])),
+        ("second", proposing(1000, 800, &[("side", 800, 100)], &[("top", 600)], &["first"])),
+        ("third", proposing(3000, 500, &[], &[("top", 900)], &["second"])),
+        ("useless", proposing(1000, 1000, &[("far", 900, 100)], &[("far", 1000)], &[])),
+    ];
+    let mut records = vec![("far", delivering(500, 1000))];
+    records.extend(proposals);
+    let dag = goal_store("plan", vec![serving("side", "top", 500)], records);
+    let tree = read(&dag, None).expect("a tree");
+    for discount in [0.5, 0.9, 0.99, 1.0] {
+        for ranked in plan::plan(&tree, discount) {
+            let own = ranked.worth.value / tree.proposals[ranked.name].cost;
+            assert!(
+                ranked.index >= own - 1e-12,
+                "{} at {discount}: index {} below its own {own}",
+                ranked.name,
+                ranked.index
+            );
+            if ranked.name == "useless" {
+                assert_eq!(ranked.index, 0.0, "a proposal that bears on nothing the goal reaches has index 0");
+            }
+        }
+    }
 }

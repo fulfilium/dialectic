@@ -24,6 +24,65 @@ pub struct Tree {
     pub pools: Vec<Pool>,
     /// The goal, if one is written: a Prodrome term whose `Ref(name)` leaves read each claim's expected delivery.
     pub goal: Option<Term>,
+    /// The goal edges, in no order.
+    pub serves: Vec<Serve>,
+    /// The proposals, by name.
+    pub proposals: BTreeMap<String, Proposal>,
+}
+
+/// A goal edge: `child` is relevant to `parent`, and carries a share of the parent's usefulness.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Serve {
+    /// The claim that serves.
+    pub child: String,
+    /// The claim served.
+    pub parent: String,
+    /// The share of the parent's usefulness that the child carries, in (0, 1]. A parent's weights sum to at most 1.
+    pub weight: f64,
+}
+
+/// An action not yet taken: its cost, what it would test, what it would deliver and what it needs first.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Proposal {
+    /// What the action is.
+    pub intent: String,
+    /// Its cost in hours of the scarce resource.
+    pub cost: f64,
+    /// The tests it would run.
+    pub tests: Vec<Bearing>,
+    /// The claims whose delivery it would raise, each with the rise in [0, 1] if it succeeds.
+    pub lifts: Vec<(String, f64)>,
+    /// The proposals that must be done before it can start.
+    pub requires: Vec<String>,
+    /// The probability in (0, 1] that it succeeds.
+    pub works: f64,
+    /// Whether it is still to do.
+    pub status: Status,
+}
+
+/// A test a proposal would run, as the line it would register: the probabilities in (0, 1) that it holds under the claim
+/// and under the claim's rival.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bearing {
+    /// The claim tested directly.
+    pub claim: String,
+    /// P(held | claim).
+    pub held_if_claim: f64,
+    /// P(held | rival).
+    pub held_if_rival: f64,
+}
+
+/// Where a proposal stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    /// Still to do.
+    Open,
+    /// Carried out.
+    Done,
+    /// Given up.
+    Dropped,
+    /// Closed as done and as dropped by writers who did not see each other. It leaves the plan.
+    Contested,
 }
 
 /// Groups of runs declared to be one lineage: made one after another on one question, each informed by the last, so

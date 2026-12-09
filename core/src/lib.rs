@@ -10,6 +10,7 @@
 //!   It is computed in each reading, never stored.
 //! - Confidence is GRADE's rating, computed from the record and reported in the IPCC's words (`grade`, `scale`).
 //! - Usefulness and price are Prodrome terms in FPL, read by Prodrome's evaluator (`worth`).
+//! - Proposals, the actions not yet taken, are ranked by the value they add to the goal per hour of cost (`plan`).
 //! - Forecasts implied by registered predictions are scored by Brier's rule against the base rate (`score`).
 //!
 //! ```
@@ -45,6 +46,7 @@
 pub mod belief;
 pub mod bounds;
 pub mod grade;
+pub mod plan;
 pub mod reading;
 pub mod record;
 pub mod scale;
