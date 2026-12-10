@@ -805,6 +805,7 @@ fn proposing(cost: i64, works: i64, tests: &[(&str, i64, i64)], lifts: &[(&str, 
         intent: "an action".into(),
         cost,
         tests: tests.iter().map(|(c, a, b)| ((*c).to_owned(), *a, *b)).collect(),
+        adopts: vec![],
         lifts: lifts.iter().map(|(c, d)| ((*c).to_owned(), *d)).collect(),
         requires: requires.iter().map(|r| (*r).to_owned()).collect(),
         works,
@@ -928,4 +929,46 @@ fn an_index_is_at_least_the_proposals_own_ratio_and_a_useless_one_is_worth_nothi
             }
         }
     }
+}
+
+/// A test of a method adopted if its line holds is worth the claim's usefulness times P(claim) P(held | claim): the
+/// chance the method works and the line shows it, since a method adopted when false adds nothing and one left out costs
+/// nothing. So the worth lies in [0, u], grows with the belief, and is the same test's information only by accident:
+/// movement is 0 for a sure claim, where adoption is worth u P(held | claim).
+#[test]
+fn an_adopted_method_is_worth_its_usefulness_times_the_chance_it_works_and_shows_it() {
+    let proposal = |name: &'static str, claim: &str, adopt: bool| {
+        let test = vec![((claim).to_owned(), 750, 250)];
+        let (tests, adopts) = if adopt { (vec![], test) } else { (test, vec![]) };
+        (
+            name,
+            Record::Proposal {
+                intent: "try a method".into(),
+                cost: 1000,
+                tests,
+                adopts,
+                lifts: vec![],
+                requires: vec![],
+                works: 1000,
+            },
+        )
+    };
+    let records = vec![
+        proposal("adopt-side", "side", true),
+        proposal("read-side", "side", false),
+        proposal("adopt-leaf", "leaf", true),
+    ];
+    let dag = goal_store("adopt", vec![serving("side", "top", 500), serving("leaf", "top", 500)], records);
+    let tree = read(&dag, None).expect("a tree");
+    for (name, claim, prior) in [("adopt-side", "side", 0.5), ("adopt-leaf", "leaf", 0.4)] {
+        let w = plan::worth(&tree, &tree.proposals[name]);
+        let u = usefulness(&tree, claim);
+        assert!((w.adoption - u * prior * 0.75).abs() < 1e-12, "{name}: {} against {}", w.adoption, u * prior * 0.75);
+        assert!(w.information == 0.0 && w.progress == 0.0 && (0.0..=u).contains(&w.adoption), "{name}: {w:?}");
+    }
+    let read_side = plan::worth(&tree, &tree.proposals["read-side"]);
+    assert!(read_side.adoption == 0.0 && read_side.information > 0.0, "a plain test informs and adopts nothing");
+    let side = plan::worth(&tree, &tree.proposals["adopt-side"]).adoption;
+    let leaf = plan::worth(&tree, &tree.proposals["adopt-leaf"]).adoption;
+    assert!(side > leaf, "at equal usefulness the likelier method is worth more to adopt: {side} against {leaf}");
 }

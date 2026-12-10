@@ -1,11 +1,15 @@
 //! Proposals ranked by value per cost (docs/design.typ, "Proposals and the plan").
 //!
-//! A proposal's value is its chance of working times what it would teach and what it would deliver. What it would
-//! teach is each test's claim's usefulness times the expected movement of that claim's belief, which `belief::movement`
-//! computes from the two registered probabilities, as the price of a test does. What it would deliver is each lifted
-//! claim's usefulness times the rise. A proposal that needs another cannot start first, so its rank is the Gittins
-//! index of the best chain of proposals that starts at it: the greatest ratio, over the chain's prefixes, of the
-//! discounted value to the discounted cost, each step counted only if the steps before it worked.
+//! A proposal's value is its chance of working times what it would teach, what it would adopt and what it would
+//! deliver. What it would teach is each test's claim's usefulness times the expected movement of that claim's belief,
+//! which `belief::movement` computes from the two registered probabilities, as the price of a test does. A test of a
+//! method that is adopted if its line holds is worth what the adoption adds instead: the claim's usefulness times the
+//! chance that the claim holds and the line shows it, P(claim) P(held | claim). Movement alone would count a failure as
+//! much as a success and has an expectation of no change in belief, so it values an action that builds as it values one
+//! that only reads. A method adopted when its claim is false adds nothing, and one left out costs nothing. What it would
+//! deliver is each lifted claim's usefulness times the rise. A proposal that needs another cannot start first, so its
+//! rank is the Gittins index of the best chain of proposals that starts at it: the greatest ratio, over the chain's
+//! prefixes, of the discounted value to the discounted cost, each step counted only if the steps before it worked.
 
 use std::collections::BTreeMap;
 
@@ -21,28 +25,37 @@ pub const DISCOUNT: f64 = 0.99;
 pub struct Worth {
     /// The usefulness of each claim it tests times the expected movement of that claim's belief, summed.
     pub information: f64,
+    /// The usefulness of each method it would adopt times P(claim) P(held | claim), summed.
+    pub adoption: f64,
     /// The usefulness of each claim it lifts times the lift, summed.
     pub progress: f64,
-    /// Its chance of working times information and progress.
+    /// Its chance of working times information, adoption and progress.
     pub value: f64,
 }
 
 /// The worth of `proposal`.
 pub fn worth(tree: &Tree, proposal: &Proposal) -> Worth {
-    // A sum that starts from 0.0 and not from the empty sum, which is -0.0 and would print as a loss.
-    let information = proposal
-        .tests
-        .iter()
-        .map(|test| {
-            let Kind::Leaf(leaf) = &tree.claims[&test.claim].kind else {
-                unreachable!("the reading checked that a proposal tests only claims tested directly")
-            };
-            let p = belief(leaf.prior.p, &leaf.evidence);
-            usefulness(tree, &test.claim) * movement(p, test.held_if_claim, test.held_if_rival, Tuning::Blind)
-        })
-        .fold(0.0, |total, x| total + x);
+    let belief_of = |claim: &str| {
+        let Kind::Leaf(leaf) = &tree.claims[claim].kind else {
+            unreachable!("the reading checked that a proposal tests only claims tested directly")
+        };
+        belief(leaf.prior.p, &leaf.evidence)
+    };
+    // Sums that start from 0.0 and not from the empty sum, which is -0.0 and would print as a loss.
+    let sum = |adopt: bool, of: &dyn Fn(f64, f64, f64) -> f64| {
+        proposal
+            .tests
+            .iter()
+            .filter(|test| test.adopt == adopt)
+            .map(|test| {
+                usefulness(tree, &test.claim) * of(belief_of(&test.claim), test.held_if_claim, test.held_if_rival)
+            })
+            .fold(0.0, |total, x| total + x)
+    };
+    let information = sum(false, &|p, h, r| movement(p, h, r, Tuning::Blind));
+    let adoption = sum(true, &|p, h, _| p * h);
     let progress = proposal.lifts.iter().map(|(claim, lift)| usefulness(tree, claim) * lift).fold(0.0, |t, x| t + x);
-    Worth { information, progress, value: proposal.works * (information + progress) }
+    Worth { information, adoption, progress, value: proposal.works * (information + adoption + progress) }
 }
 
 /// An open proposal with its rank.

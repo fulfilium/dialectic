@@ -415,14 +415,28 @@ resource (an engineer's time, or machine time when that is what limits the proje
 
 - `--test CLAIM:P_HELD_IF_CLAIM:P_HELD_IF_RIVAL`, a line it would register, with the two probabilities a prediction
   states, on a claim tested directly;
+- `--adopt CLAIM:P_HELD_IF_CLAIM:P_HELD_IF_RIVAL`, the same for a claim that a method works, where the method is
+  adopted if the line holds and left out if it fails;
 - `--delivers CLAIM:DELTA`, the rise in $[0, 1]$ of that claim's delivery if the action succeeds;
 - `--requires PROPOSAL`, a proposal that must be done first;
 - `--works P`, its chance of succeeding, 1 when absent.
 
 Its *information* is the sum, over its tests, of the claim's usefulness times the expected movement of the claim's
-belief. The movement is the one the price table above computes from the two probabilities, and is the same code. Its
-*progress* is the sum, over what it delivers, of the claim's usefulness times DELTA. Its *value* is $v = "works" dot
-("information" + "progress")$. A proposal registers no prediction: when it is run, its lines are registered with
+belief. The movement is the one the price table above computes from the two probabilities, and is the same code.
+
+Movement counts a failure as much as a success, and the belief expected after a test is the belief before it, so
+movement values an action that builds a method as it values one that only reads. A test of a method carries a decision,
+written down: adopt the method if the line holds, leave it out if it fails. This is the decision-theoretic value of
+information that the price stands in for, for the one case where the decision is known. A method adopted while its
+claim is false adds nothing, and a method left out costs nothing, so the gain is the claim's usefulness when the claim
+holds and the line shows it. A proposal's *adoption* is the sum, over its `--adopt` tests, of $u dot P("claim") dot
+P("held" | "claim")$. It lies in $[0, u]$ and grows with the belief, where movement is 0 for a claim already sure. In
+the example, a night setback that serves `saves_energy` at 0.5 has usefulness 0.210 and belief 0.5, and a two-week trial
+that holds with probability 0.8 if it works is worth $0.210 dot 0.5 dot 0.8 = 0.084$ to adopt; its movement would give
+0.053.
+
+Its *progress* is the sum, over what it delivers, of the claim's usefulness times DELTA. Its *value* is $v = "works" dot
+("information" + "adoption" + "progress")$. A proposal registers no prediction: when it is run, its lines are registered with
 `predict` as always, and the two are not coupled.
 
 Doing an action may open another. The *index* of a proposal is the Gittins index of the best chain that starts at it

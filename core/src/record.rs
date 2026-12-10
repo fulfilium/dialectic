@@ -70,6 +70,8 @@ pub struct Bearing {
     pub held_if_claim: f64,
     /// P(held | rival).
     pub held_if_rival: f64,
+    /// Whether the claim is a method that is adopted if the line holds and left out if it fails (`--adopt`).
+    pub adopt: bool,
 }
 
 /// Where a proposal stands.

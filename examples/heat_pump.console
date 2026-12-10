@@ -299,12 +299,35 @@ $ dialectic propose rewrite_paper --store heat-pump --actor engineer --at 2026-1
     --says "write the results up" --cost 20
 $ dialectic plan --store heat-pump
 read at 2026-10-21T09:15:00, trusting every writer
-index   value   information  progress  cost     proposal             chain
-0.1008  0.1008  0.1008       0.0000    1.00     reread_pilot         reread_pilot
-0.0888  0.1497  0.1663       0.0000    4.00     measure_attic        measure_attic -> fit_week
-0.0000  0.0000  0.0000       0.0000    20.00    rewrite_paper        rewrite_paper
+index   value   information  adoption  progress  cost     proposal             chain
+0.1008  0.1008  0.1008       0.0000    0.0000    1.00     reread_pilot         reread_pilot
+0.0888  0.1497  0.1663       0.0000    0.0000    4.00     measure_attic        measure_attic -> fit_week
+0.0000  0.0000  0.0000       0.0000    0.0000    20.00    rewrite_paper        rewrite_paper
 waiting on others:
-0.1680  0.5040  0.0000       0.5600    3.00     fit_week             fit_week   (needs measure_attic)
+0.1680  0.5040  0.0000       0.0000    0.5600    3.00     fit_week             fit_week   (needs measure_attic)
+
+# A test of a method that is adopted if its line holds and left out if it fails (`--adopt`) is worth what adopting it
+# adds: the claim's usefulness times the chance that the claim holds and the line shows it, P(claim) P(held | claim).
+# Movement would count a failure as much as a success, and its expectation is no change of belief, so it would value an
+# action that builds a method as it values one that only reads. Here the setback serves `saves_energy` at 0.5, so its
+# usefulness is 0.210, and adopting it is worth 0.210 x 0.5 x 0.8 = 0.084 (its movement would give 0.053).
+$ dialectic claim night_setback --store heat-pump --actor lead --at 2026-10-21T09:20:00 \
+    --says "lowering the set point at night saves energy without cold mornings" --prior 0.5 \
+    --why "the house is well sealed, so it cools slowly" --cell real \
+    --rival "the morning recovery spends what the night saved"
+$ dialectic serve night_setback --to saves_energy --weight 0.5 --store heat-pump --actor lead --at 2026-10-21T09:21:00
+$ dialectic propose try_setback --store heat-pump --actor engineer --at 2026-10-21T09:25:00 \
+    --says "run the house with a night setback for two weeks and keep it if the bill falls" --cost 2 \
+    --adopt night_setback:0.8:0.3
+$ dialectic plan --store heat-pump
+read at 2026-10-21T09:25:00, trusting every writer
+index   value   information  adoption  progress  cost     proposal             chain
+0.1008  0.1008  0.1008       0.0000    0.0000    1.00     reread_pilot         reread_pilot
+0.0888  0.1497  0.1663       0.0000    0.0000    4.00     measure_attic        measure_attic -> fit_week
+0.0420  0.0840  0.0000       0.0840    0.0000    2.00     try_setback          try_setback
+0.0000  0.0000  0.0000       0.0000    0.0000    20.00    rewrite_paper        rewrite_paper
+waiting on others:
+0.1680  0.5040  0.0000       0.0000    0.5600    3.00     fit_week             fit_week   (needs measure_attic)
 
 # A proposal that is done leaves the plan, and what required it can start; one that is dropped leaves it too.
 $ dialectic done measure_attic --store heat-pump --actor engineer --at 2026-10-22T09:00:00
@@ -312,6 +335,7 @@ $ dialectic drop rewrite_paper --store heat-pump --actor lead --at 2026-10-22T09
     --why "nothing to write until the real-house retests are in"
 $ dialectic plan --store heat-pump
 read at 2026-10-22T09:05:00, trusting every writer
-index   value   information  progress  cost     proposal             chain
-0.1680  0.5040  0.0000       0.5600    3.00     fit_week             fit_week
-0.1008  0.1008  0.1008       0.0000    1.00     reread_pilot         reread_pilot
+index   value   information  adoption  progress  cost     proposal             chain
+0.1680  0.5040  0.0000       0.0000    0.5600    3.00     fit_week             fit_week
+0.1008  0.1008  0.1008       0.0000    0.0000    1.00     reread_pilot         reread_pilot
+0.0420  0.0840  0.0000       0.0840    0.0000    2.00     try_setback          try_setback
