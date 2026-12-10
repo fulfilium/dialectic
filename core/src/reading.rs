@@ -27,7 +27,7 @@ use crate::record::{
     Prior, Proposal, Rule, Scope, Serve, Source, Status, Tree, Tuning, pool_of,
 };
 use crate::scale::Step;
-use crate::schema::declaration;
+use crate::schema::{ADOPT, declaration};
 
 /// Why a reading does not build, or a record was refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -505,11 +505,15 @@ fn proposal(entity: &Entity<'_>) -> Result<Proposal, Error> {
     };
     let mut tests = Vec::new();
     for item in items(entity, "bears")? {
+        let (item, adopt) = match item.strip_suffix(ADOPT) {
+            Some(rest) => (rest.to_owned(), true),
+            None => (item, false),
+        };
         let (claim, n) = numbers(&item, 2)?;
         if n.iter().any(|p| *p <= 0.0 || *p >= 1.0) {
             return fail(format!("{name}: the probabilities of its test of {claim} lie strictly between 0 and 1"));
         }
-        tests.push(Bearing { claim, held_if_claim: n[0], held_if_rival: n[1] });
+        tests.push(Bearing { claim, held_if_claim: n[0], held_if_rival: n[1], adopt });
     }
     let mut lifts = Vec::new();
     for item in items(entity, "lifts")? {

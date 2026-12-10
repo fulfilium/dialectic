@@ -31,6 +31,9 @@ use prodrome_term::term::Term;
 
 use crate::reading::Error;
 use crate::record::{Concern, Correlation, Rule, Scope};
+
+/// The mark after a proposal's test, in its `bears`, of a method adopted if the line holds (`--adopt`).
+pub const ADOPT: &str = ":adopt";
 use crate::scale::{LABELS, Step};
 
 /// The phases of a prediction, from its registration to its outcome.
@@ -379,6 +382,8 @@ pub enum Record {
         /// The tests it would run: a claim, and the probabilities, in thousandths, that the line holds if the claim does
         /// and if its rival does.
         tests: Vec<(String, i64, i64)>,
+        /// The tests of methods it would adopt if their lines hold, written as `tests` are.
+        adopts: Vec<(String, i64, i64)>,
         /// What it would add to a claim's delivery if it succeeds, in thousandths.
         lifts: Vec<(String, i64)>,
         /// The proposals that must be done before it can start.
@@ -538,8 +543,12 @@ pub fn event(name: &str, at: Instant, actor: &str, record: &Record) -> Result<De
             "Served",
             vec![("child", Value::str(child)), ("parent", Value::str(parent)), ("weight", Value::int(*weight))],
         ),
-        Record::Proposal { intent, cost, tests, lifts, requires, works } => {
-            let bears: Vec<String> = tests.iter().map(|(c, a, b)| format!("{c}:{a}:{b}")).collect();
+        Record::Proposal { intent, cost, tests, adopts, requires, lifts, works } => {
+            let bears: Vec<String> = tests
+                .iter()
+                .map(|(c, a, b)| format!("{c}:{a}:{b}"))
+                .chain(adopts.iter().map(|(c, a, b)| format!("{c}:{a}:{b}{ADOPT}")))
+                .collect();
             let lifts: Vec<String> = lifts.iter().map(|(c, d)| format!("{c}:{d}")).collect();
             (
                 "Proposed",

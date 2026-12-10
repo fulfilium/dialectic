@@ -92,11 +92,13 @@ held at 1, less the goal with it at 0) plus, for each edge it serves, the weight
 `compose` alone carries belief, and the design note says why the two graphs are kept apart.
 
 `dialectic propose NAME --says TEXT --cost HOURS [--test CLAIM:P_HELD_IF_CLAIM:P_HELD_IF_RIVAL...]
-[--delivers CLAIM:DELTA...] [--requires PROPOSAL...] [--works P]` writes an action not yet taken, with its cost in
-hours of the scarce resource. `dialectic plan --store DIR [--discount G]` ranks the open proposals that can start by
-the Gittins index of the best chain beginning at each: value per cost, where value is the chance of working times what
-the tests would teach (usefulness times expected movement of belief, from the registered probabilities) plus what the
-proposal would deliver. Proposals that wait on others follow. `done NAME` and `drop NAME --why TEXT` end a proposal.
+[--adopt CLAIM:P_HELD_IF_CLAIM:P_HELD_IF_RIVAL...] [--delivers CLAIM:DELTA...] [--requires PROPOSAL...] [--works P]`
+writes an action not yet taken, with its cost in hours of the scarce resource. `dialectic plan --store DIR [--discount
+G]` ranks the open proposals that can start by the Gittins index of the best chain beginning at each: value per cost,
+where value is the chance of working times what the tests would teach (usefulness times expected movement of belief,
+from the registered probabilities), plus what adopting the methods it tests would add (usefulness times P(claim) times
+P(held | claim), for an `--adopt` test, where the method is kept only if its line holds), plus what the proposal would
+deliver. Proposals that wait on others follow. `done NAME` and `drop NAME --why TEXT` end a proposal.
 
 ## Build
 

@@ -58,7 +58,8 @@ const USAGE: &str = "usage:
   dialectic goal NAME --rule all|any --part CLAIM... [--p P] WRITE
   dialectic serve CHILD --to PARENT --weight W WRITE
   dialectic propose NAME --says TEXT --cost HOURS [--test CLAIM:P_HELD_IF_CLAIM:P_HELD_IF_RIVAL...]
-            [--delivers CLAIM:DELTA...] [--requires PROPOSAL...] [--works P] WRITE
+            [--adopt CLAIM:P_HELD_IF_CLAIM:P_HELD_IF_RIVAL...] [--delivers CLAIM:DELTA...] [--requires PROPOSAL...]
+            [--works P] WRITE
   dialectic done PROPOSAL WRITE
   dialectic drop PROPOSAL --why TEXT WRITE
   dialectic show|tests|score|json --store DIR [--at INSTANT] [--untrusted ACTOR...]
@@ -295,6 +296,11 @@ fn record(command: &str, args: &mut Args, dag: &store::History) -> Result<Record
                 .many("test")
                 .iter()
                 .map(|t| claim_with("test", t, 2).map(|(claim, n)| (claim, n[0], n[1])))
+                .collect::<Result<_, _>>()?,
+            adopts: args
+                .many("adopt")
+                .iter()
+                .map(|t| claim_with("adopt", t, 2).map(|(claim, n)| (claim, n[0], n[1])))
                 .collect::<Result<_, _>>()?,
             lifts: args
                 .many("delivers")
@@ -552,13 +558,14 @@ fn json(tree: &Tree) -> Vec<String> {
             Status::Contested => "contested",
         };
         format!(
-            "{{\"name\": {}, \"says\": {}, \"status\": \"{status}\", \"cost\": {}, \"works\": {}, \"value\": {}, \"information\": {}, \"progress\": {}, \"index\": {}, \"startable\": {}, \"chain\": {}, \"requires\": {}}}",
+            "{{\"name\": {}, \"says\": {}, \"status\": \"{status}\", \"cost\": {}, \"works\": {}, \"value\": {}, \"information\": {}, \"adoption\": {}, \"progress\": {}, \"index\": {}, \"startable\": {}, \"chain\": {}, \"requires\": {}}}",
             quoted(name),
             quoted(&proposal.intent),
             number(proposal.cost),
             number(proposal.works),
             number(w.value),
             number(w.information),
+            number(w.adoption),
             number(w.progress),
             rank.map_or("null".to_owned(), |r| number(r.index)),
             rank.is_some_and(|r| r.waiting.is_empty()),
@@ -578,17 +585,18 @@ fn json(tree: &Tree) -> Vec<String> {
 /// The open proposals that can start, by index, then those that wait on others.
 fn plan_lines(tree: &Tree, discount: f64) -> Vec<String> {
     let mut lines = vec![format!(
-        "{:<7} {:<7} {:<12} {:<9} {:<8} {:<20} chain",
-        "index", "value", "information", "progress", "cost", "proposal"
+        "{:<7} {:<7} {:<12} {:<9} {:<9} {:<8} {:<20} chain",
+        "index", "value", "information", "adoption", "progress", "cost", "proposal"
     )];
     let ranked = plan(tree, discount);
     let row = |r: &dialectic::plan::Ranked| {
         let cost = tree.proposals[r.name].cost;
         format!(
-            "{:<7.4} {:<7.4} {:<12.4} {:<9.4} {:<8.2} {:<20} {}",
+            "{:<7.4} {:<7.4} {:<12.4} {:<9.4} {:<9.4} {:<8.2} {:<20} {}",
             r.index,
             r.worth.value,
             r.worth.information,
+            r.worth.adoption,
             r.worth.progress,
             cost,
             r.name,
