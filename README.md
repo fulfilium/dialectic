@@ -36,7 +36,9 @@ probabilities were asked for, with its outcome), `outcome`, `count` (an outcome 
 read without a registered line), `paper`, `lineage` (groups of runs made one after another on one question, which count
 as one group), `pool` (cells that are samples of one system under one learner configuration, which count as one
 cell), `tuned` (a mark on a prediction registered after its method was tuned on its cell, which moves its ratio
-one step toward 1), `void` (a prediction whose test will never be read, because its runs were invalidated or never
+one step toward 1), `indirect` (a mark on a prediction, a reading or a paper whose cell only stands in for the claim's,
+as a control does: it moves the record's ratio one step toward 1, leaves its cell out of the claim's tested pools and
+its next-cell generality, and adds GRADE's `indirectness`), `void` (a prediction whose test will never be read, because its runs were invalidated or never
 made: it moves nothing, is not scored and leaves the open tests; a prediction that was read cannot be withdrawn),
 `run`, `goal`, `serve`, `propose`, `done` and `drop` (the last four below). A record that a reading of the store would refuse is not
 written: an unknown claim, a rival the claim does not name, a probability out of range, a second outcome. `dialectic`

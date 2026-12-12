@@ -4,13 +4,14 @@
 //! Evidence from one unit counts once in each direction: within a unit and a pool, a claim takes the strongest ratio
 //! for it and the strongest against it. A unit is the runs of one group, or the runs of every group of a lineage, which
 //! were made one after another on one question. A pool is one cell, or every cell of a declared pool, which are
-//! samples of one system under one learner configuration. A claim's belief within its tested pools adds every pool's
-//! log ratio to the prior's log-odds. Its generality, the belief that it holds in the next cell of its scope, is the
-//! mean of a Beta distribution over pools.
+//! samples of one system under one learner configuration. A claim's belief adds every pool's log ratio to the prior's
+//! log-odds. Its generality, the belief that it holds in the next cell of its scope, is the mean of a Beta
+//! distribution over the pools tested directly: evidence marked indirect moves the belief by a discounted ratio and
+//! adds no pool to the generality.
 
 use std::collections::BTreeMap;
 
-use crate::record::{Evidence, Forecast, Outcome, Source, Tuning};
+use crate::record::{Directness, Evidence, Forecast, Outcome, Source};
 use crate::scale::Step;
 
 /// A likelihood ratio, P(evidence | claim) / P(evidence | rival).
@@ -47,12 +48,11 @@ impl Ratio {
 ///
 /// A stated prediction's ratio is P(held | claim) / P(held | rival) if it held and the same for failing if it failed,
 /// rounded to the coarse scale. Read on several runs, it is the exact ratio of the counts, each run independent. A
-/// paper's ratio moves one step toward 1 for a near scope and two for a far one, and a prediction's moves one step for
-/// a tuned method (`Tuning`).
+/// paper's ratio moves one step toward 1 for a near scope and two for a far one, a prediction's moves one step for a
+/// tuned method (`Tuning`), and any evidence moves one step for an indirect cell (`Directness`): `Evidence::steps`.
 pub fn ratio(evidence: &Evidence) -> Option<Ratio> {
-    match &evidence.source {
-        Source::Reading(step) => Some(Ratio::Coarse(*step)),
-        Source::Paper(step, scope) => Some(Ratio::Coarse(step.toward_one(scope.steps()))),
+    let carried = match &evidence.source {
+        Source::Reading(step) | Source::Paper(step, _) => Some(Ratio::Coarse(*step)),
         Source::Prediction(prediction) => match (prediction.forecast, prediction.outcome) {
             (_, Outcome::Open | Outcome::Void | Outcome::Contested) => None,
             (Forecast::Unstated(step), _) => Some(Ratio::Coarse(step)),
@@ -65,15 +65,26 @@ pub fn ratio(evidence: &Evidence) -> Option<Ratio> {
             (Forecast::Stated { held_if_claim: h, held_if_rival: r }, Outcome::Runs { held, failed }) => {
                 Some(Ratio::Exact(((h / r).ln() * held as f64 + ((1.0 - h) / (1.0 - r)).ln() * failed as f64).exp()))
             }
-        }
-        .map(|ratio| ratio.toward_one(prediction.tuning.steps())),
-    }
+        },
+    };
+    carried.map(|ratio| ratio.toward_one(evidence.steps()))
 }
 
-/// The log of each tested pool's combined ratio: per unit (a group, or a lineage of groups), the strongest log ratio
-/// for plus the strongest against, over the evidence from every cell of the pool. A cell that no pool names is a pool of
-/// its own.
+/// The log of each pool's combined ratio: per unit (a group, or a lineage of groups), the strongest log ratio for plus
+/// the strongest against, over the evidence from every cell of the pool. A cell that no pool names is a pool of its
+/// own. Every piece of evidence moves the belief, an indirect one by its discounted ratio.
 pub fn pool_log_ratios(evidence: &[Evidence]) -> BTreeMap<&str, f64> {
+    combined(evidence.iter())
+}
+
+/// The log of each tested pool's combined ratio, found as `pool_log_ratios` finds it but from the direct evidence
+/// alone. A pool whose every piece of evidence is indirect is not tested: that evidence stands in for the claim's
+/// cell, and is not a trial of it.
+pub fn tested_log_ratios(evidence: &[Evidence]) -> BTreeMap<&str, f64> {
+    combined(evidence.iter().filter(|e| e.directness == Directness::Direct))
+}
+
+fn combined<'a>(evidence: impl Iterator<Item = &'a Evidence>) -> BTreeMap<&'a str, f64> {
     let mut units: BTreeMap<(&str, &str), (f64, f64)> = BTreeMap::new();
     for e in evidence {
         if let Some(r) = ratio(e) {
@@ -126,7 +137,7 @@ impl Beta {
 /// nothing.
 pub fn generality(prior: f64, evidence: &[Evidence]) -> Beta {
     let beliefs: Vec<f64> =
-        pool_log_ratios(evidence).values().filter(|r| **r != 0.0).map(|r| posterior(prior, *r)).collect();
+        tested_log_ratios(evidence).values().filter(|r| **r != 0.0).map(|r| posterior(prior, *r)).collect();
     Beta {
         a: 2.0 * prior + beliefs.iter().sum::<f64>(),
         b: 2.0 * (1.0 - prior) + beliefs.iter().map(|p| 1.0 - p).sum::<f64>(),
@@ -134,10 +145,10 @@ pub fn generality(prior: f64, evidence: &[Evidence]) -> Beta {
 }
 
 /// How far a test is expected to move a belief `p`, from the probabilities that it holds under the claim and under its
-/// rival: the probability of each outcome times the distance the outcome moves the belief. A tuned test moves it by
-/// the ratios it will carry, moved toward 1.
-pub fn movement(p: f64, held_if_claim: f64, held_if_rival: f64, tuning: Tuning) -> f64 {
-    let carried = |exact: f64| Ratio::Exact(exact).toward_one(tuning.steps()).ln();
+/// rival: the probability of each outcome times the distance the outcome moves the belief. A test whose ratios move
+/// `steps` steps toward 1 (a tuned method, an indirect cell) moves it by the ratios it will carry.
+pub fn movement(p: f64, held_if_claim: f64, held_if_rival: f64, steps: u8) -> f64 {
+    let carried = |exact: f64| Ratio::Exact(exact).toward_one(steps).ln();
     let held = p * held_if_claim + (1.0 - p) * held_if_rival;
     let if_held = posterior(p, carried(held_if_claim / held_if_rival));
     let if_failed = posterior(p, carried((1.0 - held_if_claim) / (1.0 - held_if_rival)));

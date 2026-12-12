@@ -339,3 +339,61 @@ index   value   information  adoption  progress  cost     proposal             c
 0.1680  0.5040  0.0000       0.0000    0.5600    3.00     fit_week             fit_week
 0.1008  0.1008  0.1008       0.0000    0.0000    1.00     reread_pilot         reread_pilot
 0.0420  0.0840  0.0000       0.0840    0.0000    2.00     try_setback          try_setback
+
+# A cell can be in a claim's scope and still not be the thing the claim is about. The claim below is about a real
+# house. The bench rig, a heated box that replays a real house's weather, is a cell of its scope because the
+# engineer can run it every day, but it only stands in for a house. Both readings count as tested cells, and the claim
+# reads 0.985 after a ratio of 20 on the rig and a ratio of 5 in a house.
+$ dialectic claim quiet --store heat-pump --actor lead --at 2026-10-23T09:00:00 \
+    --says "the learned controller keeps the fan below 35 dB in a real house" --prior 0.4 \
+    --why "the pilot never measured noise" --cell real --cell rig --rival "the fan only ran at night"
+$ dialectic observe quiet-rig --store heat-pump --actor engineer --at 2026-10-23T10:00:00 \
+    --claim quiet --cell rig --group rig-runs --seeds 4 --ratio 20
+$ dialectic observe quiet-real --store heat-pump --actor engineer --at 2026-10-23T11:00:00 \
+    --claim quiet --cell real --group real-week --seeds 4 --ratio 5
+$ dialectic show --store heat-pump
+read at 2026-10-23T11:00:00, trusting every writer
+claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
+any_house            0.682            likely                  0.427            1/1    low         0.000       low
+attic                0.600            about as likely as not  0.600            0/1    very low    0.210       low -imprecision
+few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
+night_setback        0.500            about as likely as not  0.500            0/1    very low    0.210       low -imprecision
+one_number           0.500            about as likely as not  0.500            0/1    very low    0.420       low -imprecision
+quiet                0.985            very likely             0.625            2/2    low         0.000       low
+saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
+goal at the expected deliveries: 0.420
+serves: attic -> few_real_days with weight 0.300
+serves: night_setback -> saves_energy with weight 0.500
+serves: one_number -> few_real_days with weight 0.600
+lineage cold-fixes: cold-1, cold-2, cold-3
+pool generator: house-1, house-2, house-3, house-4
+
+# The lead marks the rig's reading indirect, with the reason. Its ratio moves one step toward 1 (20 reads 5), as a
+# tuned test's does, and its cell is no longer a tested cell of the claim: `quiet` reads 1/2 where it read 2/2, its
+# belief falls from 0.985 to 0.943, its next cell from 0.625 to 0.523 (what the real week alone gives), and its rating
+# takes `-indirectness`. `show` lists the record.
+$ dialectic indirect quiet-rig --store heat-pump --actor lead --at 2026-10-24T09:00:00 \
+    --why "the rig replays a house's weather, but its fan and walls are not a house's"
+$ dialectic show --store heat-pump
+read at 2026-10-24T09:00:00, trusting every writer
+claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
+any_house            0.682            likely                  0.427            1/1    low         0.000       low
+attic                0.600            about as likely as not  0.600            0/1    very low    0.210       low -imprecision
+few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
+night_setback        0.500            about as likely as not  0.500            0/1    very low    0.210       low -imprecision
+one_number           0.500            about as likely as not  0.500            0/1    very low    0.420       low -imprecision
+quiet                0.943            very likely             0.523            1/2    very low    0.000       low -indirectness
+saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
+goal at the expected deliveries: 0.420
+serves: attic -> few_real_days with weight 0.300
+serves: night_setback -> saves_energy with weight 0.500
+serves: one_number -> few_real_days with weight 0.600
+lineage cold-fixes: cold-1, cold-2, cold-3
+indirect: quiet-rig
+pool generator: house-1, house-2, house-3, house-4

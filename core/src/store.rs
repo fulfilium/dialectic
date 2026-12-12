@@ -94,9 +94,10 @@ pub fn registration(dag: &Dag<Declared>, name: &str) -> Option<Hash> {
 
 /// A reader's trust: the actors whose readings of results it takes as claims.
 ///
-/// An untrusted actor's outcome, recall, reading, paper, lineage, pool or tuned mark claims: it is kept and shown, and
-/// it moves no belief in the confirmed reading. A lineage joins groups, a pool joins cells and a tuned mark discounts a
-/// prediction, and each can move a belief toward a conclusion, so each is read as a result is. What an actor states before a result (a
+/// An untrusted actor's outcome, recall, reading, paper, lineage, pool, tuned mark or indirect mark claims: it is kept and
+/// shown, and it moves no belief in the confirmed reading. A lineage joins groups, a pool joins cells, a tuned mark
+/// discounts a prediction and an indirect mark takes a cell out of the claim's tested pools, and each can move a belief
+/// toward a conclusion, so each is read as a result is. What an actor states before a result (a
 /// claim, a registered prediction, a run, the goal) binds whoever wrote it, because the result checks it and its
 /// forecast is scored.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -120,7 +121,16 @@ impl Policy<Declared> for Trust {
     fn standing(&self, _object: &Hash, event: &Declared) -> Standing {
         let result = matches!(
             event.constructor(),
-            "Settled" | "Counted" | "Recalled" | "Observed" | "Cited" | "Chained" | "Pooled" | "Tuned" | "Voided"
+            "Settled"
+                | "Counted"
+                | "Recalled"
+                | "Observed"
+                | "Cited"
+                | "Chained"
+                | "Pooled"
+                | "Tuned"
+                | "Indirect"
+                | "Voided"
         );
         if result && self.untrusted.contains(event.actor()) { Standing::Claims } else { Standing::Binds }
     }

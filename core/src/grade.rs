@@ -8,8 +8,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::belief::{pool_log_ratios, ratio};
-use crate::record::{Concern, Kind, Leaf, Scope, Source, Tree, Tuning};
+use crate::belief::{ratio, tested_log_ratios};
+use crate::record::{Concern, Directness, Kind, Leaf, Scope, Source, Tree, Tuning};
 use crate::scale::{Confidence, RATIOS};
 
 /// The independent units a registered prediction needs for the rating to start high.
@@ -31,7 +31,7 @@ pub enum Downgrade {
     RiskOfBias,
     /// Cells or groups that point in opposite directions.
     Inconsistency,
-    /// Evidence from outside the claim's cells, or a paper from another scope.
+    /// Evidence from outside the claim's cells, a paper from another scope, or a record marked indirect.
     Indirectness,
     /// Fewer than four independent units in all, each group's or lineage's units counted once.
     Imprecision,
@@ -119,7 +119,7 @@ pub fn grade(leaf: &Leaf) -> Grade {
     }
     let directions: BTreeSet<bool> =
         read.iter().filter_map(|e| ratio(e).map(|r| r.ln())).filter(|ln| *ln != 0.0).map(|ln| ln > 0.0).collect();
-    let pools = pool_log_ratios(&leaf.evidence);
+    let pools = tested_log_ratios(&leaf.evidence);
 
     let mut downgrades = Vec::new();
     if read.iter().any(|e| e.concerns.contains(&Concern::Asymmetric)) {
@@ -128,10 +128,11 @@ pub fn grade(leaf: &Leaf) -> Grade {
     if directions.len() == 2 {
         downgrades.push(Downgrade::Inconsistency);
     }
-    if read
-        .iter()
-        .any(|e| !leaf.cells.contains(&e.cell) || matches!(e.source, Source::Paper(_, scope) if scope != Scope::Same))
-    {
+    if read.iter().any(|e| {
+        !leaf.cells.contains(&e.cell)
+            || matches!(e.source, Source::Paper(_, scope) if scope != Scope::Same)
+            || e.directness == Directness::Indirect
+    }) {
         downgrades.push(Downgrade::Indirectness);
     }
     if units.values().sum::<u32>() < HIGH_START_UNITS {

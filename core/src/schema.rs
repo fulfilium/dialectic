@@ -7,7 +7,7 @@
 //! one kind, the kind of its events: a claim (`Claimed`), a parent claim (`Composed`), a prediction (`Predicted` or
 //! `Recalled`, then `Settled`, `Counted`, `Tuned` and `Voided`), a reading (`Observed`), a paper (`Cited`), a run (`Launched`), a
 //! lineage of groups (`Chained`), a pool of cells (`Pooled`), the goal (`Aimed`), a goal edge (`Served`) or a proposal
-//! (`Proposed`, then `Closed`).
+//! (`Proposed`, then `Closed`). An `Indirect` mark belongs to the prediction, reading or paper it names.
 //!
 //! A prediction's `phase` only climbs: `registered` below `held`, `failed` and `counted`, which are incomparable, so the
 //! store refuses a second outcome and two outcomes written apart read as a conflict. A claim's cells and rivals, an
@@ -83,6 +83,7 @@ pub fn form() -> Form {
             ],
         ),
         ("Closed", vec![("status", state()), ("reason", text())]),
+        ("Indirect", vec![("reason", text())]),
         ("Counted", vec![("phase", phase()), ("held", integer()), ("failed", integer()), ("concerns", concerns())]),
         ("Launched", vec![("group", text()), ("tests", Type::List(Box::new(Type::Reference))), ("command", text())]),
         ("Observed", [on(), vec![("ratio", ratio()), ("concerns", concerns())]].concat()),
@@ -342,6 +343,12 @@ pub enum Record {
         /// What the forecaster had seen in the cell, and what it changed in response.
         reason: String,
     },
+    /// A mark on a prediction, a reading or a paper: its cell stands in for the claim's and is not the thing the claim
+    /// is about (`Indirect`).
+    Indirectness {
+        /// What the cell is, and why it only stands in for the claim's.
+        reason: String,
+    },
     /// A withdrawal of a prediction whose test will never be read: its runs were invalidated, or were never made
     /// (`Voided`). It is written only while the prediction has no outcome, and no outcome follows it.
     Void {
@@ -537,6 +544,7 @@ pub fn event(name: &str, at: Instant, actor: &str, record: &Record) -> Result<De
         Record::Lineage { groups } => ("Chained", vec![("groups", texts(groups))]),
         Record::Pool { cells } => ("Pooled", vec![("members", texts(cells))]),
         Record::Tuning { reason } => ("Tuned", vec![("reason", Value::str(reason))]),
+        Record::Indirectness { reason } => ("Indirect", vec![("reason", Value::str(reason))]),
         Record::Void { reason } => ("Voided", vec![("reason", Value::str(reason))]),
         Record::Goal { term } => ("Aimed", vec![("term", Value::str(print_term(term)))]),
         Record::Serve { child, parent, weight } => (

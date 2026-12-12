@@ -221,8 +221,43 @@ pub struct Evidence {
     pub units: u32,
     /// What GRADE would mark against it.
     pub concerns: Vec<Concern>,
+    /// Whether its cell is the thing the claim is about.
+    pub directness: Directness,
     /// Where it comes from, and how its ratio is found.
     pub source: Source,
+}
+
+impl Evidence {
+    /// The steps of the coarse scale by which its ratio moves toward 1: a paper's scope, a tuned method and an
+    /// indirect cell each add their own, so that two marks move it twice as far as one.
+    pub fn steps(&self) -> u8 {
+        let own = match &self.source {
+            Source::Reading(_) => 0,
+            Source::Paper(_, scope) => scope.steps(),
+            Source::Prediction(prediction) => prediction.tuning.steps(),
+        };
+        own + self.directness.steps()
+    }
+}
+
+/// Whether a piece of evidence was measured in the thing its claim is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Directness {
+    /// Its cell is a cell of the claim's scope, measured with the method the claim is about.
+    Direct,
+    /// Its cell stands in for the claim's: a control, or a variant of the method the claim is about. It moves the
+    /// belief by a ratio one step nearer 1, and its cell is not a tested pool of the claim.
+    Indirect,
+}
+
+impl Directness {
+    /// The steps of the coarse scale by which an indirect piece of evidence moves toward 1.
+    pub fn steps(self) -> u8 {
+        match self {
+            Directness::Direct => 0,
+            Directness::Indirect => 1,
+        }
+    }
 }
 
 /// Where a piece of evidence comes from.
