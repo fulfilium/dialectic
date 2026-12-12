@@ -14,7 +14,7 @@
 use std::collections::BTreeMap;
 
 use crate::belief::{belief, movement};
-use crate::record::{Kind, Proposal, Status, Tree, Tuning};
+use crate::record::{Kind, Proposal, Status, Tree};
 use crate::worth::usefulness;
 
 /// The discount per hour of cost.
@@ -52,7 +52,7 @@ pub fn worth(tree: &Tree, proposal: &Proposal) -> Worth {
             })
             .fold(0.0, |total, x| total + x)
     };
-    let information = sum(false, &|p, h, r| movement(p, h, r, Tuning::Blind));
+    let information = sum(false, &|p, h, r| movement(p, h, r, 0));
     let adoption = sum(true, &|p, h, _| p * h);
     let progress = proposal.lifts.iter().map(|(claim, lift)| usefulness(tree, claim) * lift).fold(0.0, |t, x| t + x);
     Worth { information, adoption, progress, value: proposal.works * (information + adoption + progress) }

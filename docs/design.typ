@@ -230,6 +230,32 @@ an untrusted writer's mark is a claim. In the worked example, a retest with a ra
 claim from 0.429 to 0.789 untuned, and to 0.600 when marked tuned. One step is a convention, and the store holds what is
 needed to revisit it: the forecasts of marked and unmarked predictions, each scored by its Brier score.
 
+*An indirect mark* (`dialectic indirect NAME --why TEXT`, the event `Indirect`) is a record that a prediction, a reading or a
+paper bears on its claim only indirectly: its cell is a cell of the claim's scope, but it stands in for the thing the
+claim is about, as a control run or a variant of the method does. Without the mark, a claim
+about a delivered method that counts a control's cell among its tested cells reads more general than the evidence
+shows. Like a tuned mark, the mark is its own event, written after the fact by
+anyone who knows what the cell is, and it can follow an outcome, because indirectness is about the cell and not about
+the result. Dialectic does three things with it:
+
++ It moves the record's ratio one step toward 1 on the coarse scale, as a tuned mark does. A record with both marks
+  moves two steps, and the steps add. An open prediction is priced by the ratios it will carry.
++ It makes the record's cell no tested pool of the claim. The claim's `tested_pools`, its `cells` column and the Beta
+  of its next-cell generality are found from the direct evidence alone: a pool is tested only where some record is
+  not marked. So marking the only record in a cell removes the cell from the tested pools, and marking one of several
+  leaves the pool tested and the generality as the others give it. The belief still takes the discounted ratio, because
+  the record is evidence about the claim, only weaker; it counts once in each direction within its unit, as every
+  record does.
++ It adds `indirectness` to GRADE's downgrades, once however many records are marked, as a record from a cell outside
+  the claim's scope already does. A claim that has both gets the one downgrade.
+
+A mark names a registered prediction, a reading or a paper, and is dated at or after it. The store refuses a mark on a
+name with no record, on a claim or any other record that names no cell, a mark dated before its record, and a second
+mark on the same record, and, like a lineage, an untrusted writer's mark is a claim. `json` shows it as `"indirect":
+true` on the record's entry in its claim's evidence, and `show` lists the marked records. In the worked example, a
+reading from a bench rig that stands in for a real house takes a claim from 0.985 to 0.943, its tested cells from 2/2
+to 1/2 and its next cell from 0.625 to 0.523.
+
 *A withdrawal* (`dialectic void NAME --why TEXT`, the event `Voided`) is a record that a registered prediction's test will
 never be read: its runs were found invalid before anyone read them, or were never made. Without it such a prediction
 stays an open test for ever, with a price, and its registrant's forecast can never be scored. A
@@ -255,7 +281,8 @@ project they read as follows:
   [Risk of bias], [An asymmetry in the setup: arms on different machines or budgets, a handicapped control, a scorer
     that differs between arms. We mark the evidence `asymmetric` in the record.],
   [Inconsistency], [Evidence that points in both directions: some ratios above 1 and some below.],
-  [Indirectness], [Evidence from a cell outside the claim's scope, or a paper whose scope differs from the claim's.],
+  [Indirectness], [Evidence from a cell outside the claim's scope, a paper whose scope differs from the claim's, or a
+    record we mark `indirect` because its cell only stands in for the thing the claim is about.],
   [Imprecision], [Fewer than four independent units in all. Each group's units count once, however many predictions
     read it or in how many cells, and learners that share data are one unit. The groups of a lineage count as one
     group.],
@@ -578,6 +605,8 @@ at an earlier text reads with the same answers. Each record is one event, writte
   [`pool`], [`Pooled`], [Cells that are one pool. Writing it again under the name adds cells.],
   [`tuned`], [`Tuned`], [A mark on a registered prediction: its method was tuned on its cell before it was registered,
     and why.],
+  [`indirect`], [`Indirect`], [A mark on a registered prediction, a reading or a paper: its cell stands in for the claim's,
+    and why.],
   [`void`], [`Voided`], [A withdrawal of a registered prediction that has no outcome: its test will never be read,
     and why.],
 )
@@ -605,7 +634,7 @@ a store, or another program, can still bring one; the reading then names the fir
 
 *Readings at an instant, under a policy.* `show`, `tests` and `score` read the store at `--at` (every write, by
 default), so "what did we believe before the study" is a reading, not a search through old versions. A reader may name
-actors it does not trust (`--untrusted`). Their outcomes, recalls, readings, papers, lineages, pools, tuned marks and withdrawals are then claims: kept and shown,
+actors it does not trust (`--untrusted`). Their outcomes, recalls, readings, papers, lineages, pools, tuned marks, indirect marks and withdrawals are then claims: kept and shown,
 but moving no belief. What they state before a result (a claim, a registration, a run, the goal) binds, because the
 result can be checked against it and its forecast is scored. Where the reading that trusts every writer differs, both are printed.
 
@@ -686,7 +715,8 @@ What changed upstream since the first version of this note:
   base rate. Its laws: a run counts once in each direction, in any order; a ratio of 1 moves nothing; the parent
   interval contains every consistent assignment; the likelihood words partition [0, 1]; "any" is the dual of "all";
   the price floors each factor at 0.001; a lineage of one group changes nothing, and never counts a direction for more
-  than its groups do apart, and a pool of cells likewise; a tuned mark never moves a ratio away from 1; the schema keeps every event stores were
+  than its groups do apart, and a pool of cells likewise; a tuned mark and an indirect mark never move a ratio away from 1,
+  and the two add; an indirect record is no tested pool and adds nothing to the generality; the schema keeps every event stores were
   written at.
 + *Records in a store, from the first user* (done). The declared schema, one command per record, readings at an instant
   under a reader's trust, and the worked example as a script of commands (`examples/heat_pump.console`) that the golden
@@ -747,7 +777,7 @@ after tuning. Each is open to change by the maintainer.
   again.
 + *A tuned mark means that we move a ratio one step toward 1 and lower GRADE's rating by one level* as its own word, `tuned`, and
   not as `selective`, which marks a result and moves no ratio.
-+ *Lineages and tuned marks are results for a reader that distrusts their writer*: that reader sees the groups apart
++ *Lineages, tuned marks and indirect marks are results for a reader that distrusts their writer*: that reader sees the groups apart
   and the prediction unmarked.
 
 = Decisions on pools (made for the maintainer, 2026-12-04)
@@ -786,6 +816,24 @@ maintainer.
 + *The discount is a flag of the reading, not a record*: it is a reader's rate of impatience for the resource, so two
   readers may differ. `json` uses 0.99 per hour.
 + *A proposal's requirements are met by `done` alone.* Registering predictions for it is independent of it.
+
+= Decisions on indirect marks (made for the maintainer, 2026-12-11)
+
+These follow the maintainer's request to discount evidence from a cell that stands in for the claim's, as GRADE does
+for indirectness. Each is open to change by the maintainer.
+
++ *The mark is its own event, `Indirect`, over any record that names a cell*, so a prediction, a reading and a paper are
+  marked by one command, and every event stores were written at stays as it is.
++ *The ratio moves one step toward 1, and the steps add to a tuned mark's and a paper's scope's.* The unit is the one
+  already in use, and the discount of a neighbouring cell.
++ *Only the pools are taken out; the belief keeps the discounted ratio.* A stand-in cell is evidence about the claim,
+  and is no trial of it. So the belief within the cells read moves less, and the tested pools and the next cell, which
+  count trials, do not move at all. The alternative, to drop the record from every number, would make a mark the same
+  as a withdrawal, which says that a test will never be read.
++ *GRADE takes one `indirectness`, whatever the source*, as it takes one `tuned`.
++ *A second mark is refused, and a mark may follow the outcome*, because a cell either stands in for the claim's or
+  does not, and what the cell is does not depend on the result.
++ *Indirect marks are results for a reader that distrusts their writer*: that reader sees the cell as tested.
 
 = Sources
 

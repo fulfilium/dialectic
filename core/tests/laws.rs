@@ -3,10 +3,12 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use dialectic::belief::{belief, generality, movement, pool_log_ratios, ratio};
+use dialectic::belief::{belief, generality, movement, pool_log_ratios, ratio, tested_log_ratios};
 use dialectic::bounds::{Interval, beliefs, frechet, next_cells, point};
 use dialectic::grade::grade;
-use dialectic::record::{Correlation, Evidence, Forecast, Kind, Outcome, Prediction, Rule, Source, Tree, Tuning};
+use dialectic::record::{
+    Correlation, Directness, Evidence, Forecast, Kind, Outcome, Prediction, Rule, Scope, Source, Tree, Tuning,
+};
 use dialectic::scale::{LABELS, Likelihood, Step};
 use dialectic::schema::{On, Record, Verdict, event};
 use dialectic::score::scored;
@@ -33,6 +35,7 @@ fn reading(id: &str, cell: &str, group: &str, r: &str) -> Evidence {
         lineage: group.into(),
         units: 1,
         concerns: vec![],
+        directness: Directness::Direct,
         source: Source::Reading(Step::written(r).expect("a coarse ratio")),
     }
 }
@@ -132,7 +135,7 @@ fn a_ratio_of_one_moves_nothing() {
         for p in [0.1, 0.4, 0.8] {
             for tuning in [Tuning::Blind, Tuning::Tuned] {
                 assert!(
-                    movement(p, q, q, tuning).abs() < 1e-12,
+                    movement(p, q, q, tuning.steps()).abs() < 1e-12,
                     "P(held) = {q} under both, belief {p}, {tuning:?}: it moves"
                 );
             }
@@ -271,7 +274,7 @@ fn a_tuned_mark_never_moves_a_ratio_away_from_one() {
     }
     for _ in 0..2000 {
         let (h, r, p) = (0.01 + 0.98 * rng.next(), 0.01 + 0.98 * rng.next(), 0.02 + 0.96 * rng.next());
-        let (blind, tuned) = (movement(p, h, r, Tuning::Blind), movement(p, h, r, Tuning::Tuned));
+        let (blind, tuned) = (movement(p, h, r, Tuning::Blind.steps()), movement(p, h, r, Tuning::Tuned.steps()));
         assert!(tuned <= blind + 1e-12, "belief {p}, {h:.3} against {r:.3}: tuned moves {tuned}, blind {blind}");
     }
 }
@@ -692,6 +695,189 @@ fn a_tuned_mark_discounts_its_prediction_from_its_own_instant() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// An indirect record's ratio is never farther from 1 than the ratio it would carry direct, on the side of 1 where it
+/// was; a coarse ratio moves one step, two with a tuned mark, which the two marks add; so a test expected to move a
+/// belief by some distance is expected to move it by no more with each mark. The guard is against a mark that adds
+/// evidence where it should discount.
+#[test]
+fn an_indirect_mark_moves_a_ratio_toward_one_and_adds_to_a_tuned_mark() {
+    let mut rng = Xorshift(0x9e3779b97f4a7c15);
+    let indirect = |e: Evidence| Evidence { directness: Directness::Indirect, ..e };
+    let mut cases: Vec<(String, Forecast, Outcome)> = LABELS
+        .iter()
+        .flat_map(|label| {
+            let step = Step::written(label).expect("a label of the scale");
+            [Outcome::Held, Outcome::Failed].map(|o| (format!("unstated {label}, {o:?}"), Forecast::Unstated(step), o))
+        })
+        .collect();
+    for k in 0..400 {
+        let (h, r) = (0.01 + 0.98 * rng.next(), 0.01 + 0.98 * rng.next());
+        let forecast = Forecast::Stated { held_if_claim: h, held_if_rival: r };
+        for outcome in [Outcome::Held, Outcome::Failed, Outcome::Runs { held: 1 + k % 5, failed: k % 3 }] {
+            cases.push((format!("stated {h:.3} against {r:.3}, {outcome:?}"), forecast, outcome));
+        }
+    }
+    for (case, forecast, outcome) in &cases {
+        let direct = prediction("p", "mild", "g", *forecast, *outcome, Tuning::Blind);
+        let tuned = prediction("p", "mild", "g", *forecast, *outcome, Tuning::Tuned);
+        let ln = |e: &Evidence| ratio(e).expect("read").ln();
+        let (plain, once, twice) = (ln(&direct), ln(&indirect(direct.clone())), ln(&indirect(tuned.clone())));
+        assert!(once.abs() <= plain.abs() + 1e-12 && once * plain >= 0.0, "{case}: indirect {once}, direct {plain}");
+        assert!(twice.abs() <= ln(&tuned).abs() + 1e-12 && twice * plain >= 0.0, "{case}: both {twice}");
+        assert!(twice.abs() <= once.abs() + 1e-12, "{case}: a second mark moved the ratio away from 1");
+        if let Forecast::Unstated(step) = forecast {
+            assert_eq!(once, step.toward_one(1).ratio().ln(), "{case}: one step");
+            assert_eq!(twice, step.toward_one(2).ratio().ln(), "{case}: two marks, two steps");
+        }
+    }
+    for _ in 0..2000 {
+        let (h, r, p) = (0.01 + 0.98 * rng.next(), 0.01 + 0.98 * rng.next(), 0.02 + 0.96 * rng.next());
+        let moved: Vec<f64> = (0..3).map(|steps| movement(p, h, r, steps)).collect();
+        assert!(moved[1] <= moved[0] + 1e-12 && moved[2] <= moved[1] + 1e-12, "belief {p}, {h:.3} against {r:.3}");
+    }
+}
+
+/// Marking a record indirect leaves the claim's tested pools and its next cell exactly as they are with the record
+/// left out, and moves its belief from where the record put it toward where the record left out puts it, never past.
+/// So a mark never adds a pool that has no direct evidence, never lifts the next cell above what the other records
+/// give, and marking the only record in a cell removes that cell from the tested pools. The guard is against a
+/// stand-in cell that counts as a trial of the claim.
+#[test]
+fn an_indirect_record_is_no_tested_pool_and_moves_belief_only_toward_the_record_left_out() {
+    let mut rng = Xorshift(0x1234_5678_9abc_def1);
+    let cells = ["mild", "cold", "hot"];
+    let pooled = |e: Evidence, pool: &str| Evidence { pool: pool.into(), ..e };
+    for k in 0..600 {
+        let label = |rng: &mut Xorshift| LABELS[(rng.next() * LABELS.len() as f64) as usize % LABELS.len()];
+        let base: Vec<Evidence> = (0..k % 4)
+            .map(|j| {
+                let cell = cells[(rng.next() * 3.0) as usize % 3];
+                let group = format!("g{}", (rng.next() * 3.0) as usize % 3);
+                pooled(reading(&format!("b{j}"), cell, &group, label(&mut rng)), if k % 2 == 0 { cell } else { "mild" })
+            })
+            .collect();
+        let cell = cells[(rng.next() * 3.0) as usize % 3];
+        let group = format!("g{}", (rng.next() * 3.0) as usize % 3);
+        let stand_in = pooled(reading("r", cell, &group, label(&mut rng)), if k % 2 == 0 { cell } else { "mild" });
+        let marked = Evidence { directness: Directness::Indirect, ..stand_in.clone() };
+        let case = format!("case {k}: {base:?} and {stand_in:?}");
+
+        let (unmarked, with_mark) = ([base.clone(), vec![stand_in]].concat(), [base.clone(), vec![marked]].concat());
+        assert_eq!(tested_log_ratios(&with_mark), tested_log_ratios(&base), "{case}: tested pools");
+        assert!(tested_log_ratios(&with_mark).len() <= tested_log_ratios(&unmarked).len(), "{case}: more pools");
+        assert_eq!(generality(PRIOR, &with_mark), generality(PRIOR, &base), "{case}: generality");
+        let (left_out, after, before) = (belief(PRIOR, &base), belief(PRIOR, &with_mark), belief(PRIOR, &unmarked));
+        let (low, high) = (left_out.min(before), left_out.max(before));
+        assert!(after >= low - 1e-12 && after <= high + 1e-12, "{case}: {left_out}, {after}, {before}");
+    }
+
+    let alone = [reading("a", "mild", "g1", "5"), reading("r", "hot", "g2", "20")];
+    let marked_alone = [alone[0].clone(), Evidence { directness: Directness::Indirect, ..alone[1].clone() }];
+    assert_eq!(tested_log_ratios(&alone).len(), 2, "two cells, two tested pools");
+    assert_eq!(
+        tested_log_ratios(&marked_alone).keys().copied().collect::<Vec<_>>(),
+        ["mild"],
+        "the only record of hot"
+    );
+}
+
+/// A mark on a record in a store: it discounts that record and no other, from its own instant on and only for a reader
+/// that trusts its writer, on a prediction (open or read), a reading or a paper; it adds to a tuned mark; it takes the
+/// record's cell out of the tested pools unless another record there is direct; and the rating takes one
+/// `-indirectness`. The store refuses a second mark, a mark on a name with no record, a mark dated before the
+/// record's registration, and a mark on a claim, which names no cell.
+#[test]
+fn an_indirect_mark_discounts_its_record_from_its_own_instant() {
+    let predicted = || Record::Prediction {
+        on: on("mild", "runs"),
+        rival: "chance".into(),
+        held_if_claim: 800,
+        held_if_rival: 100,
+    };
+    let held = || Record::Outcome { verdict: Verdict::Held, concerns: vec![] };
+    let paper = Record::Paper {
+        on: on("cold", "papers"),
+        ratio: Step::written("20").expect("a coarse ratio"),
+        scope: Scope::Same,
+        concerns: vec![],
+    };
+    let indirect = || Record::Indirectness { reason: "a control stands in for the method".into() };
+    let tuning = || Record::Tuning { reason: "the method was tuned in this cell".into() };
+    let base = vec![
+        record("warm", "2026-09-01T09:00:00", "lead", claim()),
+        record("p", "2026-09-02T09:00:00", "lead", predicted()),
+        record("open", "2026-09-02T09:05:00", "lead", predicted()),
+        record("r", "2026-09-02T09:10:00", "lead", observed("cold", "g2", "5")),
+        record("z", "2026-09-02T09:15:00", "lead", paper),
+        record("p", "2026-09-03T09:00:00", "lead", held()),
+    ];
+    let direct = read(&written("direct", &base), None).expect("a tree");
+    let ratio_of = |tree: &Tree, id: &str| {
+        ratio(warm(tree).evidence.iter().find(|e| e.id == id).expect("evidence")).map(|r| r.ln().exp())
+    };
+    let pools =
+        |tree: &Tree| tested_log_ratios(&warm(tree).evidence).keys().map(|k| (*k).to_owned()).collect::<Vec<_>>();
+    assert_eq!(pools(&direct), ["cold", "mild"], "p and open are in mild, r and z in cold");
+    assert!(!grade(warm(&direct)).to_string().contains("-indirectness"), "no mark, no downgrade");
+    assert!((ratio_of(&direct, "p").expect("read") - 5.0).abs() < 1e-9, "8 rounds to 5");
+
+    let steps = [
+        ("p", 2.0, vec!["cold"], "a prediction after its outcome: 5 reads 2, and mild has no direct record left"),
+        ("r", 2.0, vec!["cold"], "a reading: 5 reads 2; z is direct and keeps cold tested"),
+        ("z", 5.0, vec![], "a paper of the claim's scope: 20 reads 5; no direct record is left"),
+    ];
+    let mut records = base.clone();
+    for (n, (id, expected, expected_pools, case)) in steps.iter().enumerate() {
+        let when = ["2026-09-04T09:00:00", "2026-09-04T09:01:00", "2026-09-04T09:02:00"][n];
+        records.push(record(id, when, "assistant", indirect()));
+        let dag = written("marked", &records);
+        let tree = read(&dag, None).expect("a tree");
+        assert!((ratio_of(&tree, id).expect("read") - expected).abs() < 1e-9, "{case}: {:?}", ratio_of(&tree, id));
+        let pools_now = pools(&tree);
+        assert_eq!(pools_now, *expected_pools, "{case}: tested pools");
+        assert!(grade(warm(&tree)).to_string().contains("-indirectness"), "{case}: the rating");
+        let before = read(&dag, Some("2026-09-03T12:00:00")).expect("a tree");
+        assert_eq!(ratio_of(&before, id), ratio_of(&direct, id), "{case}: a reading before the mark does not see it");
+        assert_eq!(pools(&before), pools(&direct), "{case}: nor its pools");
+        let distrust = Trust::except([Actor::new("assistant".to_owned()).expect("an actor")]);
+        let claims = reading::tree(&dag, None, &distrust).expect("a tree");
+        assert_eq!(ratio_of(&claims, id), ratio_of(&direct, id), "{case}: an untrusted mark is a claim");
+        assert_eq!(pools(&claims), pools(&direct), "{case}: and moves no pool");
+    }
+    assert_eq!(pools(&read(&written("all", &records), None).expect("a tree")), Vec::<String>::new(), "all marked");
+
+    let mut both = base.clone();
+    both.push(record("p", "2026-09-04T09:00:00", "lead", tuning()));
+    both.push(record("p", "2026-09-04T09:01:00", "lead", indirect()));
+    both.push(record("open", "2026-09-04T09:02:00", "lead", indirect()));
+    let tree = read(&written("both", &both), None).expect("a tree");
+    assert!((ratio_of(&tree, "p").expect("read") - 1.0).abs() < 1e-9, "5 moves two steps, to 1");
+    assert_eq!(ratio_of(&tree, "open"), None, "an open test has no ratio yet");
+    let open = warm(&tree).evidence.iter().find(|e| e.id == "open").expect("open");
+    assert_eq!(open.steps(), 1, "but it is priced by the ratio it will carry");
+
+    let (dir, s) = scratch("irefused");
+    for (name, when, record) in [
+        ("warm", "2026-09-01T09:00:00", claim()),
+        ("p", "2026-09-02T09:00:00", predicted()),
+        ("r", "2026-09-02T09:10:00", observed("cold", "g2", "5")),
+    ] {
+        append(&s, name, when, "lead", &record).expect("a record");
+    }
+    for (case, name, when) in [
+        ("a name with no record", "nothing", "2026-09-04T09:00:00"),
+        ("a mark before its registration", "p", "2026-09-01T12:00:00"),
+        ("a mark on a claim", "warm", "2026-09-04T09:00:00"),
+    ] {
+        assert!(append(&s, name, when, "lead", &indirect()).is_err(), "{case}: the store wrote it");
+    }
+    for name in ["p", "r"] {
+        append(&s, name, "2026-09-04T09:00:00", "lead", &indirect()).expect("a mark");
+        assert!(append(&s, name, "2026-09-05T09:00:00", "lead", &indirect()).is_err(), "{name}: a second mark");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A withdrawn prediction is as if it had never been registered, for every number: the belief, the generality, the
 /// rating and the score are those of the store without it, whatever it had forecast, from the withdrawal's instant on
 /// and only for a reader that trusts its writer. A test that was read is never withdrawn, and a withdrawn test is
@@ -779,7 +965,7 @@ fn the_schema_keeps_every_event_stores_were_written_at() {
     }
     let name = dialectic::schema::declaration().name().as_str().to_owned();
     assert_eq!(
-        name, "a8816cc9c2b8c5018550604217ab2376fd4be80b63a5a7be3375dd639c0d13eb",
+        name, "4636ead290ace1a56430c48f3de3d79dc9ec5c688a3a298eb9e1a9d93f1aec48",
         "the schema's text changed; the old events must still be in it"
     );
 }

@@ -2,8 +2,8 @@
 //! computes (docs/design.typ).
 //!
 //! - `init DIR` begins a store.
-//! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `tuned`, `void`, `observe`, `paper`, `lineage`, `pool`,
-//!   `run`, `goal`, `serve`, `propose`, `done` and `drop` each append one event under `--actor`, dated `--at` (the clock when it is absent), and print the new
+//! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `tuned`, `indirect`, `void`, `observe`, `paper`,
+//!   `lineage`, `pool`, `run`, `goal`, `serve`, `propose`, `done` and `drop` each append one event under `--actor`, dated `--at` (the clock when it is absent), and print the new
 //!   object's name. A record that a reading of the store would refuse is not written.
 //! - `show` prints each claim's belief, likelihood word, generality to the next pool of cells, tested pools over the
 //!   pools of its scope, confidence and usefulness, then the goal as a Prodrome term and its value, then each lineage of
@@ -20,13 +20,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::ExitCode;
 
-use dialectic::belief::{belief, movement, pool_log_ratios};
+use dialectic::belief::{belief, movement, tested_log_ratios};
 use dialectic::bounds::{Interval, beliefs, next_cells};
 use dialectic::grade::{confidence, grade};
 use dialectic::plan::{DISCOUNT, plan, worth};
 use dialectic::reading::tree;
 use dialectic::record::{
-    Concern, Correlation, Forecast, Kind, Leaf, Outcome, Rule, Scope, Source, Status, Tree, pool_of,
+    Concern, Correlation, Directness, Forecast, Kind, Leaf, Outcome, Rule, Scope, Source, Status, Tree, pool_of,
 };
 use dialectic::scale::{Likelihood, Step};
 use dialectic::schema::{Closing, On, Record, Verdict, event};
@@ -48,6 +48,7 @@ const USAGE: &str = "usage:
   dialectic outcome NAME held|failed [--concern ...] WRITE
   dialectic count NAME --held K --failed K [--concern ...] WRITE
   dialectic tuned NAME --why TEXT WRITE
+  dialectic indirect NAME --why TEXT WRITE
   dialectic void NAME --why TEXT WRITE
   dialectic observe NAME --claim CLAIM --cell CELL --group GROUP [--seeds K] --ratio R [--concern ...] WRITE
   dialectic paper NAME --claim CLAIM --cell CELL --group GROUP [--seeds K] --ratio R --scope same|near|far
@@ -254,6 +255,7 @@ fn record(command: &str, args: &mut Args, dag: &store::History) -> Result<Record
             concerns: concerns(args)?,
         },
         "tuned" => Record::Tuning { reason: args.need("why")? },
+        "indirect" => Record::Indirectness { reason: args.need("why")? },
         "void" => Record::Void { reason: args.need("why")? },
         "lineage" => Record::Lineage { groups: args.many("group") },
         "pool" => Record::Pool { cells: args.many("cell") },
@@ -361,7 +363,7 @@ fn show(tree: &Tree) -> Vec<String> {
         let word = interval.point.map_or("-".to_owned(), |p| Likelihood::of(p).to_string());
         let (cells, notes) = match &claim.kind {
             Kind::Leaf(leaf) => (
-                format!("{}/{}", pool_log_ratios(&leaf.evidence).len(), scope_pools(tree, leaf)),
+                format!("{}/{}", tested_log_ratios(&leaf.evidence).len(), scope_pools(tree, leaf)),
                 grade(leaf).to_string(),
             ),
             Kind::Parent(parent) => {
@@ -414,6 +416,20 @@ fn show(tree: &Tree) -> Vec<String> {
         .collect();
     if !withdrawn.is_empty() {
         lines.push(format!("withdrawn: {}", withdrawn.join(", ")));
+    }
+    let indirect: Vec<&str> = tree
+        .claims
+        .values()
+        .filter_map(|claim| match &claim.kind {
+            Kind::Leaf(leaf) => Some(&leaf.evidence),
+            Kind::Parent(_) => None,
+        })
+        .flatten()
+        .filter(|e| e.directness == Directness::Indirect)
+        .map(|e| e.id.as_str())
+        .collect();
+    if !indirect.is_empty() {
+        lines.push(format!("indirect: {}", indirect.join(", ")));
     }
     for pool in &tree.pools {
         let names: Vec<&str> = pool.names.iter().map(String::as_str).collect();
@@ -491,11 +507,12 @@ fn json(tree: &Tree) -> Vec<String> {
                         ),
                     };
                     format!(
-                        "{{\"id\": {}, \"kind\": \"{kind}\", \"outcome\": \"{outcome}\", \"cell\": {}, \"group\": {}, \"at\": {}}}",
+                        "{{\"id\": {}, \"kind\": \"{kind}\", \"outcome\": \"{outcome}\", \"cell\": {}, \"group\": {}, \"at\": {}, \"indirect\": {}}}",
                         quoted(&e.id),
                         quoted(&e.cell),
                         quoted(&e.group),
-                        quoted(&iso(e.at))
+                        quoted(&iso(e.at)),
+                        e.directness == Directness::Indirect
                     )
                 });
                 fields.extend([
@@ -503,7 +520,7 @@ fn json(tree: &Tree) -> Vec<String> {
                     format!("\"prior\": {}", number(leaf.prior.p)),
                     format!("\"why\": {}", quoted(&leaf.prior.why)),
                     format!("\"cells\": {}", texts(&mut leaf.cells.iter().map(String::as_str))),
-                    format!("\"tested_pools\": {}", pool_log_ratios(&leaf.evidence).len()),
+                    format!("\"tested_pools\": {}", tested_log_ratios(&leaf.evidence).len()),
                     format!("\"scope_pools\": {}", scope_pools(tree, leaf)),
                     format!("\"grade\": {}", quoted(&grade(leaf).to_string())),
                     format!("\"evidence\": {}", list(evidence.collect())),
@@ -627,7 +644,7 @@ fn tests(tree: &Tree) -> Vec<String> {
             };
             match (prediction.outcome, prediction.forecast) {
                 (Outcome::Open, Forecast::Stated { held_if_claim, held_if_rival }) => {
-                    let m = movement(p, held_if_claim, held_if_rival, prediction.tuning);
+                    let m = movement(p, held_if_claim, held_if_rival, e.steps());
                     rows.push((
                         price(u, m, tree.at),
                         m,
