@@ -2,7 +2,7 @@
 //! computes (docs/design.typ).
 //!
 //! - `init DIR` begins a store.
-//! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `tuned`, `indirect`, `void`, `observe`, `paper`,
+//! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `tuned`, `indirect`, `uninformative`, `void`, `observe`, `paper`,
 //!   `lineage`, `pool`, `run`, `goal`, `serve`, `propose`, `done` and `drop` each append one event under `--actor`, dated `--at` (the clock when it is absent), and print the new
 //!   object's name. A record that a reading of the store would refuse is not written.
 //! - `show` prints each claim's belief, likelihood word, generality to the next pool of cells, tested pools over the
@@ -26,7 +26,8 @@ use dialectic::grade::{confidence, grade};
 use dialectic::plan::{DISCOUNT, plan, worth};
 use dialectic::reading::tree;
 use dialectic::record::{
-    Concern, Correlation, Directness, Forecast, Kind, Leaf, Outcome, Rule, Scope, Source, Status, Tree, pool_of,
+    Concern, Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Outcome, Rule, Scope, Source,
+    Status, Tree, pool_of,
 };
 use dialectic::scale::{Likelihood, Step};
 use dialectic::schema::{Closing, On, Record, Verdict, event};
@@ -49,6 +50,7 @@ const USAGE: &str = "usage:
   dialectic count NAME --held K --failed K [--concern ...] WRITE
   dialectic tuned NAME --why TEXT WRITE
   dialectic indirect NAME --why TEXT WRITE
+  dialectic uninformative NAME --why TEXT WRITE
   dialectic void NAME --why TEXT WRITE
   dialectic observe NAME --claim CLAIM --cell CELL --group GROUP [--seeds K] --ratio R [--concern ...] WRITE
   dialectic paper NAME --claim CLAIM --cell CELL --group GROUP [--seeds K] --ratio R --scope same|near|far
@@ -256,6 +258,7 @@ fn record(command: &str, args: &mut Args, dag: &store::History) -> Result<Record
         },
         "tuned" => Record::Tuning { reason: args.need("why")? },
         "indirect" => Record::Indirectness { reason: args.need("why")? },
+        "uninformative" => Record::Uninformativeness { reason: args.need("why")? },
         "void" => Record::Void { reason: args.need("why")? },
         "lineage" => Record::Lineage { groups: args.many("group") },
         "pool" => Record::Pool { cells: args.many("cell") },
@@ -417,19 +420,25 @@ fn show(tree: &Tree) -> Vec<String> {
     if !withdrawn.is_empty() {
         lines.push(format!("withdrawn: {}", withdrawn.join(", ")));
     }
-    let indirect: Vec<&str> = tree
-        .claims
-        .values()
-        .filter_map(|claim| match &claim.kind {
-            Kind::Leaf(leaf) => Some(&leaf.evidence),
-            Kind::Parent(_) => None,
-        })
-        .flatten()
-        .filter(|e| e.directness == Directness::Indirect)
-        .map(|e| e.id.as_str())
-        .collect();
-    if !indirect.is_empty() {
-        lines.push(format!("indirect: {}", indirect.join(", ")));
+    let marked = |marked: &dyn Fn(&Evidence) -> bool| -> Vec<&str> {
+        tree.claims
+            .values()
+            .filter_map(|claim| match &claim.kind {
+                Kind::Leaf(leaf) => Some(&leaf.evidence),
+                Kind::Parent(_) => None,
+            })
+            .flatten()
+            .filter(|e| marked(e))
+            .map(|e| e.id.as_str())
+            .collect()
+    };
+    for (word, ids) in [
+        ("indirect", marked(&|e| e.directness == Directness::Indirect)),
+        ("uninformative", marked(&|e| e.informativeness == Informativeness::Uninformative)),
+    ] {
+        if !ids.is_empty() {
+            lines.push(format!("{word}: {}", ids.join(", ")));
+        }
     }
     for pool in &tree.pools {
         let names: Vec<&str> = pool.names.iter().map(String::as_str).collect();
@@ -507,12 +516,13 @@ fn json(tree: &Tree) -> Vec<String> {
                         ),
                     };
                     format!(
-                        "{{\"id\": {}, \"kind\": \"{kind}\", \"outcome\": \"{outcome}\", \"cell\": {}, \"group\": {}, \"at\": {}, \"indirect\": {}}}",
+                        "{{\"id\": {}, \"kind\": \"{kind}\", \"outcome\": \"{outcome}\", \"cell\": {}, \"group\": {}, \"at\": {}, \"indirect\": {}, \"uninformative\": {}}}",
                         quoted(&e.id),
                         quoted(&e.cell),
                         quoted(&e.group),
                         quoted(&iso(e.at)),
-                        e.directness == Directness::Indirect
+                        e.directness == Directness::Indirect,
+                        e.informativeness == Informativeness::Uninformative
                     )
                 });
                 fields.extend([
@@ -644,7 +654,11 @@ fn tests(tree: &Tree) -> Vec<String> {
             };
             match (prediction.outcome, prediction.forecast) {
                 (Outcome::Open, Forecast::Stated { held_if_claim, held_if_rival }) => {
-                    let m = movement(p, held_if_claim, held_if_rival, e.steps());
+                    // A test whose rival would meet the line too will move nothing.
+                    let m = match e.informativeness {
+                        Informativeness::Informative => movement(p, held_if_claim, held_if_rival, e.steps()),
+                        Informativeness::Uninformative => 0.0,
+                    };
                     rows.push((
                         price(u, m, tree.at),
                         m,

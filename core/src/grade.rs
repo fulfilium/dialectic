@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::belief::{ratio, tested_log_ratios};
-use crate::record::{Concern, Directness, Kind, Leaf, Scope, Source, Tree, Tuning};
+use crate::record::{Concern, Directness, Informativeness, Kind, Leaf, Scope, Source, Tree, Tuning};
 use crate::scale::{Confidence, RATIOS};
 
 /// The independent units a registered prediction needs for the rating to start high.
@@ -105,7 +105,12 @@ impl Grade {
 
 /// The rating of a claim tested directly, from the evidence that has been read.
 pub fn grade(leaf: &Leaf) -> Grade {
-    let read: Vec<_> = leaf.evidence.iter().filter(|e| ratio(e).is_some()).collect();
+    // An uninformative record is no evidence for the rating, as it is none for the belief.
+    let read: Vec<_> = leaf
+        .evidence
+        .iter()
+        .filter(|e| ratio(e).is_some() && e.informativeness == Informativeness::Informative)
+        .collect();
     let start = if read.iter().any(|e| matches!(e.source, Source::Prediction(_)) && e.units >= HIGH_START_UNITS) {
         Start::High
     } else {

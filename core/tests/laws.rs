@@ -7,7 +7,8 @@ use dialectic::belief::{belief, generality, movement, pool_log_ratios, ratio, te
 use dialectic::bounds::{Interval, beliefs, frechet, next_cells, point};
 use dialectic::grade::grade;
 use dialectic::record::{
-    Correlation, Directness, Evidence, Forecast, Kind, Outcome, Prediction, Rule, Scope, Source, Tree, Tuning,
+    Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Outcome, Prediction, Rule, Scope, Source, Tree,
+    Tuning,
 };
 use dialectic::scale::{LABELS, Likelihood, Step};
 use dialectic::schema::{On, Record, Verdict, event};
@@ -36,6 +37,7 @@ fn reading(id: &str, cell: &str, group: &str, r: &str) -> Evidence {
         units: 1,
         concerns: vec![],
         directness: Directness::Direct,
+        informativeness: Informativeness::Informative,
         source: Source::Reading(Step::written(r).expect("a coarse ratio")),
     }
 }
@@ -878,6 +880,109 @@ fn an_indirect_mark_discounts_its_record_from_its_own_instant() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A prediction marked uninformative carries a ratio of exactly 1 once it is read, whatever its forecast, its outcome
+/// and its other marks. So the claim's belief, its generality, its tested pools and its rating are those of the store
+/// where the prediction's outcome was never written, and the prediction's cell is no tested pool. The mark leaves the
+/// outcome and the registrant's forecast in place, so the score of the marked prediction, and of every prediction
+/// registered before its outcome, is unchanged. The mark reaches a reader from its own instant on and only if the
+/// reader trusts its writer; an open prediction marked uninformative moves nothing. The store refuses a second mark, a
+/// mark on a name with no record, a mark dated before the registration and a mark on a claim or a reading. The guard
+/// is against a test that the rival would have passed too moving a belief.
+#[test]
+fn an_uninformative_prediction_moves_nothing_and_is_still_scored() {
+    let predicted = |name: &str, cell: &str, held_if_claim: i64, held_if_rival: i64| {
+        let on = On { claim: "warm".into(), cell: cell.into(), group: format!("g-{name}"), seeds: 4 };
+        Record::Prediction { on, rival: "chance".into(), held_if_claim, held_if_rival }
+    };
+    let uninformative = || Record::Uninformativeness { reason: "a constant command meets the line too".into() };
+    let indirect = || Record::Indirectness { reason: "a control stands in for the method".into() };
+    let tuning = || Record::Tuning { reason: "the method was tuned in this cell".into() };
+    let base = |outcome: Option<Record>| {
+        let mut records = vec![
+            record("warm", "2026-09-01T09:00:00", "lead", claim()),
+            record("e", "2026-09-01T10:00:00", "lead", observed("mild", "e-runs", "5")),
+            record("q", "2026-09-01T11:00:00", "lead", predicted("q", "mild", 700, 200)),
+            record("p", "2026-09-02T09:00:00", "lead", predicted("p", "cold", 800, 100)),
+        ];
+        records.extend(outcome.map(|o| record("p", "2026-09-03T09:00:00", "lead", o)));
+        records.push(record(
+            "q",
+            "2026-09-03T10:00:00",
+            "lead",
+            Record::Outcome { verdict: Verdict::Held, concerns: vec![] },
+        ));
+        records
+    };
+    let outcomes = [
+        ("held", Record::Outcome { verdict: Verdict::Held, concerns: vec![] }),
+        ("failed", Record::Outcome { verdict: Verdict::Failed, concerns: vec![] }),
+        ("three of four", Record::Count { held: 3, failed: 1, concerns: vec![] }),
+    ];
+    let general = |tree: &Tree| generality(warm(tree).prior.p, &warm(tree).evidence);
+    let pools =
+        |tree: &Tree| tested_log_ratios(&warm(tree).evidence).keys().map(|k| (*k).to_owned()).collect::<Vec<_>>();
+    let ratio_of = |tree: &Tree, id: &str| ratio(warm(tree).evidence.iter().find(|e| e.id == id).expect("evidence"));
+    let without = read(&written("ubase", &base(None)), None).expect("a tree");
+    for (case, outcome) in outcomes {
+        let plain = read(&written("uplain", &base(Some(outcome.clone()))), None).expect("a tree");
+        for (marks, extra) in [("alone", vec![]), ("tuned and indirect", vec![tuning(), indirect()])] {
+            let mut records = base(Some(outcome.clone()));
+            for (n, mark) in extra.into_iter().enumerate() {
+                records.push(record("p", ["2026-09-04T09:00:00", "2026-09-04T09:01:00"][n], "lead", mark));
+            }
+            records.push(record("p", "2026-09-04T09:05:00", "assistant", uninformative()));
+            let dag = written("umarked", &records);
+            let tree = read(&dag, None).expect("a tree");
+            let case = format!("{case}, {marks}");
+            assert_eq!(ratio_of(&tree, "p").map(|r| r.ln()), Some(0.0), "{case}: a ratio of exactly 1");
+            assert!((leaf_belief(&tree) - leaf_belief(&without)).abs() < 1e-12, "{case}: belief");
+            assert_eq!(general(&tree), general(&without), "{case}: generality");
+            assert_eq!(pools(&tree), pools(&without), "{case}: tested pools");
+            assert_eq!(pools(&tree), ["mild"], "{case}: cold has no informative record");
+            assert_eq!(grade(warm(&tree)).to_string(), grade(warm(&without)).to_string(), "{case}: rating");
+            let p = warm(&tree).evidence.iter().find(|e| e.id == "p").expect("p");
+            assert!(matches!(&p.source, Source::Prediction(q) if q.outcome != Outcome::Open), "{case}: outcome kept");
+            let (marked, unmarked) = (scored(&tree), scored(&plain));
+            assert!(unmarked.iter().any(|s| s.id == "p"), "{case}: p is scored");
+            assert_eq!(marked, unmarked, "{case}: the score");
+
+            let before = read(&dag, Some("2026-09-03T12:00:00")).expect("a tree");
+            assert_eq!(ratio_of(&before, "p"), ratio_of(&plain, "p"), "{case}: a reading before the marks");
+            let distrust = Trust::except([Actor::new("assistant".to_owned()).expect("an actor")]);
+            let claims = reading::tree(&dag, None, &distrust).expect("a tree");
+            assert!(ratio_of(&claims, "p").is_some_and(|r| r.ln() != 0.0 || marks != "alone"), "{case}: untrusted");
+        }
+    }
+
+    let mut open = base(None);
+    open.push(record("p", "2026-09-04T09:00:00", "lead", uninformative()));
+    let tree = read(&written("uopen", &open), None).expect("a tree");
+    assert_eq!(ratio_of(&tree, "p"), None, "an open test has no ratio");
+    assert!((leaf_belief(&tree) - leaf_belief(&without)).abs() < 1e-12, "an open mark moves nothing");
+
+    let (dir, s) = scratch("urefused");
+    for (name, when, record) in [
+        ("warm", "2026-09-01T09:00:00", claim()),
+        ("p", "2026-09-02T09:00:00", predicted("p", "cold", 800, 100)),
+        ("r", "2026-09-02T09:10:00", observed("cold", "g2", "5")),
+    ] {
+        append(&s, name, when, "lead", &record).expect("a record");
+    }
+    for (case, name, when) in [
+        ("a name with no record", "nothing", "2026-09-04T09:00:00"),
+        ("a mark before its registration", "p", "2026-09-01T12:00:00"),
+        ("a mark on a claim", "warm", "2026-09-04T09:00:00"),
+        ("a mark on a reading", "r", "2026-09-04T09:00:00"),
+    ] {
+        assert!(append(&s, name, when, "lead", &uninformative()).is_err(), "{case}: the store wrote it");
+    }
+    append(&s, "p", "2026-09-04T09:00:00", "lead", &uninformative()).expect("a mark");
+    assert!(append(&s, "p", "2026-09-05T09:00:00", "lead", &uninformative()).is_err(), "a second mark");
+    append(&s, "p", "2026-09-06T09:00:00", "lead", &Record::Outcome { verdict: Verdict::Failed, concerns: vec![] })
+        .expect("an outcome after the mark: the mark names the registration, not the result");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A withdrawn prediction is as if it had never been registered, for every number: the belief, the generality, the
 /// rating and the score are those of the store without it, whatever it had forecast, from the withdrawal's instant on
 /// and only for a reader that trusts its writer. A test that was read is never withdrawn, and a withdrawn test is
@@ -965,7 +1070,7 @@ fn the_schema_keeps_every_event_stores_were_written_at() {
     }
     let name = dialectic::schema::declaration().name().as_str().to_owned();
     assert_eq!(
-        name, "4636ead290ace1a56430c48f3de3d79dc9ec5c688a3a298eb9e1a9d93f1aec48",
+        name, "71891f1841aa879df2ca162eb701e1f4181811d1ade5e17599f09cbc0a42af18",
         "the schema's text changed; the old events must still be in it"
     );
 }

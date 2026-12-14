@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- `dialectic uninformative NAME --why TEXT WRITE` marks a prediction as a test its rival would have passed too, as
+  a control that does nothing does when it already meets the line. The new event `Uninformative` leaves every earlier
+  event as it was, so stores already written read as before; the schema's name changes with the new event.
+  - A marked prediction's ratio is exactly 1 once it is read, whatever its outcome and its tuned or indirect marks, so
+    the claim's belief is the belief without its outcome. An open marked prediction is listed among the open tests with a
+    movement of 0.
+  - Its cell is no tested pool of the claim, and the rating leaves the prediction out.
+  - The outcome and the forecast stay: the registrant's Brier score and the base rate are unchanged.
+  - The store refuses a second mark, a mark on a name with no record, on a claim, a reading or a paper, or dated before
+    the registration. A mark may follow the outcome. An untrusted writer's mark is a claim.
+  - `json` adds `"uninformative": true|false` to each entry of a claim's `evidence`. `show` lists the marked predictions
+    on a line `uninformative: ...`, after `indirect:` where there is one.
+  - `Evidence` has a field `informativeness`, and `belief::tested_log_ratios` leaves out the uninformative.
+
 - `dialectic indirect NAME --why TEXT WRITE` marks a prediction, a reading or a paper as bearing on its claim only
   indirectly: its cell stands in for the thing the claim is about, as a control run does. The new event `Indirect`
   leaves every earlier event as it was, so stores already written read as before.

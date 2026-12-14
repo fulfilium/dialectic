@@ -11,7 +11,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::record::{Directness, Evidence, Forecast, Outcome, Source};
+use crate::record::{Directness, Evidence, Forecast, Informativeness, Outcome, Source};
 use crate::scale::Step;
 
 /// A likelihood ratio, P(evidence | claim) / P(evidence | rival).
@@ -49,8 +49,19 @@ impl Ratio {
 /// A stated prediction's ratio is P(held | claim) / P(held | rival) if it held and the same for failing if it failed,
 /// rounded to the coarse scale. Read on several runs, it is the exact ratio of the counts, each run independent. A
 /// paper's ratio moves one step toward 1 for a near scope and two for a far one, a prediction's moves one step for a
-/// tuned method (`Tuning`), and any evidence moves one step for an indirect cell (`Directness`): `Evidence::steps`.
+/// tuned method (`Tuning`), and any evidence moves one step for an indirect cell (`Directness`): `Evidence::steps`. A
+/// prediction marked uninformative (`Informativeness`) carries exactly 1 once it is read, whatever its outcome and its
+/// other marks: its rival would have met the line too.
 pub fn ratio(evidence: &Evidence) -> Option<Ratio> {
+    if evidence.informativeness == Informativeness::Uninformative {
+        return match &evidence.source {
+            Source::Prediction(prediction) => match prediction.outcome {
+                Outcome::Open | Outcome::Void | Outcome::Contested => None,
+                Outcome::Held | Outcome::Failed | Outcome::Runs { .. } => Some(Ratio::Exact(1.0)),
+            },
+            Source::Reading(_) | Source::Paper(..) => unreachable!("the reading marks only a prediction uninformative"),
+        };
+    }
     let carried = match &evidence.source {
         Source::Reading(step) | Source::Paper(step, _) => Some(Ratio::Coarse(*step)),
         Source::Prediction(prediction) => match (prediction.forecast, prediction.outcome) {
@@ -77,11 +88,16 @@ pub fn pool_log_ratios(evidence: &[Evidence]) -> BTreeMap<&str, f64> {
     combined(evidence.iter())
 }
 
-/// The log of each tested pool's combined ratio, found as `pool_log_ratios` finds it but from the direct evidence
-/// alone. A pool whose every piece of evidence is indirect is not tested: that evidence stands in for the claim's
-/// cell, and is not a trial of it.
+/// The log of each tested pool's combined ratio, found as `pool_log_ratios` finds it but from the direct, informative
+/// evidence alone. A pool whose every piece of evidence is indirect or uninformative is not tested: indirect evidence
+/// stands in for the claim's cell, and uninformative evidence would have come out the same if the rival were true, so
+/// neither is a trial of the claim.
 pub fn tested_log_ratios(evidence: &[Evidence]) -> BTreeMap<&str, f64> {
-    combined(evidence.iter().filter(|e| e.directness == Directness::Direct))
+    combined(
+        evidence
+            .iter()
+            .filter(|e| e.directness == Directness::Direct && e.informativeness == Informativeness::Informative),
+    )
 }
 
 fn combined<'a>(evidence: impl Iterator<Item = &'a Evidence>) -> BTreeMap<&'a str, f64> {
