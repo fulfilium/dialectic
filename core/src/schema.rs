@@ -5,7 +5,7 @@
 //! the store's objects, and its name is the SHA-256 of that text. Every event names its entity in `name`, says when its
 //! writer thought it was in `at`, and who wrote it in `actor`, so no record has a field for its author. An entity is of
 //! one kind, the kind of its events: a claim (`Claimed`), a parent claim (`Composed`), a prediction (`Predicted` or
-//! `Recalled`, then `Settled`, `Counted`, `Tuned` and `Voided`), a reading (`Observed`), a paper (`Cited`), a run (`Launched`), a
+//! `Recalled`, then `Settled`, `Counted`, `Tuned`, `Uninformative` and `Voided`), a reading (`Observed`), a paper (`Cited`), a run (`Launched`), a
 //! lineage of groups (`Chained`), a pool of cells (`Pooled`), the goal (`Aimed`), a goal edge (`Served`) or a proposal
 //! (`Proposed`, then `Closed`). An `Indirect` mark belongs to the prediction, reading or paper it names.
 //!
@@ -115,6 +115,7 @@ pub fn form() -> Form {
         ("Served", vec![("child", text()), ("parent", text()), ("weight", integer())]),
         ("Settled", vec![("phase", phase()), ("concerns", concerns())]),
         ("Tuned", vec![("reason", text())]),
+        ("Uninformative", vec![("reason", text())]),
         ("Voided", vec![("reason", text())]),
     ];
     let mut registers: Vec<Register> = Vec::new();
@@ -349,6 +350,12 @@ pub enum Record {
         /// What the cell is, and why it only stands in for the claim's.
         reason: String,
     },
+    /// A mark on a prediction: its rival would have met its line too, so it does not tell the claim from the rival
+    /// (`Uninformative`).
+    Uninformativeness {
+        /// Why the rival would have met the line.
+        reason: String,
+    },
     /// A withdrawal of a prediction whose test will never be read: its runs were invalidated, or were never made
     /// (`Voided`). It is written only while the prediction has no outcome, and no outcome follows it.
     Void {
@@ -545,6 +552,7 @@ pub fn event(name: &str, at: Instant, actor: &str, record: &Record) -> Result<De
         Record::Pool { cells } => ("Pooled", vec![("members", texts(cells))]),
         Record::Tuning { reason } => ("Tuned", vec![("reason", Value::str(reason))]),
         Record::Indirectness { reason } => ("Indirect", vec![("reason", Value::str(reason))]),
+        Record::Uninformativeness { reason } => ("Uninformative", vec![("reason", Value::str(reason))]),
         Record::Void { reason } => ("Voided", vec![("reason", Value::str(reason))]),
         Record::Goal { term } => ("Aimed", vec![("term", Value::str(print_term(term)))]),
         Record::Serve { child, parent, weight } => (

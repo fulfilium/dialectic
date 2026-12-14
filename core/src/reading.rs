@@ -23,8 +23,8 @@ use prodrome_term::term::{Term, TermF};
 
 use crate::bounds::beliefs;
 use crate::record::{
-    Bearing, Claim, Concern, Correlation, Directness, Evidence, Forecast, Kind, Leaf, Lineage, Outcome, Parent, Pool,
-    Prediction, Prior, Proposal, Rule, Scope, Serve, Source, Status, Tree, Tuning, pool_of,
+    Bearing, Claim, Concern, Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Lineage,
+    Outcome, Parent, Pool, Prediction, Prior, Proposal, Rule, Scope, Serve, Source, Status, Tree, Tuning, pool_of,
 };
 use crate::scale::Step;
 use crate::schema::{ADOPT, declaration};
@@ -143,19 +143,23 @@ impl<'a> Entity<'a> {
         }
     }
 
-    /// Whether a mark names the record as indirect. Twins, one mark written over two histories, are one mark.
-    fn directness(&self) -> Result<Directness, Error> {
+    /// Whether the event `mark` names the record. Twins, one mark written over two histories, are one mark.
+    fn marked_once(&self, mark: &str, word: &str) -> Result<bool, Error> {
         let mut marks: Vec<&Declared> = Vec::new();
-        for event in self.admitted.iter().map(|s| &*s.event).filter(|e| e.constructor() == INDIRECT) {
+        for event in self.admitted.iter().map(|s| &*s.event).filter(|e| e.constructor() == mark) {
             if !marks.contains(&event) {
                 marks.push(event);
             }
         }
         match marks.len() {
-            0 => Ok(Directness::Direct),
-            1 => Ok(Directness::Indirect),
-            _ => fail(format!("{}: marked indirect twice; a mark is written once", self.name)),
+            0 => Ok(false),
+            1 => Ok(true),
+            _ => fail(format!("{}: marked {word} twice; a mark is written once", self.name)),
         }
+    }
+
+    fn directness(&self) -> Result<Directness, Error> {
+        Ok(if self.marked_once(INDIRECT, "indirect")? { Directness::Indirect } else { Directness::Direct })
     }
 
     /// The instant of the latest write among `stamps`.
@@ -167,6 +171,9 @@ impl<'a> Entity<'a> {
 /// The event that marks a prediction, a reading or a paper as bearing on its claim only indirectly. It names a record
 /// of one of those kinds, so it has no kind of its own.
 const INDIRECT: &str = "Indirect";
+
+/// The event that marks a prediction as one its rival would have met too. It names a prediction.
+const UNINFORMATIVE: &str = "Uninformative";
 
 /// What one entity contributes to a tree.
 enum Built {
@@ -256,7 +263,7 @@ fn join(declared: Vec<(String, BTreeSet<String>)>) -> Vec<(BTreeSet<String>, BTr
 /// # Errors
 ///
 /// An entity written as two kinds; a claim name that is not a Prodrome todo id; a prior, a probability or a delivery
-/// out of range; a leaf with no cells; a prediction registered twice, whose phase its event may not write, or marked tuned, indirect or withdrawn with no registration read, or withdrawn with an outcome; a record marked indirect twice, or marked indirect and not a prediction, a reading or a paper; an
+/// out of range; a leaf with no cells; a prediction registered twice, whose phase its event may not write, or marked tuned, indirect or withdrawn with no registration read, or withdrawn with an outcome; a record marked indirect twice, or marked indirect and not a prediction, a reading or a paper; a prediction marked uninformative twice, or a record marked uninformative that is not a prediction; an
 /// outcome over runs without stated probabilities; evidence on a claim that is not a leaf, or a rival the claim does
 /// not name; a run that names an object which is not a registration in its group; parts that name an unknown claim or
 /// loop; a lineage with no groups; a pool with no cells; two goals; a goal that names an unknown claim, one that delivers nothing, or one
@@ -285,13 +292,17 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
         latest = latest.max(Some(Entity::latest(&admitted)));
         let name = key.as_ref();
         let named: Vec<&Stamp<Declared>> =
-            admitted.iter().copied().filter(|s| s.event.constructor() != INDIRECT).collect();
+            admitted.iter().copied().filter(|s| !matches!(s.event.constructor(), INDIRECT | UNINFORMATIVE)).collect();
         let Some(first) = named.first() else {
-            return fail(format!("{name}: it is marked indirect, but no record of it is read here"));
+            return fail(format!("{name}: it is marked, but no record of it is read here"));
         };
         let kind = entry(first.event.constructor());
-        if admitted.len() > named.len() && !matches!(kind, Entry::Prediction | Entry::Reading | Entry::Paper) {
+        let marked = |mark: &str| admitted.iter().any(|s| s.event.constructor() == mark);
+        if marked(INDIRECT) && !matches!(kind, Entry::Prediction | Entry::Reading | Entry::Paper) {
             return fail(format!("{name}: it is marked indirect, but a {kind} names no cell"));
+        }
+        if marked(UNINFORMATIVE) && !matches!(kind, Entry::Prediction) {
+            return fail(format!("{name}: it is marked uninformative, but a {kind} is no prediction"));
         }
         if let Some(other) = named.iter().find(|s| entry(s.event.constructor()) != kind) {
             return fail(format!(
@@ -434,6 +445,7 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
                     units: entity.seeds()?,
                     concerns: entity.concerns()?,
                     directness: entity.directness()?,
+                    informativeness: Informativeness::Informative,
                     source,
                 },
             }
@@ -583,7 +595,11 @@ fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
     let name = entity.name;
     let phase = declaration().register("phase").expect("the schema declares it");
     let marked = |mark: &str| entity.admitted.iter().any(|s| s.event.constructor() == mark);
-    for stamp in entity.admitted.iter().filter(|s| !matches!(s.event.constructor(), "Tuned" | "Voided" | INDIRECT)) {
+    for stamp in entity
+        .admitted
+        .iter()
+        .filter(|s| !matches!(s.event.constructor(), "Tuned" | "Voided" | INDIRECT | UNINFORMATIVE))
+    {
         let written = match stamp.event.written(phase) {
             Some(Datum::Alternative(p)) => p.as_str(),
             _ => "",
@@ -612,6 +628,9 @@ fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
         }
         [] if marked(INDIRECT) => {
             return fail(format!("{name}: it is marked indirect, but no registration of it is read here"));
+        }
+        [] if marked(UNINFORMATIVE) => {
+            return fail(format!("{name}: it is marked uninformative, but no registration of it is read here"));
         }
         [] if marked("Voided") => {
             return fail(format!("{name}: it is withdrawn, but no registration of it is read here"));
@@ -704,6 +723,11 @@ fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
             units,
             concerns: entity.concerns()?,
             directness: entity.directness()?,
+            informativeness: if entity.marked_once(UNINFORMATIVE, "uninformative")? {
+                Informativeness::Uninformative
+            } else {
+                Informativeness::Informative
+            },
             source: Source::Prediction(Prediction {
                 by: registration.actor().as_str().to_owned(),
                 registered,

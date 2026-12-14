@@ -256,6 +256,40 @@ true` on the record's entry in its claim's evidence, and `show` lists the marked
 reading from a bench rig that stands in for a real house takes a claim from 0.985 to 0.943, its tested cells from 2/2
 to 1/2 and its next cell from 0.625 to 0.523.
 
+*An uninformative mark* (`dialectic uninformative NAME --why TEXT`, the event `Uninformative`) is a record that a
+registered prediction was a test its rival would have passed too: a control that does nothing already meets its line,
+so the line does not tell the claim from the rival. The first rule for numbers says that such a test has a ratio of 1.
+Before the outcome, the registrant states the two probabilities, and a registrant who sees that the rival passes
+too registers them equal, or withdraws the prediction. After the outcome, the registrant may not have known, and the
+store refuses a withdrawal, because a failure must not be withdrawable. The mark is the record that the test was
+blind, and it can follow the outcome, because what the rival would have done does not depend on the result. Dialectic
+does four things with it:
+
++ It makes the prediction's ratio exactly 1 once the prediction is read, whatever its outcome, its stated probabilities
+  and its other marks. A tuned mark and an indirect mark discount a ratio and leave it where it was on the side of 1;
+  this mark takes it to 1, so the other marks have nothing left to move. The prediction then moves no belief: a claim's
+  belief with it is the belief with its outcome never written. An open prediction marked uninformative is listed among
+  the open tests with a movement of 0, because its line, once read, will carry no ratio.
++ It makes the prediction's cell no tested pool, as an indirect mark does, unless another record there is direct and
+  informative. The pool count is a count of trials of the claim, and a trial that both the claim and its rival would
+  have passed is not one. Without this the claim's `cells` column would read a cell as tested that moved nothing, and
+  its Beta, which already ignores a ratio of 1, would disagree with that column.
++ It leaves the prediction out of the rating: the start, the units, every downgrade and the large-effect upgrade are
+  those of the claim without it, as the belief is.
++ It leaves the outcome and the forecast in place. The registrant's forecast was made and judged, so the Brier score
+  of the marked prediction is unchanged, and so is the base rate. A prediction registered after the marked prediction's
+  outcome takes its belief from the evidence as the reader now reads it, as it does after a tuned or an indirect mark, so
+  its implied forecast follows the mark.
+
+A mark names a registered prediction, and is dated at or after its registration. The store refuses a mark on a name
+with no record, on a claim, on a reading or a paper (their ratios are typed, with no rival to meet the line), a mark
+dated before the registration, and a second mark on the same prediction. As with a lineage, an untrusted writer's
+mark is a claim. A failure marked uninformative loses its pull on the belief, so the reason is part of the record, and
+`show` lists the marked predictions on a line `uninformative:`. `json` shows `"uninformative": true` on the
+prediction's entry in its claim's evidence. In the worked example, a prediction that held takes a claim from 0.4
+to 0.571 and its tested cells from 0/1 to 1/1; the mark takes the claim back to 0.4 and 0/1, and the Brier scores do
+not move.
+
 *A withdrawal* (`dialectic void NAME --why TEXT`, the event `Voided`) is a record that a registered prediction's test will
 never be read: its runs were found invalid before anyone read them, or were never made. Without it such a prediction
 stays an open test for ever, with a price, and its registrant's forecast can never be scored. A
@@ -607,6 +641,8 @@ at an earlier text reads with the same answers. Each record is one event, writte
     and why.],
   [`indirect`], [`Indirect`], [A mark on a registered prediction, a reading or a paper: its cell stands in for the claim's,
     and why.],
+  [`uninformative`], [`Uninformative`], [A mark on a registered prediction: its rival would have met the line too, and
+    why.],
   [`void`], [`Voided`], [A withdrawal of a registered prediction that has no outcome: its test will never be read,
     and why.],
 )
@@ -634,7 +670,7 @@ a store, or another program, can still bring one; the reading then names the fir
 
 *Readings at an instant, under a policy.* `show`, `tests` and `score` read the store at `--at` (every write, by
 default), so "what did we believe before the study" is a reading, not a search through old versions. A reader may name
-actors it does not trust (`--untrusted`). Their outcomes, recalls, readings, papers, lineages, pools, tuned marks, indirect marks and withdrawals are then claims: kept and shown,
+actors it does not trust (`--untrusted`). Their outcomes, recalls, readings, papers, lineages, pools, tuned marks, indirect marks, uninformative marks and withdrawals are then claims: kept and shown,
 but moving no belief. What they state before a result (a claim, a registration, a run, the goal) binds, because the
 result can be checked against it and its forecast is scored. Where the reading that trusts every writer differs, both are printed.
 
@@ -716,7 +752,9 @@ What changed upstream since the first version of this note:
   interval contains every consistent assignment; the likelihood words partition [0, 1]; "any" is the dual of "all";
   the price floors each factor at 0.001; a lineage of one group changes nothing, and never counts a direction for more
   than its groups do apart, and a pool of cells likewise; a tuned mark and an indirect mark never move a ratio away from 1,
-  and the two add; an indirect record is no tested pool and adds nothing to the generality; the schema keeps every event stores were
+  and the two add; an indirect record is no tested pool and adds nothing to the generality; a prediction marked
+  uninformative carries a ratio of 1, so the belief, the generality, the tested pools and the rating are those without
+  its outcome, and its score is unchanged; the schema keeps every event stores were
   written at.
 + *Records in a store, from the first user* (done). The declared schema, one command per record, readings at an instant
   under a reader's trust, and the worked example as a script of commands (`examples/heat_pump.console`) that the golden
@@ -777,7 +815,7 @@ after tuning. Each is open to change by the maintainer.
   again.
 + *A tuned mark means that we move a ratio one step toward 1 and lower GRADE's rating by one level* as its own word, `tuned`, and
   not as `selective`, which marks a result and moves no ratio.
-+ *Lineages, tuned marks and indirect marks are results for a reader that distrusts their writer*: that reader sees the groups apart
++ *Lineages, tuned marks, indirect marks and uninformative marks are results for a reader that distrusts their writer*: that reader sees the groups apart
   and the prediction unmarked.
 
 = Decisions on pools (made for the maintainer, 2026-12-04)
@@ -834,6 +872,28 @@ for indirectness. Each is open to change by the maintainer.
 + *A second mark is refused, and a mark may follow the outcome*, because a cell either stands in for the claim's or
   does not, and what the cell is does not depend on the result.
 + *Indirect marks are results for a reader that distrusts their writer*: that reader sees the cell as tested.
+
+= Decisions on uninformative marks (made for the maintainer, 2026-12-13)
+
+These follow the second rule for numbers, that a test the rival would pass too has a ratio of 1, applied to a
+prediction found blind after its outcome. Each is open to change by the maintainer.
+
++ *The mark is its own event, `Uninformative`, on a prediction only.* A reading or a paper has no registered rival
+  probabilities, and its writer typed its ratio on the coarse scale, so a writer who finds it blind records a ratio of 1.
++ *The ratio becomes exactly 1, and it does so over the tuned and indirect marks.* A test that the rival passes too
+  carries no evidence in either direction, so no step toward 1 stops short of it.
++ *The cell is no tested pool, as with `indirect`.* The generality counts trials of the claim in cells of its scope. A
+  record that carries no evidence is no trial. The cell is still a cell of the claim's scope, so a later informative
+  test there counts.
++ *The rating leaves the prediction out*, so that the claim reads as it does without the outcome; the alternative, to
+  keep it in the units and the start, would let a blind test lift a claim's rating.
++ *The outcome and the forecast stay, and the registrant is still scored.* The forecast was made before the run and
+  judged by it. Removing it from the score would let a registrant drop a bad forecast by marking it blind. A
+  withdrawal does remove it, and is allowed only while there is no outcome.
++ *A second mark is refused, and a mark may follow the outcome*, as with `indirect`, because whether the rival would
+  have met the line does not depend on the result.
++ *Uninformative marks are results for a reader that distrusts their writer*: that reader reads the prediction with its
+  ratio.
 
 = Sources
 

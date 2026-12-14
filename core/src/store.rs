@@ -94,10 +94,10 @@ pub fn registration(dag: &Dag<Declared>, name: &str) -> Option<Hash> {
 
 /// A reader's trust: the actors whose readings of results it takes as claims.
 ///
-/// An untrusted actor's outcome, recall, reading, paper, lineage, pool, tuned mark or indirect mark claims: it is kept and
+/// An untrusted actor's outcome, recall, reading, paper, lineage, pool, tuned, indirect or uninformative mark claims: it is kept and
 /// shown, and it moves no belief in the confirmed reading. A lineage joins groups, a pool joins cells, a tuned mark
-/// discounts a prediction and an indirect mark takes a cell out of the claim's tested pools, and each can move a belief
-/// toward a conclusion, so each is read as a result is. What an actor states before a result (a
+/// discounts a prediction, an indirect mark takes a cell out of the claim's tested pools and an uninformative mark takes a
+/// prediction's ratio to 1, and each can move a belief toward a conclusion, so each is read as a result is. What an actor states before a result (a
 /// claim, a registered prediction, a run, the goal) binds whoever wrote it, because the result checks it and its
 /// forecast is scored.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -130,6 +130,7 @@ impl Policy<Declared> for Trust {
                 | "Pooled"
                 | "Tuned"
                 | "Indirect"
+                | "Uninformative"
                 | "Voided"
         );
         if result && self.untrusted.contains(event.actor()) { Standing::Claims } else { Standing::Binds }

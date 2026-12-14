@@ -223,6 +223,8 @@ pub struct Evidence {
     pub concerns: Vec<Concern>,
     /// Whether its cell is the thing the claim is about.
     pub directness: Directness,
+    /// Whether its line tells the claim from its rival.
+    pub informativeness: Informativeness,
     /// Where it comes from, and how its ratio is found.
     pub source: Source,
 }
@@ -258,6 +260,16 @@ impl Directness {
             Directness::Indirect => 1,
         }
     }
+}
+
+/// Whether a piece of evidence tells its claim from the rival it was tested against.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Informativeness {
+    /// The claim and the rival gave the line different chances.
+    Informative,
+    /// The rival would have met the line as readily as the claim, so the evidence carries a ratio of exactly 1 and
+    /// is no trial of the claim. Only a prediction carries it, and its registrant's forecast stays scored.
+    Uninformative,
 }
 
 /// Where a piece of evidence comes from.
