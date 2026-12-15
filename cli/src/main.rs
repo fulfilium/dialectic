@@ -345,7 +345,7 @@ fn write(command: &str, mut args: Args) -> Result<String, String> {
     let record = record(command, &mut args, &dag)?;
     args.done(1)?;
     let written = store::write(&s, event(&name, at, &actor, &record).map_err(|e| e.0)?).map_err(|e| e.0)?;
-    Ok(written.as_str().to_owned())
+    Ok(written.to_hex())
 }
 
 fn show(tree: &Tree) -> Vec<String> {
@@ -774,7 +774,7 @@ fn main() -> ExitCode {
     let result = Args::parse(rest).and_then(|args| match command.as_str() {
         "init" => match args.positional.as_slice() {
             [dir] if args.flags.is_empty() => {
-                store::init(Path::new(dir)).map(|genesis| vec![genesis.as_str().to_owned()]).map_err(|e| e.0)
+                store::init(Path::new(dir)).map(|genesis| vec![genesis.to_hex()]).map_err(|e| e.0)
             }
             _ => Err(USAGE.to_owned()),
         },

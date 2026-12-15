@@ -86,7 +86,7 @@ pub fn registration(dag: &Dag<Declared>, name: &str) -> Option<Hash> {
         Envelope::Change(change)
             if change.event.constructor() == "Predicted" && change.event.key().as_ref() == name =>
         {
-            Some(hash.clone())
+            Some(*hash)
         }
         _ => None,
     })

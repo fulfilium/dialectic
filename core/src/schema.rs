@@ -544,7 +544,7 @@ pub fn event(name: &str, at: Instant, actor: &str, record: &Record) -> Result<De
             "Launched",
             vec![
                 ("group", Value::str(group)),
-                ("tests", Value::Tuple(tests.iter().map(|h| Value::str(h.as_str())).collect())),
+                ("tests", Value::Tuple(tests.iter().map(|h| Value::str(h.to_hex())).collect())),
                 ("command", Value::str(command)),
             ],
         ),

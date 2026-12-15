@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Dialectic depends on Prodrome's tag v0.13.0, taken from git for every Prodrome crate, in place of 0.12.0 from
+  crates.io. The crates on the registry hold 0.12.0 and may lag, and a crate from git and the same crate from the
+  registry are two crates to the compiler, so none comes from the registry. Prodrome's `Hash` no longer has `as_str`;
+  dialectic calls `to_hex`, and `Hash` is `Copy`. No stored byte changes: stores already written read as before, and the schema's name is
+  the same.
+
 - `dialectic uninformative NAME --why TEXT WRITE` marks a prediction as a test its rival would have passed too, as
   a control that does nothing does when it already meets the line. The new event `Uninformative` leaves every earlier
   event as it was, so stores already written read as before; the schema's name changes with the new event.
