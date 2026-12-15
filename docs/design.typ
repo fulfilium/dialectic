@@ -712,12 +712,11 @@ inflationary register whose settled phases are incomparable, as a prediction's a
 `mail:<hash>`, to which dialectic adds `claim:`, `prediction:` and `run:<hash>`); attachments named by SHA-256; and
 `prodrome pages`, which draws a store as Typst pages at one instant.
 
-Dialectic links Prodrome's crates from crates.io, each at exactly 0.12.0, as the maintainers of Prodrome ask in its README, so that they
+Dialectic links Prodrome's crates from git, each at the tag v0.13.0, so that they
 resolve to one build of its data crate: `prodrome-term` and `prodrome-fpl` for the terms, and `prodrome-data`,
 `prodrome-declared`, `prodrome-dag` and `prodrome-store` for the store. It builds the goal and the price with `mk_ref`,
 `mk_least`, `mk_conj`, `mk_importance`, `mk_gate` and `mk_flat`, binds the references with `link_term`, reads the result
-with `fulfillment` at the reading's instant, and prints the goal with `print_term`. 0.12.0 is the newest release that is
-a tag. Prodrome's main branch holds more, and none of it replaces code that dialectic writes by hand:
+with `fulfillment` at the reading's instant, and prints the goal with `print_term`. v0.13.0 is the newest release. It is a tag, and crates.io holds 0.12.0 and may lag. Prodrome's main branch holds more, and none of it replaces code that dialectic writes by hand:
 
 - *A group of objects admitted whole or not at all, the frontier of an entity, and one canonical read of heads and of a
   group* serve a program that receives many objects at once. A dialectic command writes one event, and its check is a

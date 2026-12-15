@@ -1056,7 +1056,7 @@ fn the_schema_keeps_every_event_stores_were_written_at() {
     let first_text = include_str!("schema_first.py");
     let first = Declaration::admit(first_text).expect("the first schema is admitted");
     assert_eq!(
-        first.name().as_str(),
+        first.name().to_hex(),
         "ad7ae9ea73940a49970d776073be3390c08e22486b0b073d41166a83fa4bf5b1",
         "the fixture is not the first schema's text"
     );
@@ -1068,7 +1068,7 @@ fn the_schema_keeps_every_event_stores_were_written_at() {
     for register in &old.registers {
         assert!(new.registers.contains(register), "the register {} changed or is gone", register.name);
     }
-    let name = dialectic::schema::declaration().name().as_str().to_owned();
+    let name = dialectic::schema::declaration().name().to_hex();
     assert_eq!(
         name, "71891f1841aa879df2ca162eb701e1f4181811d1ade5e17599f09cbc0a42af18",
         "the schema's text changed; the old events must still be in it"
