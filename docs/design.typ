@@ -737,16 +737,22 @@ inflationary register whose settled phases are incomparable, as a prediction's a
 `mail:<hash>`, to which dialectic adds `claim:`, `prediction:` and `run:<hash>`); attachments named by SHA-256; and
 `prodrome pages`, which draws a store as Typst pages at one instant.
 
-Dialectic links Prodrome's crates from git, each at the tag v0.13.0, so that they
+Dialectic links Prodrome's crates from git, each at the tag v0.14.0, so that they
 resolve to one build of its data crate: `prodrome-term` and `prodrome-fpl` for the terms, and `prodrome-data`,
 `prodrome-declared`, `prodrome-dag` and `prodrome-store` for the store. It builds the goal and the price with `mk_ref`,
 `mk_least`, `mk_conj`, `mk_importance`, `mk_gate` and `mk_flat`, binds the references with `link_term`, reads the result
-with `fulfillment` at the reading's instant, and prints the goal with `print_term`. v0.13.0 is the newest release. It is a tag, and crates.io holds 0.12.0 and may lag. Prodrome's main branch holds more, and none of it replaces code that dialectic writes by hand:
+with `fulfillment` at the reading's instant, and prints the goal with `print_term`. v0.14.0 is the newest release. It is a tag, and crates.io holds 0.12.0 and may lag. What Prodrome has added since the first version of this note replaces no code that dialectic writes by hand:
 
 - *A group of objects admitted whole or not at all, the frontier of an entity, and one canonical read of heads and of a
   group* serve a program that receives many objects at once. A dialectic command writes one event, and its check is a
   reading of the whole store (`store::write`), which Prodrome's check of arriving objects does not do.
 - *Reading several stores as one list* is for lists of todos. A dialectic reading is of one store.
+- *The level of a goal from the work of its todos* (0.14.0) prices a todo by the share of a goal's shortfall that it closes when
+  it is done. A claim is not raised by work: a test of it may lower its belief as well as raise it, so the worth of a
+  test is the expected movement (`belief::moved`) and not a gain. A project that plans by goals keeps them in a Prodrome store of todos,
+  and its goals read the beliefs that dialectic computes.
+- *Answers kept by the heads they read* (`prodrome::answers`, 0.14.0) save a program that asks the same question of a growing store many times. A
+  dialectic command reads the store once.
 - *A field whose type is a term* could hold the goal, which `Aimed` holds as text that the reading parses. `Aimed` is a
   stored event and cannot change (rule 4 of AGENTS.md), so a field of that type would be a second kind of goal beside
   the first, and the reading would parse both.

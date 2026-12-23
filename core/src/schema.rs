@@ -607,5 +607,5 @@ pub fn event(name: &str, at: Instant, actor: &str, record: &Record) -> Result<De
         constructor,
         stamp.into_iter().chain(fields).map(|(field, value)| (field.to_owned(), value)).collect(),
     );
-    Declared::from_value(declaration(), &value).map_err(|e| Error(e.to_string()))
+    Declared::from_value(declaration(), value).map_err(|e| Error(e.to_string()))
 }
