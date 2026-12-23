@@ -1,0 +1,1 @@
+Change(genesis='4ce73970560b2e5b1858c3163f7481ce33dd4b1dca157c85a17af7ef5b09bb73', deps=(), event=Proposed(name='reread_pilot', at=datetime(2026, 10, 21, 9, 10, 0), actor='engineer', intent="reread the pilot's logs for the weeks it missed", cost=1000, bears=('few_real_days:700:400',), lifts=(), requires=(), works=1000, status='open'))

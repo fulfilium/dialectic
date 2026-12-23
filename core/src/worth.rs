@@ -16,8 +16,9 @@ use prodrome_fpl::fpl::{
 };
 use prodrome_term::term::Term;
 
+use crate::belief::moved;
 use crate::bounds::beliefs;
-use crate::record::{Rule, Tree};
+use crate::record::{Evidence, Forecast, Informativeness, Kind, Outcome, Prediction, Rule, Source, Tree};
 
 /// The complement 1 - x of a term, as Prodrome's `Gate(x, Flat(0))`.
 pub fn not(term: Term) -> Result<Term, FplError> {
@@ -93,4 +94,62 @@ pub fn price(usefulness: f64, movement: f64, at: Instant) -> f64 {
         not(mk_importance(2.0, mk_conj(vec![mk_flat(usefulness.clamp(0.0, 1.0))?, mk_flat(movement)?], 0.0)?)?)
     };
     value(&term().expect("a usefulness and a movement are in [0, 1]"), &BTreeMap::new(), at)
+}
+
+/// The claims with their usefulness, the most useful first and those equally useful by name.
+pub fn by_usefulness(tree: &Tree) -> Vec<(&str, f64)> {
+    let mut all: Vec<(&str, f64)> = tree.claims.keys().map(|name| (name.as_str(), usefulness(tree, name))).collect();
+    all.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+    all
+}
+
+/// A registered prediction that nobody has read, with what reading it is worth.
+#[derive(Clone, Debug)]
+pub struct OpenTest<'a> {
+    /// The claim it tests.
+    pub claim: &'a str,
+    /// Its record.
+    pub evidence: &'a Evidence,
+    /// What was registered.
+    pub prediction: &'a Prediction,
+    /// P(held | claim) and P(held | rival).
+    pub held_if: (f64, f64),
+    /// The usefulness of its claim.
+    pub usefulness: f64,
+    /// How far it is expected to move the belief in its claim.
+    pub movement: f64,
+    /// `price` of the two at the tree's instant: low is urgent.
+    pub price: f64,
+}
+
+/// The open tests, the most urgent first. A test whose rival would meet its line too moves nothing.
+pub fn open_tests(tree: &Tree) -> Vec<OpenTest<'_>> {
+    let mut all = Vec::new();
+    for (claim, c) in &tree.claims {
+        let Kind::Leaf(leaf) = &c.kind else { continue };
+        let useful = usefulness(tree, claim);
+        for evidence in &leaf.evidence {
+            let Source::Prediction(prediction) = &evidence.source else { continue };
+            let (Outcome::Open, Forecast::Stated { held_if_claim, held_if_rival }) =
+                (prediction.outcome, prediction.forecast)
+            else {
+                continue;
+            };
+            let movement = match evidence.informativeness {
+                Informativeness::Informative => moved(leaf, held_if_claim, held_if_rival, evidence.steps()),
+                Informativeness::Uninformative => 0.0,
+            };
+            all.push(OpenTest {
+                claim,
+                evidence,
+                prediction,
+                held_if: (held_if_claim, held_if_rival),
+                usefulness: useful,
+                movement,
+                price: price(useful, movement, tree.at),
+            });
+        }
+    }
+    all.sort_by(|a, b| a.price.total_cmp(&b.price));
+    all
 }

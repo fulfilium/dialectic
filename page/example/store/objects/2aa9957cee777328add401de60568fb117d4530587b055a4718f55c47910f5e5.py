@@ -1,0 +1,1 @@
+Change(genesis='4ce73970560b2e5b1858c3163f7481ce33dd4b1dca157c85a17af7ef5b09bb73', deps=(), event=Proposed(name='rewrite_paper', at=datetime(2026, 10, 21, 9, 15, 0), actor='engineer', intent='write the results up', cost=20000, bears=(), lifts=(), requires=(), works=1000, status='open'))

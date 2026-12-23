@@ -1,0 +1,1 @@
+Change(genesis='4ce73970560b2e5b1858c3163f7481ce33dd4b1dca157c85a17af7ef5b09bb73', deps=(), event=Claimed(name='quiet', at=datetime(2026, 10, 23, 9, 0, 0), actor='lead', says='the learned controller keeps the fan below 35 dB in a real house', prior=400, why='the pilot never measured noise', cells=('real', 'rig'), rivals=('the fan only ran at night',), delivers=0))

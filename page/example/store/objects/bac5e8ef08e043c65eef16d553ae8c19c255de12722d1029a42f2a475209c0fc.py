@@ -1,0 +1,1 @@
+Change(genesis='4ce73970560b2e5b1858c3163f7481ce33dd4b1dca157c85a17af7ef5b09bb73', deps=(), event=Proposed(name='fit_week', at=datetime(2026, 10, 21, 9, 5, 0), actor='engineer', intent='fit the model to one week of readings and check it on the next', cost=3000, bears=(), lifts=('few_real_days:800',), requires=('measure_attic',), works=900, status='open'))

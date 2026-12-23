@@ -82,9 +82,27 @@ urgent first, and `dialectic score` prints each registrant's Brier score beside 
 `--at`, so `show --at 2026-09-11` says what was believed before the study was cited, and `--untrusted assistant` reads
 an agent's results as claims and prints the reading that trusts every writer where the two differ.
 
+`dialectic why CLAIM --store DIR` prints how a belief came about: the prior, then each piece of evidence in the order of
+its dates with the belief after it.
+
 `dialectic json --store DIR` prints the same reading as one JSON object, for a program: each claim's statement,
 belief and next cell (low, high and point), confidence, usefulness, and its evidence with outcomes. A program reads
 this, never the table that `show` lays out for a person.
+
+## The page
+
+`page/` shows a store in a browser: what we believe, why, and what to test next. It is a
+[Prosopon](https://github.com/fulfilium/prosopon) application, and every number on it is one the library computes.
+`nix run ./page` serves it with the worked example's store. Its address says what is read, so a link shows everyone the
+same page:
+
+- `#`, `#claims` and `#claim.NAME` are its three views.
+- After a `?`, `store=` names another store (a URL, or `gh:owner/repo@rev/dir` for one on GitHub), `at=` an instant, and
+  `without=` a writer whose results are read as claims only.
+
+`nix run ./page#carry -- STORE OUT` writes the page with the store inside it, for a host that serves a few files.
+
+`AGENTS.md` holds the seven rules that keep the page small.
 
 ## Goal edges and the plan
 
@@ -111,4 +129,4 @@ tests (the worked example among them), the format and lint checks, and compiles 
 test` and `cargo run -p dialectic-cli -- show --store DIR` work with a recent stable Rust.
 
 The library is `core/` (the crate `dialectic`) and the command line is `cli/`. Dialectic depends on Prodrome's crates
-at the tag v0.14.0, taken from git. Dialectic is released under the MIT licence.
+at the commit of its release 0.14.0, taken from git. Dialectic is released under the MIT licence.

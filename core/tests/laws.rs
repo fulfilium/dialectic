@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use dialectic::belief::{
-    belief, generality, held, here, moved, movement, next, pool_log_ratios, ratio, tested_log_ratios,
+    belief, course, generality, held, here, moved, movement, next, pool_log_ratios, ratio, tested_log_ratios,
 };
 use dialectic::bounds::{Interval, beliefs, frechet, next_cells, point};
 use dialectic::grade::grade;
@@ -18,7 +18,7 @@ use dialectic::score::scored;
 use dialectic::store::{self, Trust};
 use dialectic::worth::{expected, goal, price, usefulness, value};
 use dialectic::{Error, plan, reading};
-use prodrome_data::event::Actor;
+use prodrome_data::event::{Actor, canonical_envelope};
 use prodrome_declared::{Declaration, Form};
 use prodrome_fpl::fpl::{Instant, mk_ref, parse_iso};
 
@@ -1080,6 +1080,39 @@ fn a_claim_about_most_of_its_scope_weighs_its_failures() {
     let half = most(0.35, &["100", "1/100"].repeat(20));
     assert!(held(&half) < 0.5, "twenty held and twenty failed: {}", held(&half));
     assert!(belief(0.35, &most(0.35, &["100", "100", "1/100"]).evidence) > 0.98, "the same pools added as log ratios");
+}
+
+/// The course of a belief ends at the belief, holds each piece of evidence that carries a ratio once, and is in the order
+/// of their dates, for a claim read either way. A history made from a store's prints alone reads as the store does, and an
+/// object that does not hash to its name is left out and counted.
+#[test]
+fn a_course_ends_at_the_belief_and_a_history_reads_from_its_prints() {
+    let records = [
+        record("warm", "2026-09-01T09:00:00", "lead", claim()),
+        record("late", "2026-09-04T09:00:00", "lead", observed("mild", "g1", "20")),
+        record("early", "2026-09-02T09:05:00", "lead", observed("cold", "g2", "1/5")),
+        record("blank", "2026-09-03T09:05:00", "lead", observed("cold", "g3", "1")),
+    ];
+    let dag = written("course", &records);
+    let tree = read(&dag, None).expect("a tree");
+    for reach in [Reach::Tested, Reach::Most] {
+        let leaf = Leaf { reach, ..warm(&tree).clone() };
+        let steps = course(&leaf);
+        assert_eq!(steps.iter().map(|m| m.evidence.id.as_str()).collect::<Vec<_>>(), ["early", "blank", "late"]);
+        assert_eq!(steps.last().expect("a step").to, held(&leaf), "{reach:?}: the last step is the belief");
+        assert!(
+            steps.windows(2).all(|pair| pair[0].to == pair[1].from),
+            "{reach:?}: a step begins where the last one ended"
+        );
+        assert_eq!(steps[1].from, steps[1].to, "{reach:?}: a ratio of 1 is a step that moves nothing");
+    }
+
+    let prints = || dag.held().map(|(name, object)| (*name, canonical_envelope(object).into_bytes()));
+    let (again, left_out) = store::history(prints());
+    assert_eq!((leaf_belief(&read(&again, None).expect("a tree")), left_out), (leaf_belief(&tree), 0));
+    let last = dag.linearise().expect("an order").last().copied().expect("an object");
+    let broken = prints().map(|(name, print)| (name, if name == last { b"no object".to_vec() } else { print }));
+    assert_eq!(store::history(broken).1, 1, "the broken one is left out");
 }
 
 /// The mark that a claim is said of most of its scope changes how its belief and its next cell are read, from the mark's

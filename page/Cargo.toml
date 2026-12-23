@@ -1,0 +1,42 @@
+[package]
+name = "dialectic-page"
+description = "A dialectic store in a browser: what we believe, why, and what to test next"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/fulfilium/dialectic"
+rust-version = "1.97"
+publish = false
+
+[lib]
+name = "dialectic_page"
+# The browser's module, and a library the scene test links.
+crate-type = ["cdylib", "rlib"]
+
+# A workspace of its own (AGENTS.md). Prosopon is taken by commit, one for every crate and for `flake.nix`, and it names the
+# commit of Prodrome that `../Cargo.toml` takes: two commits of Prodrome would be two copies of its types. Bump them together.
+[workspace]
+
+[dependencies]
+dialectic = { path = "../core" }
+viewtree = { git = "https://github.com/fulfilium/prosopon", rev = "1ca8433c63720b6e67ade2d4eac8bbdfd872ca26", features = ["host"] }
+prosopon = { git = "https://github.com/fulfilium/prosopon", rev = "1ca8433c63720b6e67ade2d4eac8bbdfd872ca26" }
+components = { git = "https://github.com/fulfilium/prosopon", rev = "1ca8433c63720b6e67ade2d4eac8bbdfd872ca26" }
+prosopon-store = { git = "https://github.com/fulfilium/prosopon", rev = "1ca8433c63720b6e67ade2d4eac8bbdfd872ca26" }
+prodrome-data = { git = "https://github.com/fulfilium/prodrome", rev = "05eb80fc7621627f0394fd5d80f5120280d744c5" }
+prodrome-fpl = { git = "https://github.com/fulfilium/prodrome", rev = "05eb80fc7621627f0394fd5d80f5120280d744c5" }
+prodrome-json = { git = "https://github.com/fulfilium/prodrome", rev = "05eb80fc7621627f0394fd5d80f5120280d744c5" }
+
+[dev-dependencies]
+serde_json = "1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.127"
+
+# The browser's build, as Prosopon builds its own: small, whole-program LTO, and a panic aborts.
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+codegen-units = 1
+lto = true
+panic = "abort"
