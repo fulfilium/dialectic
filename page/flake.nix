@@ -74,6 +74,14 @@
       {
         packages.default = page;
 
+        # `nix run ./page#carry -- STORE OUT` writes the page into OUT with the store STORE inside it.
+        apps.carry = {
+          type = "app";
+          program = "${pkgs.writeShellScript "dialectic-page-carry" ''
+            exec ${pkgs.nodejs_24}/bin/node ${./carry.mjs} ${page} "$@"
+          ''}";
+        };
+
         # `nix run ./page` serves the page with the example; `nix run ./page -- DIR` serves another built page.
         apps.default = {
           type = "app";

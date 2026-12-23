@@ -100,6 +100,8 @@ same page:
 - After a `?`, `store=` names another store (a URL, or `gh:owner/repo@rev/dir` for one on GitHub), `at=` an instant, and
   `without=` a writer whose results are read as claims only.
 
+`nix run ./page#carry -- STORE OUT` writes the page with the store inside it, for a host that serves a few files.
+
 `AGENTS.md` holds the seven rules that keep the page small.
 
 ## Goal edges and the plan

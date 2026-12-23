@@ -8,7 +8,19 @@ import init, { DialecticPage } from "./page.js"
 
 type Context = { readonly base: string; readonly hash: string }
 
-const stored = (url: string): Promise<Answer> =>
+// The directory the page is served from, whose `store/` an address that names no store means.
+const base = new URL(".", location.href).href
+
+// The files of that store where the page carries them (`carry.mjs`), each file's text by its path: a host may not serve
+// thousands of files, and one page is one request.
+const carried: Readonly<Record<string, string>> = JSON.parse(document.getElementById("carried")?.textContent ?? "{}")
+
+const stored = (url: string): Promise<Answer> => {
+  const text = url.startsWith(base) ? carried[url.slice(base.length)] : undefined
+  return text === undefined ? fetched(url) : Promise.resolve({ type: "Done", body: new TextEncoder().encode(text) })
+}
+
+const fetched = (url: string): Promise<Answer> =>
   fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" }).then(
     async (r): Promise<Answer> =>
       r.ok
@@ -17,10 +29,10 @@ const stored = (url: string): Promise<Answer> =>
     (e: unknown): Answer => ({ type: "Refused", status: 0, words: `${url}: ${String(e)}` }),
   )
 
-await init({ module_or_path: new URL("./page_bg.wasm", import.meta.url) })
-
-// The directory the page is served from, whose `store/` an address that names no store means.
-const base = new URL(".", location.href).href
+await init({ module_or_path: new URL("./page_bg.wasm", import.meta.url) }).catch((e: unknown) => {
+  document.body.textContent = `This page could not start: ${String(e)}`
+  throw e
+})
 
 plain.mount<never, never, Context>({
   page: "dialectic",
