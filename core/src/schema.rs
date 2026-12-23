@@ -4,7 +4,7 @@
 //! A Prodrome store is opened at a schema, and no object names one, so `dialectic init` writes the schema's text beside
 //! the store's objects, and its name is the SHA-256 of that text. Every event names its entity in `name`, says when its
 //! writer thought it was in `at`, and who wrote it in `actor`, so no record has a field for its author. An entity is of
-//! one kind, the kind of its events: a claim (`Claimed`), a parent claim (`Composed`), a prediction (`Predicted` or
+//! one kind, the kind of its events: a claim (`Claimed`, then `Most`), a parent claim (`Composed`), a prediction (`Predicted` or
 //! `Recalled`, then `Settled`, `Counted`, `Tuned`, `Uninformative` and `Voided`), a reading (`Observed`), a paper (`Cited`), a run (`Launched`), a
 //! lineage of groups (`Chained`), a pool of cells (`Pooled`), the goal (`Aimed`), a goal edge (`Served`) or a proposal
 //! (`Proposed`, then `Closed`). An `Indirect` mark belongs to the prediction, reading or paper it names.
@@ -86,6 +86,7 @@ pub fn form() -> Form {
         ("Indirect", vec![("reason", text())]),
         ("Counted", vec![("phase", phase()), ("held", integer()), ("failed", integer()), ("concerns", concerns())]),
         ("Launched", vec![("group", text()), ("tests", Type::List(Box::new(Type::Reference))), ("command", text())]),
+        ("Most", vec![("reason", text())]),
         ("Observed", [on(), vec![("ratio", ratio()), ("concerns", concerns())]].concat()),
         ("Pooled", vec![("members", Type::List(Box::new(text())))]),
         (
@@ -356,6 +357,12 @@ pub enum Record {
         /// Why the rival would have met the line.
         reason: String,
     },
+    /// A mark on a claim tested directly: it says that it holds in more than half of its scope, so each pool is one draw
+    /// from the scope (`Most`).
+    Most {
+        /// The words of the claim that say so, or why it is read so.
+        reason: String,
+    },
     /// A withdrawal of a prediction whose test will never be read: its runs were invalidated, or were never made
     /// (`Voided`). It is written only while the prediction has no outcome, and no outcome follows it.
     Void {
@@ -553,6 +560,7 @@ pub fn event(name: &str, at: Instant, actor: &str, record: &Record) -> Result<De
         Record::Tuning { reason } => ("Tuned", vec![("reason", Value::str(reason))]),
         Record::Indirectness { reason } => ("Indirect", vec![("reason", Value::str(reason))]),
         Record::Uninformativeness { reason } => ("Uninformative", vec![("reason", Value::str(reason))]),
+        Record::Most { reason } => ("Most", vec![("reason", Value::str(reason))]),
         Record::Void { reason } => ("Voided", vec![("reason", Value::str(reason))]),
         Record::Goal { term } => ("Aimed", vec![("term", Value::str(print_term(term)))]),
         Record::Serve { child, parent, weight } => (

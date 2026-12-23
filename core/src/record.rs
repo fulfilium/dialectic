@@ -153,8 +153,19 @@ pub struct Leaf {
     pub prior: Prior,
     /// The cells of its scope: where it is meant to hold (a climate, a house type, a realm).
     pub cells: Vec<String>,
+    /// How much of its scope it speaks of.
+    pub reach: Reach,
     /// What bears on it, in the order it was recorded.
     pub evidence: Vec<Evidence>,
+}
+
+/// How much of its scope a claim speaks of, which decides what a failure in one pool says of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reach {
+    /// It holds in the pools where it is tested, and the evidence of every pool bears on that one statement.
+    Tested,
+    /// It holds in more than half of the pools of its scope, so each pool is one draw (`Most`).
+    Most,
 }
 
 /// A prior with its source.

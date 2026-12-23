@@ -38,7 +38,9 @@ as one group), `pool` (cells that are samples of one system under one learner co
 cell), `tuned` (a mark on a prediction registered after its method was tuned on its cell, which moves its ratio
 one step toward 1), `indirect` (a mark on a prediction, a reading or a paper whose cell only stands in for the claim's,
 as a control does: it moves the record's ratio one step toward 1, leaves its cell out of the claim's tested pools and
-its next-cell generality, and adds GRADE's `indirectness`), `uninformative` (a mark on a prediction whose rival would have met its line too, as a control that does nothing does: its ratio becomes exactly 1, its cell leaves the claim's tested pools, and the rating leaves it out; the outcome stays, and its registrant's forecast is still scored; in the worked example, a claim that a held test had raised from 0.4 to 0.571 reads 0.4 again), `void` (a prediction whose test will never be read, because its runs were invalidated or never
+its next-cell generality, and adds GRADE's `indirectness`), `uninformative` (a mark on a prediction whose rival would have met its line too, as a control that does nothing does: its ratio becomes exactly 1, its cell leaves the claim's tested pools, and the rating leaves it out; the outcome stays, and its registrant's forecast is still scored; in the worked example, a claim that a held test had raised from 0.4 to 0.571 reads 0.4 again), `most` (a mark on a claim that says it holds in most of its scope: each pool is then one draw, so a failure stays one
+however many pools held, and the belief is the probability that it holds in more than half; its next cell is the expected
+share), `void` (a prediction whose test will never be read, because its runs were invalidated or never
 made: it moves nothing, is not scored and leaves the open tests; a prediction that was read cannot be withdrawn),
 `run`, `goal`, `serve`, `propose`, `done` and `drop` (the last four below). A record that a reading of the store would refuse is not
 written: an unknown claim, a rival the claim does not name, a probability out of range, a second outcome. `dialectic`

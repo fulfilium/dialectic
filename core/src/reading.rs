@@ -24,7 +24,8 @@ use prodrome_term::term::{Term, TermF};
 use crate::bounds::beliefs;
 use crate::record::{
     Bearing, Claim, Concern, Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Lineage,
-    Outcome, Parent, Pool, Prediction, Prior, Proposal, Rule, Scope, Serve, Source, Status, Tree, Tuning, pool_of,
+    Outcome, Parent, Pool, Prediction, Prior, Proposal, Reach, Rule, Scope, Serve, Source, Status, Tree, Tuning,
+    pool_of,
 };
 use crate::scale::Step;
 use crate::schema::{ADOPT, declaration};
@@ -175,6 +176,9 @@ const INDIRECT: &str = "Indirect";
 /// The event that marks a prediction as one its rival would have met too. It names a prediction.
 const UNINFORMATIVE: &str = "Uninformative";
 
+/// The event that marks a claim tested directly as said of most of its scope. It names a claim.
+const MOST: &str = "Most";
+
 /// What one entity contributes to a tree.
 enum Built {
     Claim(Claim, BTreeSet<String>, f64),
@@ -263,7 +267,7 @@ fn join(declared: Vec<(String, BTreeSet<String>)>) -> Vec<(BTreeSet<String>, BTr
 /// # Errors
 ///
 /// An entity written as two kinds; a claim name that is not a Prodrome todo id; a prior, a probability or a delivery
-/// out of range; a leaf with no cells; a prediction registered twice, whose phase its event may not write, or marked tuned, indirect or withdrawn with no registration read, or withdrawn with an outcome; a record marked indirect twice, or marked indirect and not a prediction, a reading or a paper; a prediction marked uninformative twice, or a record marked uninformative that is not a prediction; an
+/// out of range; a leaf with no cells; a prediction registered twice, whose phase its event may not write, or marked tuned, indirect or withdrawn with no registration read, or withdrawn with an outcome; a record marked indirect twice, or marked indirect and not a prediction, a reading or a paper; a prediction marked uninformative twice, or a record marked uninformative that is not a prediction; a claim marked twice as said of most of its scope, or that mark on a record that is not a claim tested directly; an
 /// outcome over runs without stated probabilities; evidence on a claim that is not a leaf, or a rival the claim does
 /// not name; a run that names an object which is not a registration in its group; parts that name an unknown claim or
 /// loop; a lineage with no groups; a pool with no cells; two goals; a goal that names an unknown claim, one that delivers nothing, or one
@@ -291,8 +295,11 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
         }
         latest = latest.max(Some(Entity::latest(&admitted)));
         let name = key.as_ref();
-        let named: Vec<&Stamp<Declared>> =
-            admitted.iter().copied().filter(|s| !matches!(s.event.constructor(), INDIRECT | UNINFORMATIVE)).collect();
+        let named: Vec<&Stamp<Declared>> = admitted
+            .iter()
+            .copied()
+            .filter(|s| !matches!(s.event.constructor(), INDIRECT | UNINFORMATIVE | MOST))
+            .collect();
         let Some(first) = named.first() else {
             return fail(format!("{name}: it is marked, but no record of it is read here"));
         };
@@ -303,6 +310,11 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
         }
         if marked(UNINFORMATIVE) && !matches!(kind, Entry::Prediction) {
             return fail(format!("{name}: it is marked uninformative, but a {kind} is no prediction"));
+        }
+        if marked(MOST) && !matches!(kind, Entry::Claim) {
+            return fail(format!(
+                "{name}: it is marked as said of most of its scope, but a {kind} is not a claim tested directly"
+            ));
         }
         if let Some(other) = named.iter().find(|s| entry(s.event.constructor()) != kind) {
             return fail(format!(
@@ -380,8 +392,13 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
                 by: prior_by.actor().as_str().to_owned(),
                 why: entity.text("why")?,
             };
+            let reach =
+                if entity.marked_once(MOST, "as said of most of its scope")? { Reach::Most } else { Reach::Tested };
             Built::Claim(
-                Claim { says: entity.text("says")?, kind: Kind::Leaf(Leaf { prior, cells, evidence: Vec::new() }) },
+                Claim {
+                    says: entity.text("says")?,
+                    kind: Kind::Leaf(Leaf { prior, cells, reach, evidence: Vec::new() }),
+                },
                 entity.set("rivals"),
                 entity.share("delivers", false)?,
             )

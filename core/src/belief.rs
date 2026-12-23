@@ -8,10 +8,14 @@
 //! log-odds. Its generality, the belief that it holds in the next cell of its scope, is the mean of a Beta
 //! distribution over the pools tested directly: evidence marked indirect moves the belief by a discounted ratio and
 //! adds no pool to the generality.
+//!
+//! A claim that says it holds in most of its scope (`Reach::Most`) is a statement about a share, and each pool is one
+//! draw: `Share` weighs the shares above one half against those below it. Added as log ratios, the pools would say
+//! that such a claim is certain once it has held often, however often it has failed as well.
 
 use std::collections::BTreeMap;
 
-use crate::record::{Directness, Evidence, Forecast, Informativeness, Outcome, Source};
+use crate::record::{Directness, Evidence, Forecast, Informativeness, Leaf, Outcome, Reach, Source};
 use crate::scale::Step;
 
 /// A likelihood ratio, P(evidence | claim) / P(evidence | rival).
@@ -157,6 +161,121 @@ pub fn generality(prior: f64, evidence: &[Evidence]) -> Beta {
     Beta {
         a: 2.0 * prior + beliefs.iter().sum::<f64>(),
         b: 2.0 * (1.0 - prior) + beliefs.iter().map(|p| 1.0 - p).sum::<f64>(),
+    }
+}
+
+/// What the pools say of the share t of a scope in which a claim holds. A pool whose evidence has the ratio r is t r +
+/// (1 - t) times as likely as if the claim failed there: with the chance t it is a pool where the claim holds. The product over the pools is
+/// kept in the basis t^k (1 - t)^(n - k), where every term is positive, so nothing cancels. The shares are taken as evenly
+/// likely within each half, and the prior is the probability of the upper half.
+struct Share {
+    /// The coefficient of t^k (1 - t)^(n - k), for k from 0 to n.
+    terms: Vec<f64>,
+}
+
+impl Share {
+    /// The share with no pool read.
+    fn unread() -> Share {
+        Share { terms: vec![1.0] }
+    }
+
+    /// The share after one more pool, with the weights it gives to holding there and to failing there.
+    fn after(&self, holds: f64, fails: f64) -> Share {
+        let mut terms = vec![0.0; self.terms.len() + 1];
+        for (k, term) in self.terms.iter().enumerate() {
+            terms[k] += term * fails;
+            terms[k + 1] += term * holds;
+        }
+        Share { terms }
+    }
+
+    /// The share after a pool with this log ratio. Only the ratio of the two weights matters, so they sum to 1.
+    fn read(&self, ln_ratio: f64) -> Share {
+        let holds = 1.0 / (1.0 + (-ln_ratio).exp());
+        self.after(holds, 1.0 - holds)
+    }
+
+    /// The integrals of the product over the shares below one half and over those above it. Over the upper half,
+    /// t^k (1 - t)^(n - k) integrates to P(X <= k) / ((n + 1) C(n, k)), where X counts the heads of n + 1 fair coins.
+    fn halves(&self) -> (f64, f64) {
+        let n = self.terms.len() - 1;
+        let (mut below, mut above) = (0.0, 0.0);
+        // C(n, k), the probability of k heads among n + 1 coins, and that of at most k.
+        let (mut choose, mut heads) = (1.0, 0.5_f64.powi(n as i32 + 1));
+        let mut at_most = heads;
+        for (k, term) in self.terms.iter().enumerate() {
+            let whole = term / ((n + 1) as f64 * choose);
+            above += whole * at_most;
+            below += whole * (1.0 - at_most);
+            choose *= (n - k) as f64 / (k + 1) as f64;
+            heads *= (n + 1 - k) as f64 / (k + 1) as f64;
+            at_most += heads;
+        }
+        (below, above)
+    }
+
+    /// The belief that the claim holds in more than half of its scope.
+    fn most(&self, prior: f64) -> f64 {
+        let (below, above) = self.halves();
+        prior * above / (prior * above + (1.0 - prior) * below)
+    }
+
+    /// The belief that the claim holds in one pool drawn from its scope: the expected share.
+    fn next(&self, prior: f64) -> f64 {
+        let weigh = |(below, above): (f64, f64)| prior * above + (1.0 - prior) * below;
+        weigh(self.after(1.0, 0.0).halves()) / weigh(self.halves())
+    }
+}
+
+/// The share that the evidence leaves: the direct, informative evidence alone, as the generality is found, because a
+/// pool that stands in for the claim's is no draw from its scope.
+fn share(evidence: &[Evidence]) -> Share {
+    tested_log_ratios(evidence).values().filter(|r| **r != 0.0).fold(Share::unread(), |share, r| share.read(*r))
+}
+
+/// The belief in a claim tested directly, by what it says of its scope.
+pub fn held(leaf: &Leaf) -> f64 {
+    match leaf.reach {
+        Reach::Tested => belief(leaf.prior.p, &leaf.evidence),
+        Reach::Most => share(&leaf.evidence).most(leaf.prior.p),
+    }
+}
+
+/// The belief that a claim tested directly holds in the next pool of its scope.
+///
+/// The Beta counts each pool at the claim's belief there, found from the prior alone, so under a low prior a pool with a
+/// weak ratio for the claim counts for less than half a success however many pools agree with it. The share learns from the pools how
+/// often the claim holds, and reads each of them by that.
+pub fn next(leaf: &Leaf) -> f64 {
+    match leaf.reach {
+        Reach::Tested => generality(leaf.prior.p, &leaf.evidence).mean(),
+        Reach::Most => share(&leaf.evidence).next(leaf.prior.p),
+    }
+}
+
+/// The belief, from `evidence`, that a claim tested directly holds in the pool of a test, which a forecast of that test
+/// needs: a claim about the pools it is tested in holds there if it holds, and a claim about most of its scope may fail
+/// there and still hold.
+pub fn here(leaf: &Leaf, evidence: &[Evidence]) -> f64 {
+    match leaf.reach {
+        Reach::Tested => belief(leaf.prior.p, evidence),
+        Reach::Most => share(evidence).next(leaf.prior.p),
+    }
+}
+
+/// How far a test in a pool not yet read is expected to move the belief in `leaf`, as `movement` finds it.
+pub fn moved(leaf: &Leaf, held_if_claim: f64, held_if_rival: f64, steps: u8) -> f64 {
+    match leaf.reach {
+        Reach::Tested => movement(held(leaf), held_if_claim, held_if_rival, steps),
+        Reach::Most => {
+            let read = share(&leaf.evidence);
+            let (p, prior) = (read.most(leaf.prior.p), leaf.prior.p);
+            let chance = read.next(prior);
+            let line_holds = chance * held_if_claim + (1.0 - chance) * held_if_rival;
+            let after = |exact: f64| (read.read(Ratio::Exact(exact).toward_one(steps).ln()).most(prior) - p).abs();
+            line_holds * after(held_if_claim / held_if_rival)
+                + (1.0 - line_holds) * after((1.0 - held_if_claim) / (1.0 - held_if_rival))
+        }
     }
 }
 

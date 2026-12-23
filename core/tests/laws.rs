@@ -3,12 +3,14 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use dialectic::belief::{belief, generality, movement, pool_log_ratios, ratio, tested_log_ratios};
+use dialectic::belief::{
+    belief, generality, held, here, moved, movement, next, pool_log_ratios, ratio, tested_log_ratios,
+};
 use dialectic::bounds::{Interval, beliefs, frechet, next_cells, point};
 use dialectic::grade::grade;
 use dialectic::record::{
-    Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Outcome, Prediction, Rule, Scope, Source, Tree,
-    Tuning,
+    Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Outcome, Prediction, Prior, Reach, Rule,
+    Scope, Source, Tree, Tuning,
 };
 use dialectic::scale::{LABELS, Likelihood, Step};
 use dialectic::schema::{On, Record, Verdict, event};
@@ -983,6 +985,166 @@ fn an_uninformative_prediction_moves_nothing_and_is_still_scored() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A claim said of most of its scope, read on one pool for each of `ratios`.
+fn most(prior: f64, ratios: &[&str]) -> Leaf {
+    let evidence =
+        ratios.iter().enumerate().map(|(k, r)| reading(&format!("e{k}"), &format!("cell-{k}"), "runs", r)).collect();
+    Leaf {
+        prior: Prior { p: prior, by: "lead".into(), why: "no evidence yet".into() },
+        cells: vec!["cell-0".into()],
+        reach: Reach::Most,
+        evidence,
+    }
+}
+
+/// A claim said of most of its scope is a statement about a share, and each pool is one draw from it. With nothing read
+/// it is its prior, and a pool with a ratio of 1 leaves it there. Its belief and its next pool are the integrals they are
+/// defined as. The belief mirrors: every ratio and the prior turned round, in any order, give one minus it. One pool,
+/// however decisive, multiplies its odds by less than 3. The belief expected after a test is the belief before it, and
+/// the expected movement weighs the two movements by the chance of each outcome. Forty pools that all hold weakly bring
+/// the next one near certain, where the Beta under a low prior stays below one half. The guard is against a claim about
+/// most systems that reads as certain because it held often, however often it failed as well.
+#[test]
+fn a_claim_about_most_of_its_scope_weighs_its_failures() {
+    let inverse = |r: &str| r.strip_prefix("1/").map_or_else(|| format!("1/{r}"), str::to_owned);
+    let mixed = ["5", "1/2", "2", "1/20", "100", "1/5", "20"];
+    let cases: [(&str, Vec<&str>); 5] = [
+        ("nothing read", vec![]),
+        ("one held", vec!["100"]),
+        ("a mixture", mixed.to_vec()),
+        ("forty that held", vec!["5"; 40]),
+        ("half of forty", ["100", "1/100"].repeat(20)),
+    ];
+    for prior in [0.05, 0.35, 0.5, 0.9] {
+        for (case, ratios) in &cases {
+            let claim = most(prior, ratios);
+            let p = held(&claim);
+            // The definition, by the midpoint rule: shares evenly likely within each half, the upper half with the prior.
+            let steps = 20_000;
+            let (mut below, mut above, mut mean) = (0.0, 0.0, 0.0);
+            for k in 0..steps {
+                let t = (f64::from(k) + 0.5) / f64::from(steps);
+                let seen: f64 = ratios
+                    .iter()
+                    .map(|r| {
+                        let r = Step::written(r).expect("a coarse ratio").ratio();
+                        (t * r + 1.0 - t) / (1.0 + r)
+                    })
+                    .product();
+                let weight = if t > 0.5 { prior * seen } else { (1.0 - prior) * seen };
+                *(if t > 0.5 { &mut above } else { &mut below }) += weight;
+                mean += t * weight;
+            }
+            let (defined, share) = (above / (above + below), mean / (above + below));
+            assert!((p - defined).abs() < 1e-6, "{case} at {prior}: {p}, by its definition {defined}");
+            let chance = next(&claim);
+            assert_eq!(chance, here(&claim, &claim.evidence), "{case} at {prior}: a test's pool is the next pool");
+            assert!(
+                (chance - share).abs() < 1e-6,
+                "{case} at {prior}: the next pool {chance}, by its definition {share}"
+            );
+
+            let mut blank = ratios.clone();
+            blank.insert(ratios.len() / 2, "1");
+            assert!((held(&most(prior, &blank)) - p).abs() < 1e-12, "{case} at {prior}: a ratio of 1 moved it");
+            let turned: Vec<String> = ratios.iter().rev().map(|r| inverse(r)).collect();
+            let turned: Vec<&str> = turned.iter().map(String::as_str).collect();
+            assert!((held(&most(1.0 - prior, &turned)) - (1.0 - p)).abs() < 1e-9, "{case} at {prior}: its mirror");
+
+            // A test whose probabilities stand in a coarse ratio in both outcomes: 5/6 and 1/6 are 5 and 1/5.
+            let (h, r) = (5.0 / 6.0, 1.0 / 6.0);
+            let after = |more: &str| {
+                let mut read = ratios.clone();
+                read.push(more);
+                held(&most(prior, &read))
+            };
+            let line_holds = chance * h + (1.0 - chance) * r;
+            let (up, down) = (after("5"), after("1/5"));
+            assert!(
+                (line_holds * up + (1.0 - line_holds) * down - p).abs() < 1e-9,
+                "{case} at {prior}: expected change"
+            );
+            let expected = line_holds * (up - p).abs() + (1.0 - line_holds) * (down - p).abs();
+            assert!((moved(&claim, h, r, 0) - expected).abs() < 1e-9, "{case} at {prior}: its movement");
+        }
+        assert_eq!(held(&most(prior, &[])), prior, "nothing read, at {prior}");
+        for r in LABELS {
+            let odds = |p: f64| p / (1.0 - p);
+            let factor = odds(held(&most(prior, &[r]))) / odds(prior);
+            assert!(factor < 3.0 && factor > 1.0 / 3.0, "one pool of {r} at {prior} multiplies the odds by {factor}");
+        }
+    }
+    let agreed = most(0.3, &["2"; 40]);
+    assert!(next(&agreed) > 0.9, "forty of forty held: {}", next(&agreed));
+    assert!(generality(0.3, &agreed.evidence).mean() < 0.5, "the Beta over the same pools");
+    let half = most(0.35, &["100", "1/100"].repeat(20));
+    assert!(held(&half) < 0.5, "twenty held and twenty failed: {}", held(&half));
+    assert!(belief(0.35, &most(0.35, &["100", "100", "1/100"]).evidence) > 0.98, "the same pools added as log ratios");
+}
+
+/// The mark that a claim is said of most of its scope changes how its belief and its next cell are read, from the mark's
+/// instant on and only for a reader that trusts its writer; its tested pools and its rating stay. The store refuses a
+/// second mark, a mark on a name with no record, on a parent claim, a prediction or a reading, and a mark dated before
+/// the claim.
+#[test]
+fn a_most_mark_reads_the_pools_as_draws() {
+    let mark = || Record::Most { reason: "it says most homes".into() };
+    let base = || {
+        vec![
+            record("warm", "2026-09-01T09:00:00", "lead", claim()),
+            record("a", "2026-09-02T09:00:00", "lead", observed("mild", "g1", "20")),
+            record("b", "2026-09-02T09:05:00", "lead", observed("cold", "g2", "1/5")),
+        ]
+    };
+    let mut records = base();
+    records.push(record("warm", "2026-09-03T09:00:00", "assistant", mark()));
+    let dag = written("most", &records);
+    let without = read(&written("most", &base()), None).expect("a tree");
+    let with = read(&dag, None).expect("a tree");
+    let known = |tree: &Tree| beliefs(tree, &BTreeMap::new())["warm"].point.expect("a leaf has a point");
+    assert_eq!((warm(&without).reach, warm(&with).reach), (Reach::Tested, Reach::Most));
+    assert_eq!(known(&without), leaf_belief(&without), "an unmarked claim adds its log ratios");
+    assert_eq!(known(&with), held(warm(&with)));
+    assert!(known(&with) < known(&without) - 0.1, "{} against {}", known(&with), known(&without));
+    assert_eq!(next_cells(&with)["warm"].point, Some(next(warm(&with))), "the next cell is the expected share");
+    assert_eq!(tested_log_ratios(&warm(&with).evidence), tested_log_ratios(&warm(&without).evidence), "the pools");
+    assert_eq!(grade(warm(&with)), grade(warm(&without)), "the rating");
+    assert_eq!(known(&read(&dag, Some("2026-09-02T12:00:00")).expect("a tree")), known(&without), "before the mark");
+    let distrusting = Trust::except([Actor::new("assistant").expect("a name")]);
+    assert_eq!(known(&reading::tree(&dag, None, &distrusting).expect("a tree")), known(&without), "an untrusted mark");
+
+    let (dir, s) = scratch("mrefused");
+    let parent = Record::Parent {
+        says: "all of it".into(),
+        rule: Rule::All,
+        parts: vec!["warm".into()],
+        correlation: Correlation::Correlated,
+        delivers: 0,
+    };
+    let predicted =
+        Record::Prediction { on: on("cold", "g3"), rival: "chance".into(), held_if_claim: 800, held_if_rival: 100 };
+    for (name, when, record) in [
+        ("warm", "2026-09-02T09:00:00", claim()),
+        ("all", "2026-09-02T09:05:00", parent),
+        ("p", "2026-09-02T09:10:00", predicted),
+        ("r", "2026-09-02T09:15:00", observed("cold", "g2", "5")),
+    ] {
+        append(&s, name, when, "lead", &record).expect("a record");
+    }
+    for (case, name, when) in [
+        ("a name with no record", "nothing", "2026-09-04T09:00:00"),
+        ("a mark before the claim", "warm", "2026-09-01T12:00:00"),
+        ("a mark on a parent", "all", "2026-09-04T09:00:00"),
+        ("a mark on a prediction", "p", "2026-09-04T09:00:00"),
+        ("a mark on a reading", "r", "2026-09-04T09:00:00"),
+    ] {
+        assert!(append(&s, name, when, "lead", &mark()).is_err(), "{case}: the store wrote it");
+    }
+    append(&s, "warm", "2026-09-04T09:00:00", "lead", &mark()).expect("a mark");
+    assert!(append(&s, "warm", "2026-09-05T09:00:00", "lead", &mark()).is_err(), "a second mark");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A withdrawn prediction is as if it had never been registered, for every number: the belief, the generality, the
 /// rating and the score are those of the store without it, whatever it had forecast, from the withdrawal's instant on
 /// and only for a reader that trusts its writer. A test that was read is never withdrawn, and a withdrawn test is
@@ -1070,7 +1232,7 @@ fn the_schema_keeps_every_event_stores_were_written_at() {
     }
     let name = dialectic::schema::declaration().name().to_hex();
     assert_eq!(
-        name, "71891f1841aa879df2ca162eb701e1f4181811d1ade5e17599f09cbc0a42af18",
+        name, "e42f7d11f7c5373fd05a49d01f2d7cbb1c63dc8e7de11aeff1f3f1dc91aac081",
         "the schema's text changed; the old events must still be in it"
     );
 }

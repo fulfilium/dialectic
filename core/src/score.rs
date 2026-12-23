@@ -5,7 +5,7 @@
 //! read before the prediction was registered: the store's history says which came first. The bar is the base rate: the
 //! share of all read predictions that held, stated or not, as a constant forecast.
 
-use crate::belief::{belief, ratio};
+use crate::belief::{here, ratio};
 use crate::record::{Evidence, Forecast, Kind, Outcome, Source, Tree};
 
 /// One outcome of a stated prediction, with the forecast its registrant made.
@@ -54,7 +54,7 @@ pub fn scored(tree: &Tree) -> Vec<Scored> {
             };
             let before: Vec<Evidence> =
                 leaf.evidence.iter().filter(|b| ratio(b).is_some() && b.at < prediction.registered).cloned().collect();
-            let p = belief(leaf.prior.p, &before);
+            let p = here(leaf, &before);
             let forecast = p * held_if_claim + (1.0 - p) * held_if_rival;
             for held in outcomes(prediction.outcome) {
                 all.push(Scored { claim: claim.clone(), id: e.id.clone(), by: prediction.by.clone(), forecast, held });
