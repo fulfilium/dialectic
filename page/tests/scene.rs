@@ -108,7 +108,7 @@ fn the_page_says_what_the_command_line_prints() {
     assert!(!home.contains("warm-week"), "evidence that moved no belief is not among what moved one");
     let asked = browser.asked;
 
-    browser.go("#/claims");
+    browser.go("#claims");
     let (titles, facts) = (browser.all("item-title"), browser.all("item-facts"));
     assert_eq!(titles.len(), 11);
     let golden = golden();
@@ -120,17 +120,16 @@ fn the_page_says_what_the_command_line_prints() {
     }
 
     // The same objects read at another instant, and without a writer: the numbers of the example's earlier tables.
-    browser.go("#/claim/saves_energy?at=2026-09-11T00:00:00");
+    browser.go("#claim.saves_energy?at=2026-09-11T00:00:00");
     assert_eq!(browser.all("facts")[0], "0.46, about as likely as not; 0.35 in the next cell");
     assert!(browser.page().contains("the savings come from a lower set point"), "the rival stands beside the claim");
-    browser.go("#/claim/trains_in_an_hour?at=2026-09-21T00:00:00");
+    browser.go("#claim.trains_in_an_hour?at=2026-09-21T00:00:00");
     assert_eq!(browser.all("facts")[0], "0.77, likely; 0.52 in the next cell");
-    browser.go("#/claim/trains_in_an_hour?at=2026-09-21T00:00:00&without=assistant");
+    browser.go("#claim.trains_in_an_hour?at=2026-09-21T00:00:00&without=assistant");
     assert_eq!(browser.all("facts")[0], "0.40, about as likely as not; 0.40 in the next cell");
     assert_eq!(browser.asked, asked, "another reading of one store fetches nothing");
 
-    for (hash, words) in
-        [("#/nowhere", "This page has no /nowhere."), ("#/claim/none", "This store holds no claim none")]
+    for (hash, words) in [("#nowhere", "This page has no nowhere."), ("#claim.none", "This store holds no claim none")]
     {
         browser.go(hash);
         assert!(browser.all("refused")[0].starts_with(words), "{hash}: {:?}", browser.all("refused"));
@@ -139,10 +138,10 @@ fn the_page_says_what_the_command_line_prints() {
 
 #[test]
 fn an_address_is_read_as_it_is_written() {
-    for hash in ["#/", "#/claims", "#/claim/warm?store=gh:owner/repo/dir&at=2026-09-11T00:00:00&without=a&without=b"] {
+    for hash in ["#", "#claims", "#claim.warm?store=gh:owner/repo/dir&at=2026-09-11T00:00:00&without=a&without=b"] {
         assert_eq!(Place::read(hash).expect(hash).to_string(), hash);
     }
-    for hash in ["#/claim", "#/?at=yesterday", "#/?colour=red"] {
+    for hash in ["#claim", "#?at=yesterday", "#?colour=red"] {
         assert!(Place::read(hash).is_err(), "{hash}");
     }
 }

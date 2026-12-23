@@ -96,7 +96,7 @@ this, never the table that `show` lays out for a person.
 `nix run ./page` serves it with the worked example's store. Its address says what is read, so a link shows everyone the
 same page:
 
-- `#/`, `#/claims` and `#/claim/NAME` are its three views.
+- `#`, `#claims` and `#claim.NAME` are its three views.
 - After a `?`, `store=` names another store (a URL, or `gh:owner/repo@rev/dir` for one on GitHub), `at=` an instant, and
   `without=` a writer whose results are read as claims only.
 

@@ -1,7 +1,8 @@
 //! The address of a page, which is the page's whole state: what it shows, and how the store is read.
 //!
-//! `#/`, `#/claims` or `#/claim/NAME`, then `?` and any of `store=ADDRESS` (as Prosopon writes one: a URL, or
+//! `#`, `#claims` or `#claim.NAME`, then `?` and any of `store=ADDRESS` (as Prosopon writes one: a URL, or
 //! `gh:owner/repo`), `at=INSTANT` and `without=ACTOR`, joined by `&`. With no store it is the one beside the page.
+//! The part before the `?` holds only what every host passes on in a link to a page.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -44,10 +45,10 @@ impl Place {
     pub fn read(hash: &str) -> Result<Place, String> {
         let hash = hash.trim_start_matches('#');
         let (path, query) = hash.split_once('?').unwrap_or((hash, ""));
-        let sight = match path.split('/').collect::<Vec<_>>().as_slice() {
-            [""] | ["", ""] => Sight::Home,
-            ["", "claims"] => Sight::Claims,
-            ["", "claim", name] => Sight::Claim((*name).to_owned()),
+        let sight = match path.split_once('.') {
+            None if path.is_empty() => Sight::Home,
+            None if path == "claims" => Sight::Claims,
+            Some(("claim", name)) => Sight::Claim(name.to_owned()),
             _ => return Err(format!("This page has no {path}.")),
         };
         let mut reader = Reader::default();
@@ -71,9 +72,9 @@ impl Place {
 impl fmt::Display for Place {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.sight {
-            Sight::Home => f.write_str("#/")?,
-            Sight::Claims => f.write_str("#/claims")?,
-            Sight::Claim(name) => write!(f, "#/claim/{name}")?,
+            Sight::Home => f.write_str("#")?,
+            Sight::Claims => f.write_str("#claims")?,
+            Sight::Claim(name) => write!(f, "#claim.{name}")?,
         }
         let store = self.reader.store.iter().map(|store| format!("store={store}"));
         let at = self.reader.at.iter().map(|at| format!("at={}", iso(*at)));
