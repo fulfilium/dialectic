@@ -345,6 +345,29 @@ concentration 5. The probability that the claim holds in all three, if the cells
 independent, is 0.011. Cells declared one pool are one
 trial, since they are samples of one system.
 
+*A claim about most of its scope* (`dialectic most CLAIM --why TEXT`, the event `Most`). Bayes' rule adds one log ratio
+a pool, which is right for a claim that is one statement about the cells where it is tested: every pool bears on the
+same statement. "The controller saves energy in most climates" is another kind of statement. It is about a share, and it can be
+true where one climate fails. Added as log ratios, its pools say that it is certain once it has held in a few more climates than it failed in:
+ten that held at 5 and five that failed at 1/5 read as ten less five, a ratio of 3125, though a third of the climates failed.
+
+A `most` mark says that a claim is of that kind, and dialectic then weighs the share $t$ of the scope in which the claim
+holds. A pool whose evidence has the ratio $r$ is $t r + (1 - t)$ times as likely as if the claim failed there: with the chance $t$ it is a
+pool where the claim holds. The claim says that $t > 1/2$, its prior is the probability of that before any evidence, and within each half
+every share is as likely as any other. So
+
+$ "odds"(t > 1/2 | r_1, ..., r_n) = "odds"(t > 1/2) dot
+  (integral_(1/2)^1 product_i (t r_i + 1 - t) dif t) / (integral_0^(1/2) product_i (t r_i + 1 - t) dif t) $
+
+which is still Bayes' rule, with the rival that the claim holds in at most half of its scope. Dialectic computes it exactly. The ten and five
+above give odds of 8.2 and not of 3125. With no evidence the claim reads its prior, a pool with a ratio of 1 moves nothing, and one pool, however
+decisive, multiplies the odds by less than 3: one climate says little of most climates.
+
+The same share gives the belief that the claim holds in the next pool: the mean of $t$. The Beta above is a poorer answer
+for such a claim. It reads each pool from the claim's prior alone, so with a prior of 0.3 a pool that held at 2 counts as 0.46
+of a success, and forty such pools of forty leave the next one at 0.45. The share learns how often the claim holds from the
+pools themselves, and reads 0.95.
+
 == Scored forecasting
 
 The Good Judgment Project won IARPA's forecasting tournament by training forecasters, putting them in teams, tracking
@@ -643,6 +666,8 @@ at an earlier text reads with the same answers. Each record is one event, writte
     and why.],
   [`uninformative`], [`Uninformative`], [A mark on a registered prediction: its rival would have met the line too, and
     why.],
+  [`most`], [`Most`], [A mark on a claim tested directly: it says that it holds in more than half of its scope, and why it is
+    read so.],
   [`void`], [`Voided`], [A withdrawal of a registered prediction that has no outcome: its test will never be read,
     and why.],
 )
@@ -670,7 +695,7 @@ a store, or another program, can still bring one; the reading then names the fir
 
 *Readings at an instant, under a policy.* `show`, `tests` and `score` read the store at `--at` (every write, by
 default), so "what did we believe before the study" is a reading, not a search through old versions. A reader may name
-actors it does not trust (`--untrusted`). Their outcomes, recalls, readings, papers, lineages, pools, tuned marks, indirect marks, uninformative marks and withdrawals are then claims: kept and shown,
+actors it does not trust (`--untrusted`). Their outcomes, recalls, readings, papers, lineages, pools, tuned marks, indirect marks, uninformative marks, most marks and withdrawals are then claims: kept and shown,
 but moving no belief. What they state before a result (a claim, a registration, a run, the goal) binds, because the
 result can be checked against it and its forecast is scored. Where the reading that trusts every writer differs, both are printed.
 
@@ -893,6 +918,26 @@ prediction found blind after its outcome. Each is open to change by the maintain
   have met the line does not depend on the result.
 + *Uninformative marks are results for a reader that distrusts their writer*: that reader reads the prediction with its
   ratio.
+
+= Decisions on claims about most of a scope (made for the maintainer, 2026-12-23)
+
+They follow from what a failed cell is: one trial, whatever the other cells say. Each is open to change by the
+maintainer.
+
++ *The mark is its own event, `Most`, on a claim tested directly.* A claim's `Claimed` event stays as it is, so every
+  store already written reads as before, and a claim that is not marked is read as before. A parent claim has a rule over its parts
+  and needs none.
++ *"Most" is more than half.* A bar per claim would be one more number that somebody types. A claim that asks for more says
+  so in its cells' lines, which is where a bar is tested.
++ *The shares are taken as evenly likely within each half, and the prior weighs the halves.* The prior is then the
+  probability its author wrote, that the claim is true, and a claim with no evidence reads it unchanged.
++ *Only direct, informative evidence counts*, as in the generality: a pool that stands in for the claim's is no draw from
+  its scope.
++ *Both numbers come from the one share.* The alternative was to change the belief alone and keep the Beta for the next cell. A claim
+  could then read very likely to hold in most cells and unlikely to hold in the next, from the same pools.
++ *A forecast of a test uses the chance that the claim holds in that pool*, not the belief that it holds in most. A
+  registrant's score on a marked claim is read so, from the mark on.
++ *Most marks are results for a reader that distrusts their writer*: that reader adds the log ratios.
 
 = Sources
 

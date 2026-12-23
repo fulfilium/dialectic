@@ -2,7 +2,7 @@
 //!
 //! A proposal's value is its chance of working times what it would teach, what it would adopt and what it would
 //! deliver. What it would teach is each test's claim's usefulness times the expected movement of that claim's belief,
-//! which `belief::movement` computes from the two registered probabilities, as the price of a test does. A test of a
+//! which `belief::moved` computes from the two registered probabilities, as the price of a test does. A test of a
 //! method that is adopted if its line holds is worth what the adoption adds instead: the claim's usefulness times the
 //! chance that the claim holds and the line shows it, P(claim) P(held | claim). Movement alone would count a failure as
 //! much as a success and has an expectation of no change in belief, so it values an action that builds as it values one
@@ -13,8 +13,8 @@
 
 use std::collections::BTreeMap;
 
-use crate::belief::{belief, movement};
-use crate::record::{Kind, Proposal, Status, Tree};
+use crate::belief::{held, moved};
+use crate::record::{Kind, Leaf, Proposal, Status, Tree};
 use crate::worth::usefulness;
 
 /// The discount per hour of cost.
@@ -35,25 +35,23 @@ pub struct Worth {
 
 /// The worth of `proposal`.
 pub fn worth(tree: &Tree, proposal: &Proposal) -> Worth {
-    let belief_of = |claim: &str| {
+    let leaf = |claim: &str| {
         let Kind::Leaf(leaf) = &tree.claims[claim].kind else {
             unreachable!("the reading checked that a proposal tests only claims tested directly")
         };
-        belief(leaf.prior.p, &leaf.evidence)
+        leaf
     };
     // Sums that start from 0.0 and not from the empty sum, which is -0.0 and would print as a loss.
-    let sum = |adopt: bool, of: &dyn Fn(f64, f64, f64) -> f64| {
+    let sum = |adopt: bool, of: &dyn Fn(&Leaf, f64, f64) -> f64| {
         proposal
             .tests
             .iter()
             .filter(|test| test.adopt == adopt)
-            .map(|test| {
-                usefulness(tree, &test.claim) * of(belief_of(&test.claim), test.held_if_claim, test.held_if_rival)
-            })
+            .map(|test| usefulness(tree, &test.claim) * of(leaf(&test.claim), test.held_if_claim, test.held_if_rival))
             .fold(0.0, |total, x| total + x)
     };
-    let information = sum(false, &|p, h, r| movement(p, h, r, 0));
-    let adoption = sum(true, &|p, h, _| p * h);
+    let information = sum(false, &|l, h, r| moved(l, h, r, 0));
+    let adoption = sum(true, &|l, h, _| held(l) * h);
     let progress = proposal.lifts.iter().map(|(claim, lift)| usefulness(tree, claim) * lift).fold(0.0, |t, x| t + x);
     Worth { information, adoption, progress, value: proposal.works * (information + adoption + progress) }
 }

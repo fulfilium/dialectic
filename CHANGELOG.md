@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- `dialectic most CLAIM --why TEXT WRITE` marks a claim tested directly as said of most of its scope. The new event
+  `Most` leaves every earlier event as it was, so stores already written read as before; the schema's name changes with
+  the new event.
+  - Each pool of a marked claim is one draw from its scope. Its belief is the probability that the share of the scope in
+    which it holds is above one half, given every pool's ratio, and no longer the sum of the pools' log ratios. With no
+    evidence it reads its prior, and one pool multiplies its odds by less than 3.
+  - Its next cell is the expected share, from the same pools, and no longer the mean of the Beta.
+  - The price of a test and a registrant's score use the chance that a marked claim holds in the test's pool.
+  - The store refuses a second mark, a mark on a name with no record, on a parent claim, a prediction, a reading or a paper, or
+    dated before the claim. An untrusted writer's mark is a claim.
+  - `json` adds `"reach": "tested"|"most"` to each claim tested directly. `show` lists the marked claims on a line `said of most
+    of their scope: ...`, before the pools.
+  - The library's `belief::held`, `belief::next`, `belief::here` and `belief::moved` read a `Leaf` by its `reach`.
+
 - Dialectic depends on Prodrome's tag v0.13.0, taken from git for every Prodrome crate, in place of 0.12.0 from
   crates.io. The crates on the registry hold 0.12.0 and may lag, and a crate from git and the same crate from the
   registry are two crates to the compiler, so none comes from the registry. Prodrome's `Hash` no longer has `as_str`;

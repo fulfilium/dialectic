@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::belief::{belief, generality};
+use crate::belief::{held, next};
 use crate::record::{Correlation, Kind, Leaf, Rule, Tree};
 
 /// What is known of a claim's belief.
@@ -58,13 +58,13 @@ pub fn point(rule: Rule, correlation: Correlation, points: &[f64]) -> Option<f64
 
 /// Every claim's belief, with the claims in `fixed` held at the given probability instead of their own.
 pub fn beliefs(tree: &Tree, fixed: &BTreeMap<&str, f64>) -> BTreeMap<String, Interval> {
-    composed(tree, fixed, |leaf| belief(leaf.prior.p, &leaf.evidence))
+    composed(tree, fixed, held)
 }
 
 /// Every claim's belief that it holds in the next cell of its scope: a claim tested directly reads the mean of its
-/// Beta over pools, and a parent composes its parts' next cells as it composes their beliefs.
+/// Beta over pools, or the expected share where it speaks of most of its scope (`belief::next`), and a parent composes its parts' next cells as it composes their beliefs.
 pub fn next_cells(tree: &Tree) -> BTreeMap<String, Interval> {
-    composed(tree, &BTreeMap::new(), |leaf| generality(leaf.prior.p, &leaf.evidence).mean())
+    composed(tree, &BTreeMap::new(), next)
 }
 
 fn composed(tree: &Tree, fixed: &BTreeMap<&str, f64>, leaf: fn(&Leaf) -> f64) -> BTreeMap<String, Interval> {

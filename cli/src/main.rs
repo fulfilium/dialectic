@@ -2,7 +2,7 @@
 //! computes (docs/design.typ).
 //!
 //! - `init DIR` begins a store.
-//! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `tuned`, `indirect`, `uninformative`, `void`, `observe`, `paper`,
+//! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `tuned`, `indirect`, `uninformative`, `most`, `void`, `observe`, `paper`,
 //!   `lineage`, `pool`, `run`, `goal`, `serve`, `propose`, `done` and `drop` each append one event under `--actor`, dated `--at` (the clock when it is absent), and print the new
 //!   object's name. A record that a reading of the store would refuse is not written.
 //! - `show` prints each claim's belief, likelihood word, generality to the next pool of cells, tested pools over the
@@ -20,14 +20,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::ExitCode;
 
-use dialectic::belief::{belief, movement, tested_log_ratios};
+use dialectic::belief::{moved, tested_log_ratios};
 use dialectic::bounds::{Interval, beliefs, next_cells};
 use dialectic::grade::{confidence, grade};
 use dialectic::plan::{DISCOUNT, plan, worth};
 use dialectic::reading::tree;
 use dialectic::record::{
-    Concern, Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Outcome, Rule, Scope, Source,
-    Status, Tree, pool_of,
+    Concern, Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Outcome, Reach, Rule, Scope,
+    Source, Status, Tree, pool_of,
 };
 use dialectic::scale::{Likelihood, Step};
 use dialectic::schema::{Closing, On, Record, Verdict, event};
@@ -51,6 +51,7 @@ const USAGE: &str = "usage:
   dialectic tuned NAME --why TEXT WRITE
   dialectic indirect NAME --why TEXT WRITE
   dialectic uninformative NAME --why TEXT WRITE
+  dialectic most CLAIM --why TEXT WRITE
   dialectic void NAME --why TEXT WRITE
   dialectic observe NAME --claim CLAIM --cell CELL --group GROUP [--seeds K] --ratio R [--concern ...] WRITE
   dialectic paper NAME --claim CLAIM --cell CELL --group GROUP [--seeds K] --ratio R --scope same|near|far
@@ -259,6 +260,7 @@ fn record(command: &str, args: &mut Args, dag: &store::History) -> Result<Record
         "tuned" => Record::Tuning { reason: args.need("why")? },
         "indirect" => Record::Indirectness { reason: args.need("why")? },
         "uninformative" => Record::Uninformativeness { reason: args.need("why")? },
+        "most" => Record::Most { reason: args.need("why")? },
         "void" => Record::Void { reason: args.need("why")? },
         "lineage" => Record::Lineage { groups: args.many("group") },
         "pool" => Record::Pool { cells: args.many("cell") },
@@ -440,6 +442,15 @@ fn show(tree: &Tree) -> Vec<String> {
             lines.push(format!("{word}: {}", ids.join(", ")));
         }
     }
+    let most: Vec<&str> = tree
+        .claims
+        .iter()
+        .filter(|(_, claim)| matches!(&claim.kind, Kind::Leaf(leaf) if leaf.reach == Reach::Most))
+        .map(|(name, _)| name.as_str())
+        .collect();
+    if !most.is_empty() {
+        lines.push(format!("said of most of their scope: {}", most.join(", ")));
+    }
     for pool in &tree.pools {
         let names: Vec<&str> = pool.names.iter().map(String::as_str).collect();
         let cells: Vec<&str> = pool.cells.iter().map(String::as_str).collect();
@@ -530,6 +541,13 @@ fn json(tree: &Tree) -> Vec<String> {
                     format!("\"prior\": {}", number(leaf.prior.p)),
                     format!("\"why\": {}", quoted(&leaf.prior.why)),
                     format!("\"cells\": {}", texts(&mut leaf.cells.iter().map(String::as_str))),
+                    format!(
+                        "\"reach\": \"{}\"",
+                        match leaf.reach {
+                            Reach::Tested => "tested",
+                            Reach::Most => "most",
+                        }
+                    ),
                     format!("\"tested_pools\": {}", tested_log_ratios(&leaf.evidence).len()),
                     format!("\"scope_pools\": {}", scope_pools(tree, leaf)),
                     format!("\"grade\": {}", quoted(&grade(leaf).to_string())),
@@ -646,7 +664,6 @@ fn tests(tree: &Tree) -> Vec<String> {
         let Kind::Leaf(leaf) = &claim.kind else {
             continue;
         };
-        let p = belief(leaf.prior.p, &leaf.evidence);
         let u = usefulness(tree, name);
         for e in &leaf.evidence {
             let Source::Prediction(prediction) = &e.source else {
@@ -656,7 +673,7 @@ fn tests(tree: &Tree) -> Vec<String> {
                 (Outcome::Open, Forecast::Stated { held_if_claim, held_if_rival }) => {
                     // A test whose rival would meet the line too will move nothing.
                     let m = match e.informativeness {
-                        Informativeness::Informative => movement(p, held_if_claim, held_if_rival, e.steps()),
+                        Informativeness::Informative => moved(leaf, held_if_claim, held_if_rival, e.steps()),
                         Informativeness::Uninformative => 0.0,
                     };
                     rows.push((

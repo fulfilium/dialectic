@@ -475,3 +475,71 @@ registrant           outcomes  brier
 engineer             4         0.188
 lead                 1         0.302
 base rate            6         0.139   (a constant forecast of 0.833: the bar to beat)
+
+# The company then claims that its controller saves energy in most of its customers' towns, and five towns report. Four
+# held and one failed. Added as log ratios, the towns make the claim virtually certain, as if they were five readings of one
+# town. The lead marks the claim as said of most of its scope. Each town is then one draw, and the one that failed
+# stays a failure among five. The next town reads the share that the five towns leave.
+$ dialectic claim most_towns --store heat-pump --actor lead --at 2026-11-02T09:00:00 \
+    --says "the controller saves energy in most of the customers' towns" \
+    --prior 0.5 --why "no town has reported yet" \
+    --cell bergen --cell lyon --cell turin --cell gdansk --cell porto
+$ dialectic observe bergen-log --claim most_towns --cell bergen --group bergen --ratio 5 \
+    --store heat-pump --actor engineer --at 2026-11-09T09:00:00
+$ dialectic observe lyon-log --claim most_towns --cell lyon --group lyon --ratio 5 \
+    --store heat-pump --actor engineer --at 2026-11-09T09:05:00
+$ dialectic observe turin-log --claim most_towns --cell turin --group turin --ratio 5 \
+    --store heat-pump --actor engineer --at 2026-11-09T09:10:00
+$ dialectic observe gdansk-log --claim most_towns --cell gdansk --group gdansk --ratio 1/5 \
+    --store heat-pump --actor engineer --at 2026-11-09T09:15:00
+$ dialectic observe porto-log --claim most_towns --cell porto --group porto --ratio 5 \
+    --store heat-pump --actor engineer --at 2026-11-09T09:20:00
+$ dialectic show --store heat-pump
+read at 2026-11-09T09:20:00, trusting every writer
+claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
+any_house            0.682            likely                  0.427            1/1    low         0.000       low
+attic                0.600            about as likely as not  0.600            0/1    very low    0.210       low -imprecision
+few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
+keeps_warm           0.400            about as likely as not  0.400            0/1    very low    0.000       low -imprecision
+most_towns           0.992            virtually certain       0.643            5/5    very low    0.000       low -inconsistency
+night_setback        0.500            about as likely as not  0.500            0/1    very low    0.210       low -imprecision
+one_number           0.500            about as likely as not  0.500            0/1    very low    0.420       low -imprecision
+quiet                0.943            very likely             0.523            1/2    very low    0.000       low -indirectness
+saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
+goal at the expected deliveries: 0.420
+serves: attic -> few_real_days with weight 0.300
+serves: night_setback -> saves_energy with weight 0.500
+serves: one_number -> few_real_days with weight 0.600
+lineage cold-fixes: cold-1, cold-2, cold-3
+indirect: quiet-rig
+uninformative: warm-week
+pool generator: house-1, house-2, house-3, house-4
+$ dialectic most most_towns --store heat-pump --actor lead --at 2026-11-10T09:00:00 \
+    --why "it speaks of most towns, and each town is one draw"
+$ dialectic show --store heat-pump
+read at 2026-11-10T09:00:00, trusting every writer
+claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
+any_house            0.682            likely                  0.427            1/1    low         0.000       low
+attic                0.600            about as likely as not  0.600            0/1    very low    0.210       low -imprecision
+few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
+keeps_warm           0.400            about as likely as not  0.400            0/1    very low    0.000       low -imprecision
+most_towns           0.852            likely                  0.725            5/5    very low    0.000       low -inconsistency
+night_setback        0.500            about as likely as not  0.500            0/1    very low    0.210       low -imprecision
+one_number           0.500            about as likely as not  0.500            0/1    very low    0.420       low -imprecision
+quiet                0.943            very likely             0.523            1/2    very low    0.000       low -indirectness
+saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
+goal at the expected deliveries: 0.420
+serves: attic -> few_real_days with weight 0.300
+serves: night_setback -> saves_energy with weight 0.500
+serves: one_number -> few_real_days with weight 0.600
+lineage cold-fixes: cold-1, cold-2, cold-3
+indirect: quiet-rig
+uninformative: warm-week
+said of most of their scope: most_towns
+pool generator: house-1, house-2, house-3, house-4
