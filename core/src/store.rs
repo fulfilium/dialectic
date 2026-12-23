@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use prodrome_dag::dag::Dag;
 use prodrome_dag::policy::{Everything, Policy, Standing};
 use prodrome_data::event::{Actor, Envelope, Hash};
+use prodrome_data::husk::Sender;
 use prodrome_data::instant::instant_of;
 use prodrome_data::schema::Schema;
 use prodrome_declared::Declared;
@@ -36,6 +37,17 @@ fn error(e: impl ToString) -> Error {
 /// The store whose directory is `dir`.
 pub fn open(dir: impl Into<PathBuf>) -> Store {
     EventStore::at(dir, Everything, declaration().clone())
+}
+
+/// The history that a store's objects make, each given as its name and its print, for a program that has no disk. An object
+/// that does not hash to its name, that does not parse, or that rests on one left out is left out, and the second answer
+/// is how many are.
+pub fn history(prints: impl IntoIterator<Item = (Hash, Vec<u8>)>) -> (History, usize) {
+    let prints: Vec<_> = prints.into_iter().map(|(name, print)| (name, Ok(print))).collect();
+    let given = prints.len();
+    let held = Dag::from_prints(declaration(), prints, Sender::Stranger).interior();
+    let left_out = given - held.held().count();
+    (held, left_out)
 }
 
 /// Begins a store in `dir`, labelled by the directory's last component, and writes its schema beside its objects;

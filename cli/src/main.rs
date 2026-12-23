@@ -10,7 +10,7 @@
 //!   groups and each pool of cells that the reading counts as one unit of evidence; `tests` prints each open prediction with its price,
 //!   most urgent first; `score` prints the Brier score of each registrant's stated predictions, beside the base rate's;
 //!   `plan` prints the open proposals that can start, ranked by the Gittins index of their best chain, then those that
-//!   wait on others; `json` prints the confirmed reading as one JSON object for a program (each claim's statement, numbers at full
+//!   wait on others; `why CLAIM` prints how the belief in a claim came about; `json` prints the confirmed reading as one JSON object for a program (each claim's statement, numbers at full
 //!   precision, and its evidence with outcomes).
 //!   Each reads the store at `--at` (every write when it is absent). With `--untrusted ACTOR`, it reads that actor's
 //!   results as claims, and after the confirmed reading prints the lines of the reading that trusts every writer where
@@ -20,20 +20,20 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::ExitCode;
 
-use dialectic::belief::{moved, tested_log_ratios};
+use dialectic::belief::{course, tested_log_ratios};
 use dialectic::bounds::{Interval, beliefs, next_cells};
 use dialectic::grade::{confidence, grade};
 use dialectic::plan::{DISCOUNT, plan, worth};
 use dialectic::reading::tree;
 use dialectic::record::{
-    Concern, Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Outcome, Reach, Rule, Scope,
-    Source, Status, Tree, pool_of,
+    Concern, Correlation, Directness, Evidence, Informativeness, Kind, Leaf, Outcome, Reach, Rule, Scope, Source,
+    Status, Tree, pool_of,
 };
 use dialectic::scale::{Likelihood, Step};
 use dialectic::schema::{Closing, On, Record, Verdict, event};
 use dialectic::score::{base_rate, brier, scored};
 use dialectic::store::{self, Trust};
-use dialectic::worth::{expected, goal, price, usefulness, value};
+use dialectic::worth::{expected, goal, open_tests, usefulness, value};
 use prodrome_data::event::Actor;
 use prodrome_fpl::fpl::{Instant, iso, mk_ref, parse_iso};
 
@@ -67,6 +67,7 @@ const USAGE: &str = "usage:
   dialectic done PROPOSAL WRITE
   dialectic drop PROPOSAL --why TEXT WRITE
   dialectic show|tests|score|json --store DIR [--at INSTANT] [--untrusted ACTOR...]
+  dialectic why CLAIM --store DIR [--at INSTANT] [--untrusted ACTOR...]
   dialectic plan --store DIR [--discount G] [--at INSTANT] [--untrusted ACTOR...]
 where WRITE is --store DIR --actor ACTOR [--at INSTANT]; P, D, W and DELTA are numbers in [0, 1] with at most three
 decimals (W above 0), HOURS is a positive number of hours of
@@ -658,53 +659,49 @@ fn plan_lines(tree: &Tree, discount: f64) -> Vec<String> {
 }
 
 fn tests(tree: &Tree) -> Vec<String> {
-    let mut rows = Vec::new();
-    let mut contested = Vec::new();
-    for (name, claim) in &tree.claims {
-        let Kind::Leaf(leaf) = &claim.kind else {
-            continue;
-        };
-        let u = usefulness(tree, name);
-        for e in &leaf.evidence {
-            let Source::Prediction(prediction) = &e.source else {
-                continue;
-            };
-            match (prediction.outcome, prediction.forecast) {
-                (Outcome::Open, Forecast::Stated { held_if_claim, held_if_rival }) => {
-                    // A test whose rival would meet the line too will move nothing.
-                    let m = match e.informativeness {
-                        Informativeness::Informative => moved(leaf, held_if_claim, held_if_rival, e.steps()),
-                        Informativeness::Uninformative => 0.0,
-                    };
-                    rows.push((
-                        price(u, m, tree.at),
-                        m,
-                        u,
-                        name,
-                        &e.id,
-                        held_if_claim,
-                        held_if_rival,
-                        &prediction.rival,
-                    ));
-                }
-                (Outcome::Contested, _) => contested.push(format!(
-                    "contested: {} on {name}: two outcomes were written apart, so it moves nothing",
-                    e.id
-                )),
-                _ => {}
-            }
-        }
-    }
-    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut lines = vec![format!(
         "{:<6} {:<9} {:<11} {:<20} {:<12} {:<8} {:<8} rival",
         "price", "movement", "usefulness", "claim", "prediction", "P(h|H)", "P(h|R)"
     )];
-    for (price, m, u, name, id, h, r, rival) in rows {
-        lines.push(format!("{price:<6.3} {m:<9.3} {u:<11.3} {name:<20} {id:<12} {h:<8.2} {r:<8.2} {rival}"));
+    for t in open_tests(tree) {
+        let (h, r) = t.held_if;
+        lines.push(format!(
+            "{:<6.3} {:<9.3} {:<11.3} {:<20} {:<12} {h:<8.2} {r:<8.2} {}",
+            t.price, t.movement, t.usefulness, t.claim, t.evidence.id, t.prediction.rival
+        ));
     }
-    lines.extend(contested);
+    for (name, claim) in &tree.claims {
+        let Kind::Leaf(leaf) = &claim.kind else { continue };
+        for e in leaf
+            .evidence
+            .iter()
+            .filter(|e| matches!(&e.source, Source::Prediction(p) if p.outcome == Outcome::Contested))
+        {
+            lines.push(format!("contested: {} on {name}: two outcomes were written apart, so it moves nothing", e.id));
+        }
+    }
     lines
+}
+
+/// How the belief in a claim tested directly came about: its prior, then each piece of evidence with the belief after it.
+fn why(tree: &Tree, name: &str) -> Result<Vec<String>, String> {
+    let claim = tree.claims.get(name).ok_or(format!("{name} is not a claim here"))?;
+    let Kind::Leaf(leaf) = &claim.kind else {
+        return Err(format!("{name} is composed of other claims; ask why of its parts"));
+    };
+    let mut lines =
+        vec![claim.says.clone(), format!("{:.3}  prior by {}: {}", leaf.prior.p, leaf.prior.by, leaf.prior.why)];
+    lines.extend(course(leaf).iter().map(|m| {
+        format!(
+            "{:.3}  {} {} at a ratio of {}, in {}",
+            m.to,
+            iso(m.evidence.at),
+            m.evidence.id,
+            m.ratio,
+            m.evidence.cell
+        )
+    }));
+    Ok(lines)
 }
 
 fn score(tree: &Tree) -> Vec<String> {
@@ -739,12 +736,15 @@ fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
         },
         _ => DISCOUNT,
     };
-    let render = |tree: &Tree| match command {
-        "show" => show(tree),
-        "tests" => tests(tree),
-        "json" => json(tree),
-        "plan" => plan_lines(tree, discount),
-        _ => score(tree),
+    let subject = args.positional.first().cloned();
+    let render = |tree: &Tree| match (command, &subject) {
+        ("show", _) => Ok(show(tree)),
+        ("tests", _) => Ok(tests(tree)),
+        ("json", _) => Ok(json(tree)),
+        ("plan", _) => Ok(plan_lines(tree, discount)),
+        ("why", Some(claim)) => why(tree, claim),
+        ("why", None) => Err("why needs the name of a claim".to_owned()),
+        _ => Ok(score(tree)),
     };
     let dir = args.need("store")?;
     let at = args.maybe("at")?.map(|t| instant(&t)).transpose()?;
@@ -753,7 +753,7 @@ fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
         .into_iter()
         .map(|a| Actor::new(a).map_err(|e| e.to_string()))
         .collect::<Result<Vec<_>, _>>()?;
-    args.done(0)?;
+    args.done(usize::from(command == "why"))?;
     let dag = store::open(&dir).dag().map_err(|e| e.to_string())?;
     let trust = Trust::except(untrusted);
     let confirmed = tree(&dag, at, &trust).map_err(|e| e.0)?;
@@ -763,13 +763,13 @@ fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
     } else {
         format!("not trusting {}", names.join(", "))
     };
-    let shown = render(&confirmed);
+    let shown = render(&confirmed)?;
     if command == "json" {
         return Ok(shown);
     }
     let mut lines = vec![format!("read at {}, {whom}", iso(confirmed.at))];
     if !names.is_empty() {
-        let claimed = render(&tree(&dag, at, &Trust::default()).map_err(|e| e.0)?);
+        let claimed = render(&tree(&dag, at, &Trust::default()).map_err(|e| e.0)?)?;
         let differing: Vec<String> = claimed.into_iter().filter(|line| !shown.contains(line)).collect();
         lines.extend(shown);
         if !differing.is_empty() {
@@ -795,7 +795,7 @@ fn main() -> ExitCode {
             }
             _ => Err(USAGE.to_owned()),
         },
-        "show" | "tests" | "score" | "json" | "plan" => read(command, args),
+        "show" | "tests" | "score" | "json" | "plan" | "why" => read(command, args),
         _ => write(command, args).map(|name| vec![name]),
     });
     match result {

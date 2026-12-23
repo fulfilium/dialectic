@@ -1,0 +1,1 @@
+Change(genesis='4ce73970560b2e5b1858c3163f7481ce33dd4b1dca157c85a17af7ef5b09bb73', deps=(), event=Observed(name='lyon-log', at=datetime(2026, 11, 9, 9, 5, 0), actor='engineer', claim='most_towns', cell='lyon', group='lyon', seeds=1, ratio='5', concerns=()))

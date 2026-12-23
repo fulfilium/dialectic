@@ -13,9 +13,10 @@
 //! draw: `Share` weighs the shares above one half against those below it. Added as log ratios, the pools would say
 //! that such a claim is certain once it has held often, however often it has failed as well.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 
-use crate::record::{Directness, Evidence, Forecast, Informativeness, Leaf, Outcome, Reach, Source};
+use crate::record::{Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Outcome, Reach, Source, Tree};
 use crate::scale::Step;
 
 /// A likelihood ratio, P(evidence | claim) / P(evidence | rival).
@@ -25,6 +26,15 @@ pub enum Ratio {
     Coarse(Step),
     /// Computed by the tool from runs read one by one, never typed.
     Exact(f64),
+}
+
+impl fmt::Display for Ratio {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Ratio::Coarse(step) => f.pad(step.label()),
+            Ratio::Exact(ratio) => write!(f, "{ratio:.3}"),
+        }
+    }
 }
 
 impl Ratio {
@@ -261,6 +271,58 @@ pub fn here(leaf: &Leaf, evidence: &[Evidence]) -> f64 {
         Reach::Tested => belief(leaf.prior.p, evidence),
         Reach::Most => share(evidence).next(leaf.prior.p),
     }
+}
+
+/// One piece of evidence, and the belief in its claim before and after it is read.
+#[derive(Clone, Copy, Debug)]
+pub struct Moved<'a> {
+    /// The evidence.
+    pub evidence: &'a Evidence,
+    /// Its ratio.
+    pub ratio: Ratio,
+    /// The belief before it.
+    pub from: f64,
+    /// The belief after it.
+    pub to: f64,
+}
+
+/// How the belief in a claim came about: its evidence in the order of its dates, with the belief after each piece, under
+/// the lineages, pools and marks that this reading holds. An open or withdrawn test is no step of it.
+pub fn course(leaf: &Leaf) -> Vec<Moved<'_>> {
+    let mut read: Vec<(&Evidence, Ratio)> = leaf.evidence.iter().filter_map(|e| Some((e, ratio(e)?))).collect();
+    read.sort_by(|(a, _), (b, _)| a.at.cmp(&b.at).then_with(|| a.id.cmp(&b.id)));
+    let mut so_far = Leaf { evidence: Vec::new(), ..leaf.clone() };
+    let mut to = held(&so_far);
+    read.into_iter()
+        .map(|(evidence, ratio)| {
+            so_far.evidence.push(evidence.clone());
+            let from = std::mem::replace(&mut to, held(&so_far));
+            Moved { evidence, ratio, from, to }
+        })
+        .collect()
+}
+
+/// What moved a belief of a tree, the latest first, each with the name of its claim. Evidence that moved none, such as a second
+/// result in one pool, is left out.
+pub fn latest(tree: &Tree) -> Vec<(&str, Moved<'_>)> {
+    let mut steps: Vec<(&str, Moved<'_>)> = Vec::new();
+    for (name, claim) in &tree.claims {
+        if let Kind::Leaf(leaf) = &claim.kind {
+            steps
+                .extend(course(leaf).into_iter().filter(|step| step.from != step.to).map(|step| (name.as_str(), step)));
+        }
+    }
+    steps.sort_by(|(_, a), (_, b)| (b.evidence.at, &b.evidence.id).cmp(&(a.evidence.at, &a.evidence.id)));
+    steps
+}
+
+/// The rival explanations that the predictions on a claim name, each once.
+pub fn rivals(leaf: &Leaf) -> BTreeSet<&str> {
+    let named = leaf.evidence.iter().filter_map(|e| match &e.source {
+        Source::Prediction(prediction) => Some(prediction.rival.as_str()),
+        Source::Reading(_) | Source::Paper(..) => None,
+    });
+    named.collect()
 }
 
 /// How far a test in a pool not yet read is expected to move the belief in `leaf`, as `movement` finds it.

@@ -1,0 +1,1 @@
+Change(genesis='4ce73970560b2e5b1858c3163f7481ce33dd4b1dca157c85a17af7ef5b09bb73', deps=(), event=Proposed(name='try_setback', at=datetime(2026, 10, 21, 9, 25, 0), actor='engineer', intent='run the house with a night setback for two weeks and keep it if the bill falls', cost=2000, bears=('night_setback:800:300:adopt',), lifts=(), requires=(), works=1000, status='open'))

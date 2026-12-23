@@ -1,0 +1,1 @@
+Change(genesis='4ce73970560b2e5b1858c3163f7481ce33dd4b1dca157c85a17af7ef5b09bb73', deps=('02697084e36aa08d328617c8ed86cfbe6b9ace5a3bf9bb95b857d0790853cd74',), event=Tuned(name='retest', at=datetime(2026, 10, 1, 9, 30, 0), actor='lead', reason="the comfort weights were fitted to the first week's readings in this house"))

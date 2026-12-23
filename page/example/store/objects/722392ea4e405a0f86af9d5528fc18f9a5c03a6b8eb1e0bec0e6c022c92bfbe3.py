@@ -1,0 +1,1 @@
+Change(genesis='4ce73970560b2e5b1858c3163f7481ce33dd4b1dca157c85a17af7ef5b09bb73', deps=(), event=Predicted(name='A', at=datetime(2026, 9, 2, 10, 0, 0), actor='lead', claim='saves_energy', cell='mild', group='mild-runs', seeds=4, rival='the savings come from a lower set point', held_if_claim=800, held_if_rival=300, phase='registered'))

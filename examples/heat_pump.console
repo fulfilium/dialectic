@@ -543,3 +543,16 @@ indirect: quiet-rig
 uninformative: warm-week
 said of most of their scope: most_towns
 pool generator: house-1, house-2, house-3, house-4
+
+# Why the energy claim stands where it does. The second prediction moved it by nothing, and so did the second and third
+# follow-up in the cold climate, which are one lineage with the first.
+$ dialectic why saves_energy --store heat-pump
+read at 2026-11-10T09:00:00, trusting every writer
+the learned controller uses less energy than the stock thermostat at equal comfort
+0.300  prior by lead: the one study found was in another climate
+0.462  2026-09-10T09:00:00 A at a ratio of 2, in mild
+0.462  2026-09-10T09:30:00 B at a ratio of 1, in mild
+0.632  2026-09-12T09:00:00 study at a ratio of 2, in mild
+0.896  2026-09-25T09:00:00 cold-1 at a ratio of 5, in cold
+0.896  2026-09-26T09:00:00 cold-2 at a ratio of 5, in cold
+0.896  2026-09-27T09:00:00 cold-3 at a ratio of 5, in cold

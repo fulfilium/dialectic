@@ -4,7 +4,9 @@ Dialectic keeps a research project's claims, predictions, papers and runs as rec
 each claim's belief by Bayes' rule against named rivals, its confidence by GRADE's ratings, and its usefulness and the
 price of a test as terms of Fulfillment Priority Logic (FPL) read by Prodrome's evaluator. The design is
 `docs/design.typ`; read it before changing what a number means or what a record holds. The code is Rust: the library
-`core/` (crate `dialectic`) and the command line `cli/`.
+`core/` (crate `dialectic`), the command line `cli/`, and the page `page/`, a workspace of its own so that the command
+line does not build a page framework. The library says what a number means, the command line writes and prints, and the
+page shows.
 
 ## Before you push
 
@@ -12,6 +14,9 @@ price of a test as terms of Fulfillment Priority Logic (FPL) read by Prodrome's 
   warnings denied, `cargo test`, `nixpkgs-fmt --check flake.nix`, and compiles the design note.
 - Inside `nix develop`, the same commands run one by one: `cargo fmt --all`, `cargo clippy --workspace --all-targets
   -- -D warnings`, `cargo test --workspace`, `typst compile docs/design.typ`.
+
+- `nix flake check ./page` after a change to `page/` or to `core/`: the page's format, lint and scene test, and its build
+  for the browser. `nix run ./page` serves it.
 
 Never skip, loosen or delete a test to make it pass. Find the cause.
 
@@ -67,6 +72,27 @@ The design note gives the reasons for these. Change one only together with the n
 7. **Belief is computed in the reading, never stored.** A number written only because other events were written goes
    stale. Where another store needs a claim's price, write an assessment that rests on the evidence it read and names
    the tool's version (the design note's "Records in a store").
+
+## Rules for the page
+
+`page/` is a Prosopon application that shows a store in a browser. These rules keep it small enough that one reader can
+hold it whole. A change that needs one of them bent is a change of the rule, and the maintainer makes it.
+
+1. **Three questions.** The page answers what we believe, why, and what to test next. A view that answers none of them is
+   not added.
+2. **The page computes nothing.** Every number, word and order comes from `core/`. What the page needs and the library
+   lacks goes into the library with its law, where the command line can print it too.
+3. **The address is the whole state.** The store, the instant, the writers not trusted and the claim are in it, so a link
+   shows every reader the same page. The page keeps nothing else, asks for nothing to be typed, and writes nothing: a
+   record is written by a command.
+4. **Seven at most.** A list shows its first seven and links to the rest, in an order that puts what matters first. The
+   index of claims is the one full list.
+5. **Parts come from Prosopon's catalogue.** The page draws no part of its own and says no colour or size that is not a
+   token. A part that is missing is proposed there.
+6. **No project in it.** It opens any dialectic store, and its example is the heat pump. What one project shows beside its
+   claims (papers, machines, a plan) is an application of that project, which links here.
+7. **It stays small.** `page/src` holds at most 500 lines of Rust and `page/web` at most 100 lines, and a test counts them.
+   At the limit something moves out: into the library, into Prosopon, or away.
 
 ## Writing
 

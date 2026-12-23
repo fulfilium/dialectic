@@ -1,0 +1,1 @@
+Change(genesis='4ce73970560b2e5b1858c3163f7481ce33dd4b1dca157c85a17af7ef5b09bb73', deps=('d79efeb7939fa069ad1425b7aecfdbd67875e30f037062a83696b7b7470d7d7e',), event=Indirect(name='quiet-rig', at=datetime(2026, 10, 24, 9, 0, 0), actor='lead', reason="the rig replays a house's weather, but its fan and walls are not a house's"))

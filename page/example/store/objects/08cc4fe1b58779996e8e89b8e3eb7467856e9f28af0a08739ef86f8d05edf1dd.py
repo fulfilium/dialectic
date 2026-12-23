@@ -1,0 +1,1 @@
+Change(genesis='4ce73970560b2e5b1858c3163f7481ce33dd4b1dca157c85a17af7ef5b09bb73', deps=(), event=Proposed(name='measure_attic', at=datetime(2026, 10, 21, 9, 0, 0), actor='engineer', intent="measure the attic's heat loss with a camera", cost=4000, bears=('one_number:900:300', 'attic:900:500'), lifts=(), requires=(), works=900, status='open'))
