@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `scripts/check.sh` runs the checks that CI runs, part by part, and CI runs them by it.
+
 - `dialectic most CLAIM --why TEXT WRITE` marks a claim tested directly as said of most of its scope. The new event
   `Most` leaves every earlier event as it was, so stores already written read as before; the schema's name changes with
   the new event.

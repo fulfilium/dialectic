@@ -10,13 +10,13 @@ page shows.
 
 ## Before you push
 
-- `nix flake check`, which runs `cargo fmt --check`, `cargo clippy --all-targets -D warnings`, `cargo doc` with
+- Merge `origin/main`, then run `scripts/check.sh`, which runs what CI runs: `nix flake check`, and `nix flake check
+  ./page` for the page's format, lint and scene test and its build for the browser. `scripts/check.sh page` runs one part.
+- `nix flake check` runs `cargo fmt --check`, `cargo clippy --all-targets -D warnings`, `cargo doc` with
   warnings denied, `cargo test`, `nixpkgs-fmt --check flake.nix`, and compiles the design note.
 - Inside `nix develop`, the same commands run one by one: `cargo fmt --all`, `cargo clippy --workspace --all-targets
   -- -D warnings`, `cargo test --workspace`, `typst compile docs/design.typ`.
-
-- `nix flake check ./page` after a change to `page/` or to `core/`: the page's format, lint and scene test, and its build
-  for the browser. `nix run ./page` serves it.
+- `nix run ./page` serves the page.
 
 Never skip, loosen or delete a test to make it pass. Find the cause.
 
