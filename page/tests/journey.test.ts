@@ -10,6 +10,7 @@ if (site === undefined) throw new Error("DIALECTIC_PAGE names the built page")
 const address = await serveSite(site)
 const { page, scene } = await suite("journey")
 
+const scrolled = (): Promise<number> => page.evaluate(`Math.round(document.scrollingElement.scrollTop)`)
 const titled = (words: string): Promise<void> => page.waitFor(`document.querySelector("h1")?.textContent === ${JSON.stringify(words)}`)
 
 // Taps the row that leads to `hash`, where it stands under the thumb, and answers its first line.
@@ -41,21 +42,27 @@ scene("a tap opens a claim at once, then its evidence, and the way back leads to
       if (before !== "" && title() !== before) { took.push(performance.now() - clicked); before = "" }
     }).observe(document.body, { childList: true, subtree: true, characterData: true })
   })()`)
-  await page.drag([[195, 700], [195, 500], [195, 300]], "Finger")
+  // Set, and not dragged: how far a list runs on after a finger lifts depends on the machine's load.
+  await page.evaluate(`scrollTo(0, 360)`)
   await page.scrollSettled()
-  assert.ok(await page.evaluate(`document.scrollingElement.scrollTop > 0`), "the list is longer than the phone, and it scrolled")
+  const left = await scrolled()
+  assert.ok(left > 0, "the list is longer than the phone, and it scrolled")
 
-  const claim = await tap("#claim.most_towns")
+  const claim = await tap("#claim.trains_in_an_hour")
   await titled(claim)
+  await page.scrollSettled()
+  assert.equal(await scrolled(), 0, "a claim opens at its top")
   const wide = (part: string): Promise<number> => page.evaluate(`document.querySelector(".chart ${part}").getBoundingClientRect().width`)
   assert.equal(await wide(".course"), await wide(".ends"), "the line of the belief spans its picture")
-  await tap("#evidence.porto-log")
-  await titled("porto-log, in porto")
+  await tap("#evidence.strong")
+  await titled("strong, in simulated")
 
   await page.evaluate(`history.back()`)
   await titled(claim)
   await page.evaluate(`history.back()`)
   await titled("Every claim")
+  await page.scrollSettled()
+  assert.equal(await scrolled(), left, "the list stands where it was left")
   assert.deepEqual(await page.evaluate(`held`), [], "nothing waits behind a line")
   const took = await page.evaluate<number[]>(`took`)
   assert.ok(took.length === 2 && took.every(ms => ms < 1000), `the two taps took ${took} ms`)

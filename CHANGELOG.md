@@ -39,7 +39,10 @@
 - A press on the page shows its place at once. Before, a tap on a claim in the list did nothing until "Show" was pressed on
   a line that said "2 updates". `page/tests/journey.test.ts` goes from the list to a claim, to its evidence and back in a
   browser, and `scripts/check.sh page` runs it.
-  - Prosopon is at `6178040`, and Prodrome at `861b2f4` in both workspaces.
+  - A claim opens at its top, and the browser's way back shows the list where it was left. The list can stand
+    elsewhere if the claim's page was scrolled (`docs/what-was-missing.md`). The page needs Chrome 105, Safari 26.2 or Firefox 147, or a later one.
+  - The page has the colours, fonts and distances of Prosopon's new look.
+  - Prosopon is at `22cb4d7`, and Prodrome at `861b2f4` in both workspaces.
   - Prosopon's `pageOf` builds the page, which is served with `serve.mjs`, `tokens.css` and `components.css` beside it.
 - A reader that closes the pipe, as `dialectic show | head` does, ends the command quietly.
 - `scripts/check.sh` runs the checks that CI runs, part by part, and CI runs them by it.

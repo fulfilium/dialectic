@@ -8,30 +8,29 @@
 <link rel="stylesheet" href="./components.css">
 <style>
 /* Where things stand. Colours, sizes and the look of the parts are Prosopon's. */
-:root { color-scheme: light dark; }
-body { margin: 0; background: var(--surface); color: var(--ink); font: var(--t-body)/var(--line) var(--f-sans); }
-#root { max-width: 44rem; margin: 0 auto; padding: var(--s-4) var(--s-3) var(--s-6); overflow-wrap: anywhere; }
-section { margin-block: var(--s-5); }
-h2 { margin: 0 0 var(--s-2); font-size: var(--t-small); color: var(--ink-muted); }
+body { margin: 0; }
+#root { max-width: 44rem; margin: 0 auto; padding: var(--s-apart) var(--s-apart) var(--tap); overflow-wrap: anywhere; }
+section { margin-block: var(--s-section); }
+h2 { margin: 0 0 var(--s-with); font: var(--t-heading); color: var(--heading); }
 section ul { margin: 0; padding: 0; list-style: none; }
-section li:not(.item) { padding-block: var(--s-2); border-bottom: 1px solid var(--rule); }
-summary { padding-block: var(--s-3); cursor: pointer; }
-.facts, .foot { color: var(--ink-muted); }
-.foot { margin-top: var(--s-5); font-size: var(--t-small); }
+section li:not(.item) { padding-block: var(--s-with); border-bottom: 1px solid var(--rule); }
+summary { padding-block: var(--s-apart); cursor: pointer; }
+.facts, .foot { color: var(--note); }
+.foot { margin-top: var(--s-section); font: var(--t-note); }
 /* The picture of a belief. `--p` is a share of its width or height, from 0 to 1 (src/chart.rs). */
-.chart { display: grid; grid-template-columns: 8.5rem 1fr; column-gap: var(--s-2); margin-block: var(--s-4); }
+.chart { display: grid; grid-template-columns: 8.5rem 1fr; column-gap: var(--s-with); margin-block: var(--s-apart); }
 .scale { grid-area: 1 / 1 / 2 / 3; display: flex; flex-direction: column; height: 16rem; }
-.word { flex: var(--p) 0 0; display: flex; align-items: center; min-height: 0; border-top: 1px solid color-mix(in srgb, var(--rule) 40%, transparent); font-size: var(--t-tiny); color: var(--ink-muted); }
-.word:last-child { border-bottom: 1px solid color-mix(in srgb, var(--rule) 40%, transparent); }
+.word { flex: var(--p) 0 0; display: flex; align-items: center; min-height: 0; border-top: 1px solid var(--rule); font: var(--t-note); color: var(--note); }
+.word:last-child { border-bottom: 1px solid var(--rule); }
 .word.now { color: var(--ink); font-weight: 600; }
 .course { grid-area: 1 / 2; display: flex; }
 .stretch { flex: var(--p) 1 4px; position: relative; } /* so that pieces of one hour stand apart */
 .from, .level { position: absolute; bottom: calc(var(--p) * 100%); left: 0; }
-.level { right: 0; border-bottom: 2px solid var(--primary); }
+.level { right: 0; border-bottom: 2px solid var(--act); }
 .from { height: 100%; }
-.rise { position: absolute; bottom: 0; height: calc(var(--p) * 100% + 2px); border-left: 2px solid var(--primary); }
-.ends > :last-child { text-align: end; } .ends { grid-column: 2; display: flex; justify-content: space-between; column-gap: var(--s-2); font-size: var(--t-tiny); color: var(--ink-muted); }
-.sure { margin-block: var(--s-3) var(--s-1); font-weight: 600; }
+.rise { position: absolute; bottom: 0; height: calc(var(--p) * 100% + 2px); border-left: 2px solid var(--act); }
+.ends > :last-child { text-align: end; } .ends { grid-column: 2; display: flex; justify-content: space-between; column-gap: var(--s-with); font: var(--t-note); color: var(--note); }
+.sure { margin-block: var(--s-apart) var(--s-near); font: var(--t-strong); }
 </style>
 <div id="root"></div>
 <script type="module" src="./main.js"></script>
