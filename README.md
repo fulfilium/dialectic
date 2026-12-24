@@ -95,7 +95,7 @@ this, never the table that `show` lays out for a person.
 
 `page/` shows a store in a browser: what we believe, why, and what to test next. It is a
 [Prosopon](https://github.com/fulfilium/prosopon) application, and every number on it is one the library computes.
-`nix run ./page` serves it with the worked example's store.
+`nix run ./page` serves it with the worked example's store. It needs Chrome 105, Safari 26.2 or Firefox 147, or a later one.
 
 ![Two pages on a phone. The first, "What we believe", lists the goal's three claims with how sure we are of each, then the claims whose belief moved last. The second is the page of one claim: "Likely, 0.90", its belief drawn as a line that steps from 0.30 to 0.90, and the evidence behind each step.](docs/the-page.png)
 
