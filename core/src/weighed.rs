@@ -2,7 +2,8 @@
 //! (docs/design.typ, "One reading is one value").
 //!
 //! A tree is a function of the store, the instant and the writers trusted (`reading::tree`), and `Weighed::of` is a
-//! function of the tree. A view looks a number up here and computes none. Nothing invalidates the value, because a
+//! function of the tree. A view looks these numbers up. The plan is a function
+//! of this value and of the discount that its reader chooses (`plan::plan`). Nothing invalidates the value, because a
 //! reading at another instant, under another trust or of a store that has grown is another value.
 
 use std::collections::BTreeMap;
@@ -12,12 +13,14 @@ use prodrome_term::term::Term;
 use crate::belief::{Moved, course};
 use crate::bounds::{Interval, beliefs, next_cells};
 use crate::grade::confidence;
+use crate::plan::{Worth, worth};
 use crate::record::{Kind, Tree};
 use crate::scale::Confidence;
 use crate::worth::{OpenTest, goal_value, open_tests, usefulness};
 
-/// A tree with its numbers and its orders. Only `Weighed::of` makes one.
+/// A tree with its numbers and its orders. Outside this library only `Weighed::of` makes one.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Weighed {
     /// What was read.
     pub tree: Tree,
@@ -30,6 +33,8 @@ pub struct Weighed {
     pub latest: Vec<(String, Moved)>,
     /// The open tests, the most urgent first.
     pub tests: Vec<OpenTest>,
+    /// What each proposal is worth by itself, by name.
+    pub worths: BTreeMap<String, Worth>,
     /// The goal with its value at the claims' expected deliveries, if one is written.
     pub goal: Option<(Term, f64)>,
 }
@@ -78,7 +83,8 @@ impl Weighed {
             steps.filter(|(_, step)| step.from != step.to).map(|(name, step)| (name.clone(), step.clone())).collect();
         latest.sort_by(|(_, a), (_, b)| (b.evidence.at, &b.evidence.id).cmp(&(a.evidence.at, &a.evidence.id)));
         let tests = open_tests(&tree, &useful);
+        let worths = tree.proposals.iter().map(|(name, p)| (name.clone(), worth(&tree, &useful, p))).collect();
         let goal = tree.goal.as_ref().map(|goal| (goal.clone(), goal_value(&tree, goal, &known, None)));
-        Weighed { claims, by_usefulness, latest, tests, goal, tree }
+        Weighed { claims, by_usefulness, latest, tests, worths, goal, tree }
     }
 }

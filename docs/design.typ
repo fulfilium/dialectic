@@ -708,13 +708,15 @@ built yet, because no reader needs one; whether Prodrome should carry the patter
 
 *One reading is one value.* A tree is a function of the store, the instant and the writers trusted. Each claim's
 belief, next cell, confidence, usefulness and course, the order of the claims by usefulness, what moved a belief last,
-the open tests by price and the goal's value are functions of the tree. So we compute them once, as one value
-(`Weighed::of`), and `show`, `tests`, `why`, `plan`, `json` and the page look them up in it. It is not a cache, because nothing
-invalidates it: a reading at another instant, under another trust or of a store that has grown is another value. A
-law test finds each usefulness and each belief of 300 claims afresh from its definition and compares. Two facts of the definitions keep
-the work small. What a claim's holding adds to the goal is 0 for a claim that the goal does not name and that no claim it names is
-composed of, so we value the goal twice for each of the others alone. And holding a claim at 1 or at 0 changes the belief of no other claim tested
-directly, so the evidence of each is weighed once.
+the open tests by price, each proposal's worth and the goal's value are functions of the tree. So we compute them once,
+as one value (`Weighed::of`), and `show`, `tests`, `why`, `plan`, `json` and the page look them up in it. The order of
+the plan is a function of this value and of the discount that its reader chooses. The value is not a cache, because
+nothing invalidates it: a reading at another instant, under another trust or of a store that has grown is another
+value. A law test finds each usefulness and each belief of 300 claims afresh from its definition and compares. Two facts
+of the definitions keep the work small. What a claim's holding adds to the goal is 0 for a claim that the goal does not
+name and that no claim it names is composed of, so we value the goal twice for each of the others alone. And holding a
+claim at 1 or at 0 changes the belief of no other claim tested directly, so the goal is valued from beliefs already
+found and no evidence is weighed again for it.
 
 *What the declaration language could not express when the schema was written.* Each is written here as the smallest record
 that shows it, with what Prodrome offers for it now. The stored events keep their first forms, because an event that

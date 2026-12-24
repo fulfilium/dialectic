@@ -73,9 +73,9 @@ The design note gives the reasons for these. Change one only together with the n
 7. **Belief is computed in the reading, never stored.** A number written only because other events were written goes
    stale. Where another store needs a claim's price, write an assessment that rests on the evidence it read and names
    the tool's version (the design note's "Records in a store").
-8. **One reading is one value.** `Weighed::of` computes the numbers and orders of a tree's claims, open tests and goal once
-   (`core/src/weighed.rs`), and the page and the command line look them up there. A number that needs the whole tree, and
-   an order, is a field of that value.
+8. **One reading is one value.** `Weighed::of` computes the numbers and orders of a tree's claims, open tests, proposals
+   and goal once (`core/src/weighed.rs`), and the page and the command line look them up there. A number or an order that
+   is a function of the whole tree is a field of that value; the plan's order also depends on the reader's discount.
 
 ## Rules for the page
 

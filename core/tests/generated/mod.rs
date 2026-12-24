@@ -75,7 +75,7 @@ pub fn write(dir: &Path) -> Result<Store, Error> {
     }
     let parts = (0..PARENTS).map(|k| mk_ref(name(k)).map_err(|e| Error(e.0))).collect::<Result<_, _>>()?;
     say("goal".into(), Record::Goal { term: goal(Rule::All, parts, Some(-1.0)).map_err(|e| Error(e.0))? })?;
-    // Each claim that no parent names serves the one twenty before it, so the edges are chains up to twelve long.
+    // Each claim from the 80th on serves the one twenty before it, so the edges are chains up to twelve long.
     for k in 80..CLAIMS {
         let (child, parent) = (name(k), name(k - 20));
         say(format!("{child}>{parent}"), Record::Serve { child, parent, weight: 100 + rng.below(900) as i64 })?;

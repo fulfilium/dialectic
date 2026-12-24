@@ -21,7 +21,7 @@ use prodrome_declared::{Datum, Declared, Registers};
 use prodrome_fpl::fpl::{Instant, mk_ref, parse_term};
 use prodrome_term::term::{Term, TermF};
 
-use crate::bounds::beliefs;
+use crate::bounds::{Interval, composed};
 use crate::record::{
     Bearing, Claim, Concern, Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Lineage,
     Outcome, Parent, Pool, Prediction, Prior, Proposal, Reach, Rule, Scope, Serve, Source, Status, Tree, Tuning,
@@ -369,7 +369,8 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
     check_proposals(&proposals, &claims)?;
     let tree =
         Tree { at: at.or(latest).unwrap_or(Instant::MIN), claims, delivers, lineages, pools, goal, serves, proposals };
-    let known = beliefs(&tree);
+    // Whether a belief is one number depends on the correlation marks alone, so no evidence is weighed here.
+    let known = composed(&tree, tree.delivers.keys(), None, |_, _| Interval::exact(0.0));
     if let Some(name) = tree.delivers.keys().find(|name| known[name.as_str()].point.is_none()) {
         return fail(format!(
             "{name}: the goal names it, but its belief is only an interval; mark its parts' correlation"

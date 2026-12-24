@@ -1438,7 +1438,7 @@ fn an_adopted_method_is_worth_its_usefulness_times_the_chance_it_works_and_shows
     ];
     let dag = goal_store("adopt", vec![serving("side", "top", 500), serving("leaf", "top", 500)], records);
     let read = Weighed::of(read(&dag, None).expect("a tree"));
-    let worth = |name: &str| plan::worth(&read, &read.tree.proposals[name]);
+    let worth = |name: &str| read.worths[name];
     for (name, claim, prior) in [("adopt-side", "side", 0.5), ("adopt-leaf", "leaf", 0.4)] {
         let w = worth(name);
         let u = read.claims[claim].usefulness;
@@ -1498,5 +1498,22 @@ fn a_reading_holds_the_numbers_their_definitions_give() {
         "the latest first"
     );
     assert!(read.tests.is_sorted_by(|a, b| a.price <= b.price), "the most urgent first");
+
+    // Each order holds everything it orders: the steps that moved a belief, and the predictions that nobody has read.
+    let leaves = || {
+        read.tree.claims.values().filter_map(|claim| match &claim.kind {
+            Kind::Leaf(leaf) => Some(leaf),
+            Kind::Parent(_) => None,
+        })
+    };
+    let sorted = |mut ids: Vec<String>| {
+        ids.sort();
+        ids
+    };
+    let moved = leaves().flat_map(course).filter(|step| step.from != step.to).map(|step| step.evidence.id);
+    assert_eq!(sorted(read.latest.iter().map(|(_, m)| m.evidence.id.clone()).collect()), sorted(moved.collect()));
+    let open = |e: &&Evidence| matches!(&e.source, Source::Prediction(p) if p.outcome == Outcome::Open);
+    let unread = leaves().flat_map(|leaf| leaf.evidence.iter().filter(open)).map(|e| e.id.clone());
+    assert_eq!(sorted(read.tests.iter().map(|t| t.evidence.id.clone()).collect()), sorted(unread.collect()));
     let _ = std::fs::remove_dir_all(&dir);
 }

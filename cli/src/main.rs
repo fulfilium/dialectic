@@ -24,7 +24,7 @@ use dialectic::Weighed;
 use dialectic::belief::tested_log_ratios;
 use dialectic::bounds::Interval;
 use dialectic::grade::grade;
-use dialectic::plan::{DISCOUNT, plan, worth};
+use dialectic::plan::{DISCOUNT, plan};
 use dialectic::reading::tree;
 use dialectic::record::{
     Concern, Correlation, Directness, Evidence, Informativeness, Kind, Leaf, Outcome, Reach, Rule, Scope, Source,
@@ -590,7 +590,7 @@ fn json(read: &Weighed) -> Vec<String> {
     });
     let ranked = plan(read, DISCOUNT);
     let proposals = tree.proposals.iter().map(|(name, proposal)| {
-        let w = worth(read, proposal);
+        let w = read.worths[name];
         let rank = ranked.iter().find(|r| r.name == name);
         let status = match proposal.status {
             Status::Open => "open",
