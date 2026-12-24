@@ -3,11 +3,9 @@
 use components::{Back, Go, item};
 use dialectic::Weighed;
 use dialectic::belief::{Moved, rivals};
-use dialectic::bounds::Interval;
 use dialectic::record::{Kind, Leaf, Rule};
 use dialectic::rows::Of;
-use dialectic::scale::Likelihood;
-use prodrome_fpl::fpl::{Instant, iso};
+use dialectic::words;
 use viewtree::gap::Mark;
 use viewtree::kit::para;
 use viewtree::{Node, view};
@@ -31,7 +29,7 @@ pub fn page(model: &Model) -> Node<Msg> {
     let title = |sight: &Sight| match sight {
         Sight::Home => "What we believe".to_owned(),
         Sight::Claims => "Every claim".to_owned(),
-        Sight::Claim(name) => words(name),
+        Sight::Claim(name) => read.tree.claims.get(name).map_or(name.clone(), |claim| words::sentence(&claim.says)),
     };
     let back = match place.sight {
         Sight::Home => Back::Nowhere,
@@ -49,25 +47,8 @@ pub fn page(model: &Model) -> Node<Msg> {
 fn home(place: &Place, read: &Weighed) -> Vec<Node<Msg>> {
     let goal = read.by_usefulness.iter().filter(|name| read.tree.delivers.contains_key(*name));
     let goal = goal.map(|name| row(place, read, name)).collect();
-    let last = read
-        .latest
-        .iter()
-        .map(|of| {
-            let last = &of.first.evidence;
-            let facts = format!("From {:.2} to {:.2}, last by {} on {}", of.from(), of.to(), last.id, day(last.at));
-            link(place, &of.claim, words(&of.claim), facts)
-        })
-        .collect();
-    let tests = read
-        .tests
-        .iter()
-        .map(|of| {
-            let t = &of.first;
-            let facts =
-                format!("{}, expected to move the belief by {:.2}, price {:.3}", t.evidence.id, t.movement, t.price);
-            link(place, &of.claim, words(&of.claim), facts)
-        })
-        .collect();
+    let last = read.latest.iter().map(|of| link(place, read, &of.claim, words::moves(of, read.tree.at))).collect();
+    let tests = read.tests.iter().map(|of| link(place, read, &of.claim, words::test(of))).collect();
     let all = format!("Every claim ({})", read.claims.len());
     vec![
         list("The goal", goal),
@@ -83,7 +64,7 @@ fn index(place: &Place, read: &Weighed) -> Vec<Node<Msg>> {
     vec![view! { Ul "pile" [rows] }]
 }
 
-/// One claim: what it says, how sure we are, why, against what, and what it bears on.
+/// One claim: how sure we are, why, against what, and what it bears on. Its sentence is the page's title.
 fn claim(place: &Place, read: &Weighed, name: &str) -> Vec<Node<Msg>> {
     let tree = &read.tree;
     let Some(claim) = tree.claims.get(name) else {
@@ -93,8 +74,11 @@ fn claim(place: &Place, read: &Weighed, name: &str) -> Vec<Node<Msg>> {
     let why = match &claim.kind {
         Kind::Leaf(leaf) => {
             vec![
-                list("Why", reasons(leaf, &numbers.course)),
-                list("Against", rivals(leaf).iter().map(|r| view! { Li [*r] }).collect()),
+                list("Why", reasons(read, leaf, &numbers.course)),
+                list(
+                    "What else could explain it",
+                    rivals(leaf).iter().map(|r| view! { Li [words::sentence(r)] }).collect(),
+                ),
             ]
         }
         Kind::Parent(parent) => {
@@ -105,9 +89,9 @@ fn claim(place: &Place, read: &Weighed, name: &str) -> Vec<Node<Msg>> {
             vec![list(rule, parent.parts.iter().map(|part| row(place, read, part)).collect())]
         }
     };
-    let tests = read.tests.iter().filter(|of| of.claim == name).flat_map(Of::rows).map(|t| {
-        let (h, r) = t.held_if;
-        view! { Li [format!("{}: its line holds with {h:.2} if the claim does and {r:.2} if its rival does", t.evidence.id)] }
+    let tests = read.tests.iter().filter(|of| of.claim == name).flat_map(Of::rows).map(|test| {
+        let which = format!("Run \"{}\", in {}", test.evidence.id, test.evidence.cell);
+        item(which, words::line(test)).draw(Mark::Quiet)
     });
     let bears = tree.serves.iter().filter(|s| s.child == name).map(|s| row(place, read, &s.parent)).collect();
     let borne = read
@@ -116,25 +100,25 @@ fn claim(place: &Place, read: &Weighed, name: &str) -> Vec<Node<Msg>> {
         .filter(|child| tree.serves.iter().any(|s| s.parent == name && s.child == **child))
         .map(|child| row(place, read, child))
         .collect();
-    let useful = format!("Confidence {}, usefulness {:.2}", numbers.confidence, numbers.usefulness);
-    let head = vec![para("says", claim.says.as_str()), para("facts", sure(read, name)), para("facts", useful)];
-    [head, why, vec![list("To test", tests.collect()), list("It bears on", bears), list("What bears on it", borne)]]
-        .concat()
+    let head = vec![para("sure", words::sure(numbers.belief)), para("facts", words::standing(numbers))];
+    let named = view! { P "foot" ["Its name in a command is ", view! { Code [name] }] };
+    let around = vec![
+        list("What to test next", tests.collect()),
+        list("It bears on", bears),
+        list("What bears on it", borne),
+        named,
+    ];
+    [head, why, around].concat()
 }
 
 /// The prior and each piece of evidence with what it did to the belief, the latest first.
-fn reasons(leaf: &Leaf, course: &[Moved]) -> Vec<Node<Msg>> {
-    let mut rows: Vec<Node<Msg>> = course
-        .iter()
-        .rev()
-        .map(|m| {
-            let e = &m.evidence;
-            let moved = if m.from == m.to { "Not moved".into() } else { format!("From {:.2} to {:.2}", m.from, m.to) };
-            view! { Li [format!("{moved} by {} on {}, at a ratio of {}, in {}", e.id, day(e.at), m.ratio, e.cell)] }
-        })
-        .collect();
-    rows.push(view! { Li [format!("Set at {:.2} by {}: {}", leaf.prior.p, leaf.prior.by, leaf.prior.why)] });
-    rows
+fn reasons(read: &Weighed, leaf: &Leaf, course: &[Moved]) -> Vec<Node<Msg>> {
+    let steps = course.iter().rev().map(|step| {
+        let which = format!("{}, in {}", step.evidence.id, step.evidence.cell);
+        item(words::step(step, read.tree.at), which).draw(Mark::Quiet)
+    });
+    let prior = item(words::prior(&leaf.prior), words::sentence(&leaf.prior.why)).draw(Mark::Quiet);
+    steps.chain([prior]).collect()
 }
 
 /// How the store was read, and what of it was not.
@@ -144,7 +128,7 @@ fn foot(place: &Place, read: &Weighed, left_out: usize) -> Node<Msg> {
         actors => format!(", not trusting {}", actors.join(", ")),
     };
     let missing = if left_out == 0 { String::new() } else { format!(". {left_out} objects could not be read") };
-    para("foot", format!("Read at {}{without}{missing}", iso(read.tree.at)))
+    para("foot", format!("{}{without}{missing}", words::as_of(read.tree.at)))
 }
 
 /// Rows under a heading, and nothing where there are none.
@@ -160,30 +144,11 @@ fn list(heading: &str, mut rows: Vec<Node<Msg>>) -> Node<Msg> {
 
 /// A claim in a list, linked to its page.
 fn row(place: &Place, read: &Weighed, name: &str) -> Node<Msg> {
-    link(place, name, words(name), sure(read, name))
+    link(place, read, name, words::sure(read.claims[name].belief))
 }
 
-fn link(place: &Place, name: &str, title: String, facts: String) -> Node<Msg> {
-    item(title, facts).opens(Go::Link(place.to(Sight::Claim(name.to_owned())))).draw(Mark::Quiet)
-}
-
-/// How sure we are of a claim, where it was tested and in the next cell.
-fn sure(read: &Weighed, name: &str) -> String {
-    let said = |i: Interval| i.point.map_or(format!("{:.2} to {:.2}", i.low, i.high), |p| format!("{p:.2}"));
-    let belief = read.claims[name].belief;
-    let word = belief.point.map_or(String::new(), |p| format!(", {}", Likelihood::of(p)));
-    format!("{}{word}; {} in the next cell", said(belief), said(read.claims[name].next))
-}
-
-/// A claim's name as words: a store names a claim by a short sentence with its spaces written as marks.
-fn words(name: &str) -> String {
-    let mut words = name.replace(['-', '_'], " ");
-    if let Some(first) = words.get_mut(..1) {
-        first.make_ascii_uppercase();
-    }
-    words
-}
-
-fn day(at: Instant) -> String {
-    iso(at).chars().take(10).collect()
+fn link(place: &Place, read: &Weighed, name: &str, facts: String) -> Node<Msg> {
+    item(words::sentence(&read.tree.claims[name].says), facts)
+        .opens(Go::Link(place.to(Sight::Claim(name.to_owned()))))
+        .draw(Mark::Quiet)
 }

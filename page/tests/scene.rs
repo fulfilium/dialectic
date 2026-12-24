@@ -74,6 +74,19 @@ impl Browser {
         self.dom.kids[&ROOT].iter().map(|id| self.text(*id)).collect()
     }
 
+    /// Where each item of a list leads, in page order.
+    fn links(&self) -> Vec<String> {
+        let mut ids = Vec::new();
+        self.dom.ids(ROOT, &mut ids);
+        let to = |id: u32| match &self.dom.nodes[&id] {
+            Shape::Element { attrs, .. } if attrs.get("class").is_some_and(|c| c.contains("item-open")) => {
+                attrs.get("href").cloned()
+            }
+            _ => None,
+        };
+        ids.into_iter().filter_map(to).collect()
+    }
+
     /// The words under each element of this class, in page order.
     fn all(&self, class: &str) -> Vec<String> {
         let mut ids = Vec::new();
@@ -102,31 +115,42 @@ fn golden() -> Vec<(String, f64)> {
 fn the_page_says_what_the_command_line_prints() {
     let mut browser = Browser::open("");
     let home = browser.page();
-    for words in ["The goal", "Saves energy", "What moved a belief last", "What to test next", "Every claim (11)"] {
+    for words in [
+        "The goal",
+        "The learned controller uses less energy",
+        "What moved a belief last",
+        "What to test next",
+        "Every claim (11)",
+    ] {
         assert!(home.contains(words), "{words} is not in\n{home}");
     }
-    assert!(!home.contains("warm-week"), "evidence that moved no belief is not among what moved one");
+    let rows = home.matches("The learned controller uses less energy than the stock thermostat").count();
+    assert_eq!(
+        rows, 2,
+        "a claim stands once in a list: among the goal's, and among what moved last, by its three results"
+    );
+    assert!(home.contains("0.30 to 0.90 by 3 results, last 25 September"), "{home}");
     let asked = browser.asked;
 
     browser.go("#claims");
-    let (titles, facts) = (browser.all("item-title"), browser.all("item-facts"));
-    assert_eq!(titles.len(), 11);
+    let (claims, facts) = (browser.links(), browser.all("item-facts"));
+    assert_eq!(claims.len(), 11);
     let golden = golden();
     assert_eq!(golden.len(), 10, "one claim of the eleven is composed, and its belief is an interval");
     for (name, belief) in golden {
-        let at = titles.iter().position(|t| t.to_lowercase().replace(' ', "_") == name).expect(&name);
-        let shown: f64 = facts[at].split([',', ';']).next().and_then(|b| b.parse().ok()).expect(&facts[at]);
+        let at = claims.iter().position(|link| *link == format!("#claim.{name}")).expect(&name);
+        let shown: f64 = facts[at].rsplit(", ").next().and_then(|b| b.parse().ok()).expect(&facts[at]);
         assert!((shown - belief).abs() < 0.0056, "{name}: the page says {shown} and the command line {belief}");
     }
 
     // The same objects read at another instant, and without a writer: the numbers of the example's earlier tables.
     browser.go("#claim.saves_energy?at=2026-09-11T00:00:00");
-    assert_eq!(browser.all("facts")[0], "0.46, about as likely as not; 0.35 in the next cell");
-    assert!(browser.page().contains("the savings come from a lower set point"), "the rival stands beside the claim");
+    assert_eq!(browser.all("sure")[0], "About as likely as not, 0.46");
+    assert!(browser.page().contains("The savings come from a lower set point"), "the rival stands beside the claim");
     browser.go("#claim.trains_in_an_hour?at=2026-09-21T00:00:00");
-    assert_eq!(browser.all("facts")[0], "0.77, likely; 0.52 in the next cell");
+    assert_eq!(browser.all("sure")[0], "Likely, 0.77");
     browser.go("#claim.trains_in_an_hour?at=2026-09-21T00:00:00&without=assistant");
-    assert_eq!(browser.all("facts")[0], "0.40, about as likely as not; 0.40 in the next cell");
+    assert_eq!(browser.all("sure")[0], "About as likely as not, 0.40");
     assert_eq!(browser.asked, asked, "another reading of one store fetches nothing");
 
     for (hash, words) in [("#nowhere", "This page has no nowhere."), ("#claim.none", "This store holds no claim none")]

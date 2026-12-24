@@ -56,6 +56,7 @@ pub mod schema;
 pub mod score;
 pub mod store;
 pub mod weighed;
+pub mod words;
 pub mod worth;
 
 /// Prints a term in Prodrome's grammar, as a store holds it.
