@@ -130,7 +130,7 @@ pub fn test(tests: &Of<OpenTest>) -> String {
     let run = if hardly(*movement) {
         format!("Run \"{}\", which should hardly move it", evidence.id)
     } else {
-        format!("Run \"{}\" to move it by about {movement:.2}", evidence.id)
+        format!("Run \"{}\" to move it, up or down, by {movement:.2} on average", evidence.id)
     };
     let others = match tests.rest.len() {
         0 => String::new(),
@@ -193,7 +193,7 @@ pub fn did(exhibit: &Exhibit<'_>, seen: Instant) -> String {
 fn awaited(test: &OpenTest) -> String {
     match test.movement {
         movement if hardly(movement) => "It should hardly move the belief.".into(),
-        movement => format!("It should move the belief by about {movement:.2}."),
+        movement => format!("It should move the belief, up or down, by {movement:.2} on average."),
     }
 }
 

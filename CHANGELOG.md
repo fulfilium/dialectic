@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The page and `dialectic context` say of an open test that it moves the belief, "up or down, by 0.34 on average", in place of
+  "by about 0.34". The number is the mean of the rise and the fall, each weighted by its chance.
 - The numbers and orders of one reading are one value. `Weighed::of(tree)` computes each claim's belief, next cell,
   confidence, usefulness and course, the claims by usefulness, what moved last, the open tests, each proposal's worth and the
   goal's value once,
