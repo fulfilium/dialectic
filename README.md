@@ -95,11 +95,17 @@ this, never the table that `show` lays out for a person.
 
 `page/` shows a store in a browser: what we believe, why, and what to test next. It is a
 [Prosopon](https://github.com/fulfilium/prosopon) application, and every number on it is one the library computes.
-`nix run ./page` serves it with the worked example's store. Its address says what is read, so a link shows everyone the
-same page:
+`nix run ./page` serves it with the worked example's store.
 
-- `#`, `#claims` and `#claim.NAME` are its three views. A claim is titled by its sentence, and its own page shows the name
-  that a command takes and copies it.
+![Two pages on a phone. The first, "What we believe", lists the goal's three claims with how sure we are of each, then the claims whose belief moved last. The second is the page of one claim: "Likely, 0.90", its belief drawn as a line that steps from 0.30 to 0.90, and the evidence behind each step.](docs/the-page.png)
+
+Its address says what is read, so a link shows everyone the same page:
+
+- `#`, `#claims`, `#claim.NAME` and `#evidence.NAME` are its four views. A claim is titled by its sentence, and its
+  own page shows the name that a command takes and copies it.
+- On `#`, each claim of the goal leads to the claims that bear on it, and those to the ones that bear on them. `#claims`
+  lists every claim, the most useful first, and folds nothing, so the browser's own search finds a claim by its words. The
+  claims that add nothing to the goal stand at its end.
 - After a `?`, `store=` names another store (a URL, or `gh:owner/repo@rev/dir` for one on GitHub), `at=` an instant, and
   `without=` a writer whose results are read as claims only.
 
