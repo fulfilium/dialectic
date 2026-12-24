@@ -23,9 +23,9 @@ use prodrome_term::term::{Term, TermF};
 
 use crate::bounds::{Interval, composed};
 use crate::record::{
-    Bearing, Claim, Concern, Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Lineage,
-    Outcome, Parent, Pool, Prediction, Prior, Proposal, Reach, Rule, Scope, Serve, Source, Status, Tree, Tuning,
-    pool_of,
+    Bearing, Claim, Concern, Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Lineage, Mark,
+    Outcome, Parent, Pool, Prediction, Prior, Proposal, Reach, Remark, Rule, Run, Scope, Serve, Source, Status, Tree,
+    Tuning, Written, pool_of,
 };
 use crate::scale::Step;
 use crate::schema::{ADOPT, declaration};
@@ -163,9 +163,58 @@ impl<'a> Entity<'a> {
         Ok(if self.marked_once(INDIRECT, "indirect")? { Directness::Indirect } else { Directness::Direct })
     }
 
+    /// Who wrote `stamps`, once for twins, the earliest first.
+    fn records(stamps: &[&Stamp<Declared>]) -> Vec<Written> {
+        let mut all: Vec<Written> = stamps.iter().map(|s| written(&s.event)).collect();
+        all.sort_by(|a, b| (a.at, &a.by).cmp(&(b.at, &b.by)));
+        all.dedup();
+        all
+    }
+
+    /// Its first record.
+    fn first(&self) -> Written {
+        let own: Vec<_> = self.admitted.iter().copied().filter(|s| mark(s.event.constructor()).is_none()).collect();
+        Entity::records(&own).swap_remove(0)
+    }
+
+    /// What later records say of it with a reason, once for twins, the earliest first.
+    fn remarks(&self) -> Vec<Remark> {
+        let mut all: Vec<Remark> = Vec::new();
+        for event in self.admitted.iter().map(|s| &*s.event) {
+            // The schema makes the reason the last field of each of these events, and gives it no register, because
+            // nothing overwrites it.
+            let (Some(mark), Some(Datum::Text(why))) = (mark(event.constructor()), event.data().last()) else {
+                continue;
+            };
+            let remark = Remark { mark, why: why.clone(), written: written(event) };
+            if !all.contains(&remark) {
+                all.push(remark);
+            }
+        }
+        all.sort_by_key(|remark| remark.written.at);
+        all
+    }
+
     /// The instant of the latest write among `stamps`.
     fn latest(stamps: &[&Stamp<Declared>]) -> Instant {
         stamps.iter().map(|s| instant_of(s.event.at())).max().expect("a reading of a written register has a write")
+    }
+}
+
+fn written(event: &Declared) -> Written {
+    Written { by: event.actor().as_str().to_owned(), at: instant_of(event.at()) }
+}
+
+/// What an event says of an earlier record, if that is all it does.
+fn mark(constructor: &str) -> Option<Mark> {
+    match constructor {
+        "Tuned" => Some(Mark::Tuned),
+        "Voided" => Some(Mark::Withdrawn),
+        "Closed" => Some(Mark::Closed),
+        INDIRECT => Some(Mark::Indirect),
+        UNINFORMATIVE => Some(Mark::Uninformative),
+        MOST => Some(Mark::Most),
+        _ => None,
     }
 }
 
@@ -188,6 +237,7 @@ enum Built {
     Goal(Term),
     Serve(Serve),
     Proposal(Proposal),
+    Run(Run),
     Nothing,
 }
 
@@ -284,6 +334,8 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
     let mut goals = Vec::new();
     let mut serves = Vec::new();
     let mut proposals = BTreeMap::new();
+    let mut runs = BTreeMap::new();
+    let mut remarks = BTreeMap::new();
     let mut latest = None;
     for (key, stream) in folded.entities() {
         let admitted: Vec<&Stamp<Declared>> = stream
@@ -323,6 +375,10 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
             ));
         }
         let entity = Entity { name, admitted, registers: read(stream, at, policy) };
+        let said = entity.remarks();
+        if !said.is_empty() {
+            remarks.insert(name.to_owned(), said);
+        }
         match build(&entity, kind, dag)? {
             Built::Claim(claim, claim_rivals, delivers) => {
                 mk_ref(name.to_owned()).map_err(|e| Error(format!("{name}: {}", e.0)))?;
@@ -337,6 +393,9 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
             Built::Serve(serve) => serves.push((name.to_owned(), serve)),
             Built::Proposal(proposal) => {
                 proposals.insert(name.to_owned(), proposal);
+            }
+            Built::Run(run) => {
+                runs.insert(name.to_owned(), run);
             }
             Built::Nothing => {}
         }
@@ -367,8 +426,18 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
     };
     let serves = check_serves(serves, &claims)?;
     check_proposals(&proposals, &claims)?;
-    let tree =
-        Tree { at: at.or(latest).unwrap_or(Instant::MIN), claims, delivers, lineages, pools, goal, serves, proposals };
+    let tree = Tree {
+        at: at.or(latest).unwrap_or(Instant::MIN),
+        claims,
+        delivers,
+        lineages,
+        pools,
+        goal,
+        serves,
+        proposals,
+        runs,
+        remarks,
+    };
     // Whether a belief is one number depends on the correlation marks alone, so no evidence is weighed here.
     let known = composed(&tree, tree.delivers.keys(), None, |_, _| Interval::exact(0.0));
     if let Some(name) = tree.delivers.keys().find(|name| known[name.as_str()].point.is_none()) {
@@ -398,6 +467,7 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
             Built::Claim(
                 Claim {
                     says: entity.text("says")?,
+                    written: entity.first(),
                     kind: Kind::Leaf(Leaf { prior, cells, reach, evidence: Vec::new() }),
                 },
                 entity.set("rivals"),
@@ -430,7 +500,11 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
                 return fail(format!("{name}: a parent needs parts other than itself"));
             }
             Built::Claim(
-                Claim { says: entity.text("says")?, kind: Kind::Parent(Parent { rule, parts, correlation }) },
+                Claim {
+                    says: entity.text("says")?,
+                    written: entity.first(),
+                    kind: Kind::Parent(Parent { rule, parts, correlation }),
+                },
                 BTreeSet::new(),
                 entity.share("delivers", false)?,
             )
@@ -455,6 +529,7 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
                 rival: None,
                 evidence: Evidence {
                     id: name.to_owned(),
+                    written: written(entity.one("ratio")?.1),
                     at: Entity::latest(&entity.reading("ratio")),
                     cell: entity.text("cell")?,
                     pool: entity.text("cell")?,
@@ -474,6 +549,7 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
                 return fail(format!("{name}: its tests are not a list"));
             };
             let slot = declaration().register("group").expect("the schema declares it");
+            let mut tested_by_it = Vec::new();
             for test in tests {
                 let registration = match test {
                     Datum::Reference(hash) => dag.get(hash),
@@ -481,6 +557,7 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
                 };
                 let tested = match registration {
                     Some(Envelope::Change(change)) if change.event.constructor() == "Predicted" => {
+                        tested_by_it.push(change.event.key().as_ref().to_owned());
                         change.event.written(slot)
                     }
                     _ => return fail(format!("{name}: it tests {test:?}, which is not a registered prediction here")),
@@ -489,7 +566,7 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
                     return fail(format!("{name}: it runs the group {group}, and tests a prediction of another group"));
                 }
             }
-            Built::Nothing
+            Built::Run(Run { tests: tested_by_it, command: entity.text("command")?, written: entity.first() })
         }
         Entry::Lineage => {
             let groups = entity.set("groups");
@@ -685,7 +762,6 @@ fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
             Step::written(&text("ratio")).ok_or_else(|| Error(format!("{name}: its ratio is off the coarse scale")))?,
         ),
     };
-    let registered = instant_of(registration.at());
     let reached = entity.reading("phase");
     let phases: BTreeSet<&str> = reached
         .iter()
@@ -730,8 +806,9 @@ fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
         rival: Some(text("rival")),
         evidence: Evidence {
             id: name.to_owned(),
+            written: written(registration),
             at: match outcome {
-                Outcome::Open => registered,
+                Outcome::Open => instant_of(registration.at()),
                 _ => Entity::latest(&reached),
             },
             cell: text("cell"),
@@ -747,11 +824,15 @@ fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
                 Informativeness::Informative
             },
             source: Source::Prediction(Prediction {
-                by: registration.actor().as_str().to_owned(),
-                registered,
                 rival: text("rival"),
                 forecast,
                 outcome,
+                read: match outcome {
+                    Outcome::Open | Outcome::Void => Vec::new(),
+                    Outcome::Held | Outcome::Failed | Outcome::Runs { .. } | Outcome::Contested => {
+                        Entity::records(&reached)
+                    }
+                },
                 tuning: if marked("Tuned") { Tuning::Tuned } else { Tuning::Blind },
             }),
         },

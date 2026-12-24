@@ -21,6 +21,9 @@
     many pieces of evidence.
 - The page titles a claim by its sentence, and a row says how sure we are, in the IPCC's word with its number. What else
   it says is a sentence of the library's (`words`). A claim's page shows its name once, and copies it for a command.
+- `Tree` holds the launched runs and the remarks of later records with their reasons. `Evidence::written` and
+  `Claim::written` say who wrote a record and when, `Prediction::read` who wrote its outcome, and `Prediction::by`
+  and `Prediction::registered` are gone: read `Evidence::written`.
 - A reader that closes the pipe, as `dialectic show | head` does, ends the command quietly.
 - `scripts/check.sh` runs the checks that CI runs, part by part, and CI runs them by it.
 

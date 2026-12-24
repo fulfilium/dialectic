@@ -28,6 +28,59 @@ pub struct Tree {
     pub serves: Vec<Serve>,
     /// The proposals, by name.
     pub proposals: BTreeMap<String, Proposal>,
+    /// The launches of runs, by name.
+    pub runs: BTreeMap<String, Run>,
+    /// What later records say of a claim, a piece of evidence or a proposal, by its name, the earliest first.
+    pub remarks: BTreeMap<String, Vec<Remark>>,
+}
+
+/// Who wrote a record, and when.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Written {
+    /// The actor of the record.
+    pub by: String,
+    /// The instant its writer gave it.
+    pub at: Instant,
+}
+
+/// A launch of runs. Its record names the registrations it tests, so it was written after them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Run {
+    /// The predictions it tests, by name.
+    pub tests: Vec<String>,
+    /// The command it ran.
+    pub command: String,
+    /// Who launched it.
+    pub written: Written,
+}
+
+/// What a later record says of an earlier one, with its reason.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Remark {
+    /// What it says.
+    pub mark: Mark,
+    /// Why. It is empty for a proposal closed as done.
+    pub why: String,
+    /// Who wrote it.
+    pub written: Written,
+}
+
+/// The records that say one thing of an earlier record and carry a reason. What each does to a number is in the
+/// record it marks (`Tuning`, `Directness`, `Informativeness`, `Reach`, `Outcome::Void`, `Status`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mark {
+    /// Of a prediction: its method had been tuned on its cell.
+    Tuned,
+    /// Of a piece of evidence: its cell stands in for the claim's.
+    Indirect,
+    /// Of a prediction: its rival would have met it too.
+    Uninformative,
+    /// Of a prediction: it will never be read.
+    Withdrawn,
+    /// Of a claim: it speaks of most of its scope.
+    Most,
+    /// Of a proposal: it is done or dropped.
+    Closed,
 }
 
 /// A goal edge: `child` is relevant to `parent`, and carries a share of the parent's usefulness.
@@ -133,6 +186,8 @@ pub fn pool_of<'a>(pools: &'a [Pool], cell: &'a str) -> &'a str {
 pub struct Claim {
     /// What the claim says.
     pub says: String,
+    /// Its first record.
+    pub written: Written,
     /// A leaf weighs evidence; a parent composes other claims.
     pub kind: Kind,
 }
@@ -215,6 +270,9 @@ pub enum Correlation {
 pub struct Evidence {
     /// The prediction or paper.
     pub id: String,
+    /// Its record: a prediction's registration, whose writer its forecast is scored under and whose instant bounds the
+    /// evidence it was made from.
+    pub written: Written,
     /// The instant of the record its ratio is read from: a prediction's outcome (its registration while it is open),
     /// or the record of a reading or a paper.
     pub at: Instant,
@@ -297,16 +355,14 @@ pub enum Source {
 /// A prediction registered before its run.
 #[derive(Clone, Debug)]
 pub struct Prediction {
-    /// Who registered it: the actor of its registration. Its forecast is scored under this name.
-    pub by: String,
-    /// The instant of its registration. Its forecast is made from the evidence read before it.
-    pub registered: Instant,
     /// The rival explanation it is tested against.
     pub rival: String,
     /// What it stated about its own diagnostic value.
     pub forecast: Forecast,
     /// What happened.
     pub outcome: Outcome,
+    /// Who wrote the outcome: nobody while it is open or withdrawn, and each writer where it is contested.
+    pub read: Vec<Written>,
     /// Whether its method was tuned on the cell it tests before it was registered.
     pub tuning: Tuning,
 }

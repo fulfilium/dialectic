@@ -10,7 +10,7 @@ use dialectic::bounds::{Interval, frechet, point};
 use dialectic::grade::grade;
 use dialectic::record::{
     Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Outcome, Prediction, Prior, Reach, Rule,
-    Scope, Source, Tree, Tuning,
+    Scope, Source, Tree, Tuning, Written,
 };
 use dialectic::rows::{Of, by_claim};
 use dialectic::scale::{LABELS, Likelihood, Step};
@@ -36,6 +36,7 @@ fn at() -> Instant {
 fn reading(id: &str, cell: &str, group: &str, r: &str) -> Evidence {
     Evidence {
         id: id.into(),
+        written: Written { by: "tester".into(), at: at() },
         at: at(),
         cell: cell.into(),
         pool: cell.into(),
@@ -51,14 +52,7 @@ fn reading(id: &str, cell: &str, group: &str, r: &str) -> Evidence {
 
 fn prediction(id: &str, cell: &str, group: &str, forecast: Forecast, outcome: Outcome, tuning: Tuning) -> Evidence {
     Evidence {
-        source: Source::Prediction(Prediction {
-            by: "tester".into(),
-            registered: at(),
-            rival: "chance".into(),
-            forecast,
-            outcome,
-            tuning,
-        }),
+        source: Source::Prediction(Prediction { rival: "chance".into(), forecast, outcome, read: vec![], tuning }),
         ..reading(id, cell, group, "1")
     }
 }
