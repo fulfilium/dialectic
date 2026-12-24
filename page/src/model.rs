@@ -17,6 +17,8 @@ pub struct Model {
     base: String,
     /// The address, or why it names no place.
     pub place: Result<Place, String>,
+    /// How `load` is read: as the last address that named a place says.
+    reader: Reader,
     /// The store.
     pub load: Load,
 }
@@ -36,8 +38,9 @@ impl Model {
     /// The page at `hash`, served from `base`.
     pub fn open(base: &str, hash: &str) -> (Model, Vec<Effect>) {
         let place = Place::read(hash);
-        let (load, asked) = load(base, place.as_ref().ok().and_then(|p| p.reader.store.as_deref()));
-        (Model { base: base.to_owned(), place, load }, asked)
+        let reader = place.as_ref().map(|p| p.reader.clone()).unwrap_or_default();
+        let (load, asked) = load(base, reader.store.as_deref());
+        (Model { base: base.to_owned(), place, reader, load }, asked)
     }
 
     /// The next page, and what it asks for.
@@ -53,8 +56,8 @@ impl Model {
                         });
                         let (history, unread) = history(prints);
                         let left_out = fetched.missing.len() + unread;
-                        self.load = Load::Held(Box::new(history), left_out, Err(String::new()));
-                        self.reread();
+                        let read = weighed(&history, &self.reader);
+                        self.load = Load::Held(Box::new(history), left_out, read);
                     }
                     Some([Outcome::Failed(words)]) => self.load = Load::Failed(words.clone()),
                     _ => {}
@@ -67,31 +70,29 @@ impl Model {
 
     /// The address moved: another store is fetched, and another way to read the same one reads it again.
     fn moved(&mut self, place: Result<Place, String>) -> Vec<Effect> {
-        let was = std::mem::replace(&mut self.place, place).map(|p| p.reader).unwrap_or_default();
+        self.place = place;
         let Ok(Place { reader, .. }) = &self.place else { return Vec::new() };
-        if reader.store != was.store {
-            let (load, asked) = load(&self.base, reader.store.as_deref());
+        if *reader == self.reader {
+            return Vec::new();
+        }
+        let was = std::mem::replace(&mut self.reader, reader.clone());
+        if self.reader.store != was.store {
+            let (load, asked) = load(&self.base, self.reader.store.as_deref());
             self.load = load;
             return asked;
         }
-        if *reader != was {
-            self.reread();
+        if let Load::Held(history, _, read) = &mut self.load {
+            *read = weighed(history, &self.reader);
         }
         Vec::new()
-    }
-
-    fn reread(&mut self) {
-        if let (Load::Held(history, _, read), Ok(place)) = (&mut self.load, &self.place) {
-            *read = weighed(history, &place.reader).map(Box::new);
-        }
     }
 }
 
 /// The history as `reader` reads it.
-fn weighed(history: &History, reader: &Reader) -> Result<Weighed, String> {
+fn weighed(history: &History, reader: &Reader) -> Result<Box<Weighed>, String> {
     let untrusted = reader.without.iter().map(|a| Actor::new(a.clone()).map_err(|e| e.to_string()));
     let trust = Trust::except(untrusted.collect::<Result<Vec<_>, _>>()?);
-    dialectic::reading::tree(history, reader.at, &trust).map(Weighed::of).map_err(|e| e.0)
+    dialectic::reading::tree(history, reader.at, &trust).map(|tree| Box::new(Weighed::of(tree))).map_err(|e| e.0)
 }
 
 /// Asks for the store at `address`, or for the one beside the page.

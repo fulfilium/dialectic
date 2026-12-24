@@ -11,6 +11,8 @@
     `worth::usefulness`, `worth::by_usefulness` and `worth::open_tests` are no longer public: read the fields of `Weighed`.
     `plan::plan` takes a `&Weighed`, and `plan::worth` gives way to `Weighed::worths`. `belief::Moved` and `worth::OpenTest` own their evidence, and
     `OpenTest` has a `rival` in place of its `prediction`.
+- The page keeps its reading through an address that names no place. After such an address, `#` showed a blank page or
+  the instant and the store of the address before it.
 - `scripts/check.sh` runs the checks that CI runs, part by part, and CI runs them by it.
 
 - `dialectic most CLAIM --why TEXT WRITE` marks a claim tested directly as said of most of its scope. The new event
