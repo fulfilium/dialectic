@@ -2,10 +2,11 @@
 
 use components::{Back, Go, item};
 use dialectic::Weighed;
-use dialectic::belief::{Moved, rivals};
-use dialectic::record::{Kind, Leaf, Rule};
-use dialectic::rows::Of;
+use dialectic::belief::rivals;
+use dialectic::context::{Context, Exhibit};
+use dialectic::record::{Kind, Rule};
 use dialectic::words;
+use prodrome_fpl::fpl::Instant;
 use viewtree::gap::Mark;
 use viewtree::kit::para;
 use viewtree::{Node, view};
@@ -30,15 +31,22 @@ pub fn page(model: &Model) -> Node<Msg> {
         Sight::Home => "What we believe".to_owned(),
         Sight::Claims => "Every claim".to_owned(),
         Sight::Claim(name) => read.tree.claims.get(name).map_or(name.clone(), |claim| words::title(name, claim)),
+        Sight::Evidence(id) => Exhibit::of(read, id).map_or(id.clone(), |exhibit| words::named(exhibit.evidence)),
     };
-    let back = match place.sight {
+    let to = |words: &str, sight| Back::To(words.into(), Go::Link(place.to(sight)));
+    let back = match &place.sight {
         Sight::Home => Back::Nowhere,
-        Sight::Claims | Sight::Claim(_) => Back::To("What we believe".into(), Go::Link(place.to(Sight::Home))),
+        Sight::Claims | Sight::Claim(_) => to("What we believe", Sight::Home),
+        Sight::Evidence(id) => match Exhibit::of(read, id) {
+            Some(exhibit) => to("The claim", Sight::Claim(exhibit.claim.to_owned())),
+            None => to("What we believe", Sight::Home),
+        },
     };
     let body = match &place.sight {
         Sight::Home => home(place, read),
         Sight::Claims => index(place, read),
         Sight::Claim(name) => claim(place, read, name),
+        Sight::Evidence(id) => evidence(place, read, id),
     };
     components::page(title(&place.sight), back, view! { Div "body" [body, foot(place, read, left_out)] })
 }
@@ -64,22 +72,45 @@ fn index(place: &Place, read: &Weighed) -> Vec<Node<Msg>> {
     vec![view! { Ul "pile" [rows] }]
 }
 
-/// One claim: how sure we are, why, against what, and what it bears on. Its sentence is the page's title.
+/// One claim: how sure we are, how the belief came there, what the claim is for, its evidence and its open tests. Its
+/// sentence is the page's title.
 fn claim(place: &Place, read: &Weighed, name: &str) -> Vec<Node<Msg>> {
-    let tree = &read.tree;
-    let Some(claim) = tree.claims.get(name) else {
+    let Some(context) = Context::of(read, name) else {
         return vec![para("refused", format!("This store holds no claim {name} at this instant."))];
     };
-    let numbers = &read.claims[name];
-    let why = match &claim.kind {
+    let (tree, numbers, seen) = (&read.tree, context.numbers, read.tree.at);
+    let head =
+        vec![para("sure", words::sure(numbers.belief)), para("facts", words::standing(numbers, tree.goal.as_ref()))];
+    let rows = |names: &[&str]| names.iter().map(|name| row(place, read, name)).collect::<Vec<_>>();
+    let purpose = tree.goal.as_ref().map(|_| view! { Li [words::purpose(&context)] });
+    let mut up: Vec<&str> = context.up.iter().flatten().copied().collect();
+    up.extend(
+        context
+            .above
+            .iter()
+            .map(|above| above.parent)
+            .filter(|parent| context.up.iter().flatten().all(|on| on != parent)),
+    );
+    let beside = context.above.iter().map(|above| {
+        let parent = words::title(above.parent, &tree.claims[above.parent]);
+        list(&format!("What else bears on: {parent}"), rows(&above.siblings))
+    });
+    let pieces = |of: &[Exhibit], words: fn(&Exhibit, Instant) -> (String, String)| {
+        let opens = |e: &Exhibit| Go::Link(place.to(Sight::Evidence(e.evidence.id.clone())));
+        of.iter()
+            .map(|e| words(e, seen))
+            .zip(of)
+            .map(|((title, facts), e)| item(title, facts).opens(opens(e)).draw(Mark::Quiet))
+            .collect::<Vec<_>>()
+    };
+    let why = match &context.claim.kind {
         Kind::Leaf(leaf) => {
-            vec![
-                list("Why", reasons(read, leaf, &numbers.course)),
-                list(
-                    "What else could explain it",
-                    rivals(leaf).iter().map(|r| view! { Li [words::sentence(r)] }).collect(),
-                ),
-            ]
+            let prior = item(words::prior(&leaf.prior), words::sentence(&leaf.prior.why)).draw(Mark::Quiet);
+            let steps = [pieces(&context.moved, words::exhibit), vec![prior]].concat();
+            let idle =
+                fold(format!("{} that moved nothing", context.idle.len()), pieces(&context.idle, words::exhibit));
+            let others = rivals(leaf).iter().map(|r| view! { Li [words::sentence(r)] }).collect();
+            vec![section("Why", steps, idle), list("What else could explain it", others)]
         }
         Kind::Parent(parent) => {
             let rule = match parent.rule {
@@ -89,37 +120,31 @@ fn claim(place: &Place, read: &Weighed, name: &str) -> Vec<Node<Msg>> {
             vec![list(rule, parent.parts.iter().map(|part| row(place, read, part)).collect())]
         }
     };
-    let tests = read.tests.iter().filter(|of| of.claim == name).flat_map(Of::rows).map(|test| {
-        let which = format!("Run \"{}\", in {}", test.evidence.id, test.evidence.cell);
-        item(which, words::line(test)).draw(Mark::Quiet)
-    });
-    let bears = tree.serves.iter().filter(|s| s.child == name).map(|s| row(place, read, &s.parent)).collect();
-    let borne = read
-        .by_usefulness
-        .iter()
-        .filter(|child| tree.serves.iter().any(|s| s.parent == name && s.child == **child))
-        .map(|child| row(place, read, child))
-        .collect();
-    let head =
-        vec![para("sure", words::sure(numbers.belief)), para("facts", words::standing(numbers, tree.goal.as_ref()))];
     let named = item(name, "Its name in a command").press("Copy", Msg::Copied(name.to_owned())).draw(Mark::Quiet);
+    let tests = list("What to test next", pieces(&context.open, words::open));
+    let goal = list("What it is for", purpose.into_iter().chain(rows(&up)).collect());
     let around = vec![
-        list("What to test next", tests.collect()),
-        list("It bears on", bears),
-        list("What bears on it", borne),
+        list("What bears on it", rows(&context.beneath)),
+        list("What was said of it", said(context.remarks.iter().map(|r| words::remark(r, seen)))),
         view! { Ul "pile" [named] },
     ];
-    [head, why, around].concat()
+    [head, why, vec![tests, goal], beside.collect(), around].concat()
 }
 
-/// The prior and each piece of evidence with what it did to the belief, the latest first.
-fn reasons(read: &Weighed, leaf: &Leaf, course: &[Moved]) -> Vec<Node<Msg>> {
-    let steps = course.iter().rev().map(|step| {
-        let which = format!("{}, in {}", step.evidence.id, step.evidence.cell);
-        item(words::step(step, read.tree.at), which).draw(Mark::Quiet)
-    });
-    let prior = item(words::prior(&leaf.prior), words::sentence(&leaf.prior.why)).draw(Mark::Quiet);
-    steps.chain([prior]).collect()
+/// One piece of evidence: what it did, the claim it bears on, and what the store says of it in the order it happened.
+fn evidence(place: &Place, read: &Weighed, id: &str) -> Vec<Node<Msg>> {
+    let Some(exhibit) = Exhibit::of(read, id) else {
+        return vec![para("refused", format!("This store holds no evidence {id} at this instant."))];
+    };
+    vec![
+        para("sure", words::did(&exhibit, read.tree.at)),
+        list("What it bears on", vec![row(place, read, exhibit.claim)]),
+        list("What was written", said(words::told(&exhibit, read.tree.at).into_iter())),
+    ]
+}
+
+fn said(rows: impl Iterator<Item = (String, String)>) -> Vec<Node<Msg>> {
+    rows.map(|(words, under)| item(words, under).draw(Mark::Quiet)).collect()
 }
 
 /// How the store was read, and what of it was not.
@@ -133,14 +158,23 @@ fn foot(place: &Place, read: &Weighed, left_out: usize) -> Node<Msg> {
 }
 
 /// Rows under a heading, and nothing where there are none.
-fn list(heading: &str, mut rows: Vec<Node<Msg>>) -> Node<Msg> {
+fn list(heading: &str, rows: Vec<Node<Msg>>) -> Node<Msg> {
+    section(heading, rows, viewtree::node::slot(None))
+}
+
+/// The same, with something folded under it.
+fn section(heading: &str, mut rows: Vec<Node<Msg>>, under: Node<Msg>) -> Node<Msg> {
     let rest = rows.split_off(rows.len().min(FEW));
-    let more = format!("{} more", rest.len());
-    viewtree::node::slot((!rows.is_empty()).then(|| {
-        let folded =
-            (!rest.is_empty()).then(|| view! { Details [view! { Summary [more] }, view! { Ul "pile" [rest] }] });
-        view! { Section [view! { H2 [heading] }, view! { Ul "pile" [rows] }, viewtree::node::slot(folded)] }
-    }))
+    let more = fold(format!("{} more", rest.len()), rest);
+    let body =
+        (!rows.is_empty()).then(|| view! { Section [view! { H2 [heading] }, view! { Ul "pile" [rows] }, more, under] });
+    viewtree::node::slot(body)
+}
+
+/// Rows behind their number, and nothing where there are none.
+fn fold(number: String, rows: Vec<Node<Msg>>) -> Node<Msg> {
+    let folded = view! { Details [view! { Summary [number] }, view! { Ul "pile" [rows.clone()] }] };
+    viewtree::node::slot((!rows.is_empty()).then_some(folded))
 }
 
 /// A claim in a list, linked to its page.

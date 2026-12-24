@@ -727,6 +727,15 @@ same. The steps of one claim join end to end, so a row says how far all of them 
 it stands. `dialectic moved`, `dialectic tests` and the page show these lists, and `dialectic tests CLAIM` prints every
 open test of one claim.
 
+*A node's context.* Whoever takes up a claim needs to know what it is for, what else would settle the same question,
+what is known, and why each thing was written. All of it is in the store, so we compute it (`context::Node`), and nobody
+writes a summary from memory. The way up follows two kinds of edge: a claim serves another, or another is composed of it.
+Where several ways lead to a claim that the goal names, the context follows, at each claim, the parent that carries most of the
+goal, which is the weight of the edge times the usefulness of the parent. A claim can serve one that it is composed of, so the
+search looks at each claim once. Each piece of evidence stands once: among those that moved the belief, those that did not,
+or the open tests. The runs name the registrations they test, so the context also says who has taken a test.
+`dialectic context` prints this value, and the page of a claim shows it.
+
 *What the declaration language could not express when the schema was written.* Each is written here as the smallest record
 that shows it, with what Prodrome offers for it now. The stored events keep their first forms, because an event that
 changes its fields leaves the stores written at it unreadable (rule 4 of AGENTS.md). A new event may use a newer form.

@@ -6,9 +6,13 @@ use prodrome_term::term::Term;
 
 use crate::belief::Moved;
 use crate::bounds::Interval;
-use crate::record::{Claim, Outcome, Prediction, Prior, Source};
+use crate::context::{Above, Context, Edge, Exhibit, Stands};
+use crate::record::{
+    Claim, Concern, Evidence, Forecast, Mark, Outcome, Prediction, Prior, Proposal, Remark, Rule, Scope, Source,
+    Status, Written,
+};
 use crate::rows::Of;
-use crate::scale::Likelihood;
+use crate::scale::{Likelihood, Step};
 use crate::weighed::Numbers;
 use crate::worth::OpenTest;
 
@@ -56,7 +60,7 @@ pub fn as_of(at: Instant) -> String {
     }
 }
 
-/// What came out, and what it did to the belief: "The run on 1 December came out against it: from 0.70 to 0.62."
+/// What came out, and what it did to the belief: "The run on 1 December came out against the claim: from 0.70 to 0.62."
 pub fn step(step: &Moved, seen: Instant) -> String {
     let log = step.ratio.ln();
     let (from, to) = (chance(step.from), chance(step.to));
@@ -66,11 +70,11 @@ pub fn step(step: &Moved, seen: Instant) -> String {
     } else {
         let way = if log > 0.0 { "for" } else { "against" };
         if step.from == step.to {
-            format!("came out {way} it, but counts with an earlier result and left it at {to}")
+            format!("came out {way} the claim, but counts with an earlier result and left it at {to}")
         } else if from == to {
-            format!("came out {way} it, and left it at about {to}")
+            format!("came out {way} the claim, and left it at about {to}")
         } else {
-            format!("came out {way} it: from {from} to {to}")
+            format!("came out {way} the claim: from {from} to {to}")
         }
     };
     sentence(&format!("{} {did}.", piece(step, seen)))
@@ -134,15 +138,196 @@ pub fn test(tests: &Of<OpenTest>) -> String {
     run + &others
 }
 
-/// What a test tells apart: the chance that its line holds if the claim is true, and if its rival is.
-pub fn line(test: &OpenTest) -> String {
-    let (held, rival) = test.held_if;
-    format!(
-        "Its line holds with {} if this is true, and with {} if the reason is another: {}",
-        chance(held),
-        chance(rival),
-        test.rival
-    )
+/// What a prediction said before it was read: "If the claim is true, it should hold 9 times in 10. If the reason is another
+/// (the first week was unusually mild), 2 times in 10." A rival is a sentence or a noun, so it stands in brackets.
+pub fn line(held_if_claim: f64, held_if_rival: f64, rival: &str) -> String {
+    let (held, other) = (odds(held_if_claim), odds(held_if_rival));
+    format!("If the claim is true, it should hold {held}. If the reason is another ({rival}), {other}.")
+}
+
+/// A probability of whole thousandths as a count: "9 times in 10", "85 times in 100".
+fn odds(p: f64) -> String {
+    let thousandths = (p * 1000.0).round() as u32;
+    let (count, of) = match thousandths {
+        n if n % 100 == 0 => (n / 100, "10"),
+        n if n % 10 == 0 => (n / 10, "100"),
+        n => (n, "1,000"),
+    };
+    format!("{count} {} in {of}", if count == 1 { "time" } else { "times" })
+}
+
+/// Who wrote a record, and when: "Written by lead on 10 September".
+pub fn written(record: &Written, seen: Instant) -> String {
+    format!("Written by {} on {}", record.by, day(record.at, seen))
+}
+
+/// What a piece of evidence is called: its name as a command takes it, and the cell it was measured in.
+pub fn named(evidence: &Evidence) -> String {
+    format!("{}, in {}", evidence.id, evidence.cell)
+}
+
+/// A piece of evidence in a list: what it is and did, then its kind and its day.
+pub fn exhibit(exhibit: &Exhibit<'_>, seen: Instant) -> (String, String) {
+    let name = named(exhibit.evidence);
+    match exhibit.stands {
+        Stands::Read(moved) if moved.from != moved.to => {
+            let (from, to) = (chance(moved.from), chance(moved.to));
+            let did = if from == to { format!("still {to}") } else { format!("{from} to {to}") };
+            (format!("{name}: {did}"), sentence(&piece(moved, seen)))
+        }
+        Stands::Read(_) | Stands::Open(_) | Stands::Aside => (name, did(exhibit, seen)),
+    }
+}
+
+/// What a piece of evidence did to the belief, or should do.
+pub fn did(exhibit: &Exhibit<'_>, seen: Instant) -> String {
+    match exhibit.stands {
+        Stands::Read(moved) => step(moved, seen),
+        Stands::Open(test) => awaited(test),
+        Stands::Aside => came_out(exhibit.evidence).to_owned(),
+    }
+}
+
+/// How far an open test should move the belief.
+fn awaited(test: &OpenTest) -> String {
+    match test.movement {
+        movement if hardly(movement) => "Nobody has read it yet. It should hardly move the belief.".into(),
+        movement => format!("Nobody has read it yet. It should move the belief by about {movement:.2}."),
+    }
+}
+
+/// An open test in a list: what it is and what it said, then who has taken it.
+pub fn open(exhibit: &Exhibit<'_>, seen: Instant) -> (String, String) {
+    let taken = exhibit.runs.iter().map(|(name, run)| {
+        format!(" {} launched it on {}, as {name}.", sentence(&run.written.by), day(run.written.at, seen))
+    });
+    let said = predicted(exhibit.evidence).unwrap_or_default();
+    (named(exhibit.evidence), said + &taken.collect::<String>())
+}
+
+/// What a prediction said before it was read, or none for evidence that nobody predicted.
+fn predicted(evidence: &Evidence) -> Option<String> {
+    match &evidence.source {
+        Source::Prediction(prediction) => Some(match prediction.forecast {
+            Forecast::Stated { held_if_claim, held_if_rival } => line(held_if_claim, held_if_rival, &prediction.rival),
+            Forecast::Unstated(step) => {
+                format!("It named no probabilities. {} The other reason: {}.", judged(step), prediction.rival)
+            }
+        }),
+        Source::Reading(_) | Source::Paper(..) => None,
+    }
+}
+
+/// What a ratio typed by hand says.
+fn judged(step: Step) -> String {
+    let times = |ratio: f64| format!("{ratio:.0} times");
+    match step.ratio() {
+        1.0 => "Its writer judged it as likely if the claim is true as if it is not.".into(),
+        ratio if ratio > 1.0 => {
+            format!("Its writer judged it {} as likely if the claim is true as if it is not.", times(ratio))
+        }
+        ratio => format!("Its writer judged it {} as likely if the claim is not true as if it is.", times(1.0 / ratio)),
+    }
+}
+
+fn came_out(evidence: &Evidence) -> &'static str {
+    match &evidence.source {
+        Source::Prediction(Prediction { outcome, .. }) => match outcome {
+            Outcome::Open => "Nobody has read it yet.",
+            Outcome::Held => "It held.",
+            Outcome::Failed => "It failed.",
+            Outcome::Runs { .. } => "It was read run by run.",
+            Outcome::Void => "It was withdrawn before anybody read it, so it moves nothing.",
+            Outcome::Contested => "Two outcomes were written apart, so it moves nothing.",
+        },
+        Source::Reading(_) => "An observation, which nobody predicted.",
+        Source::Paper(..) => "A paper, which nobody predicted here.",
+    }
+}
+
+/// What the store says of one piece of evidence, in the order it happened: each a sentence, and what stands under it.
+pub fn told(exhibit: &Exhibit<'_>, seen: Instant) -> Vec<(String, String)> {
+    let Exhibit { evidence, .. } = exhibit;
+    let mut rows = Vec::new();
+    match &evidence.source {
+        Source::Prediction(prediction) => {
+            rows.extend(predicted(evidence).map(|said| (said, written(&evidence.written, seen))));
+            rows.extend(exhibit.runs.iter().map(|(name, run)| {
+                let launched = format!("Launched by {} on {}, as {name}", run.written.by, day(run.written.at, seen));
+                (format!("The run: {}", run.command), launched)
+            }));
+            let came = match prediction.outcome {
+                Outcome::Runs { held, failed } => format!("It held in {held} of {} runs.", held + failed),
+                _ => came_out(evidence).to_owned(),
+            };
+            let read: Vec<String> = prediction.read.iter().map(|record| written(record, seen)).collect();
+            rows.push((came, read.join(". ")));
+        }
+        Source::Reading(step) => {
+            rows.push((format!("{} {}", came_out(evidence), judged(*step)), written(&evidence.written, seen)));
+        }
+        Source::Paper(step, scope) => {
+            let scope = match scope {
+                Scope::Same => "It studied what this claim is about.",
+                Scope::Near => "It studied something close to this claim, so it counts a step less.",
+                Scope::Far => "It studied something far from this claim, so it counts two steps less.",
+            };
+            let judged = judged(*step);
+            rows.push((format!("{} {judged} {scope}", came_out(evidence)), written(&evidence.written, seen)));
+        }
+    }
+    rows.extend(evidence.concerns.iter().map(|concern| {
+        let said = match concern {
+            Concern::Asymmetric => "The two sides of the comparison were not treated alike.",
+            Concern::Selective => "Some of the results were left out, or chosen among several.",
+        };
+        (said.to_owned(), String::new())
+    }));
+    rows.extend(exhibit.remarks.iter().map(|r| remark(r, seen)));
+    rows
+}
+
+/// What a later record says of an earlier one: the reason, and who wrote it.
+pub fn remark(remark: &Remark, seen: Instant) -> (String, String) {
+    let said = match remark.mark {
+        Mark::Tuned => "Its method had been tuned here, so it counts a step less",
+        Mark::Indirect => "It was measured on a stand-in, so it counts a step less",
+        Mark::Uninformative => "It would have held for the other reason too, so it counts for nothing",
+        Mark::Withdrawn => "It was withdrawn",
+        Mark::Most => "It speaks of most of the places it is about, not of each",
+        Mark::Closed => "It was closed",
+    };
+    let why = if remark.why.trim().is_empty() { ".".to_owned() } else { format!(": {}", remark.why) };
+    (format!("{said}{why}"), written(&remark.written, seen))
+}
+
+/// What a claim is for, in a store with a goal.
+pub fn purpose(context: &Context<'_>) -> &'static str {
+    match &context.up {
+        Some(up) if up.is_empty() => "The goal names this claim.",
+        Some(_) => "It leads to the goal by these claims.",
+        None => "Nothing written here leads from it to the goal.",
+    }
+}
+
+/// How a claim bears on the one above it, which is "it" here.
+pub fn edge(above: &Above<'_>) -> &'static str {
+    match above.edge {
+        Edge::Serves(_) => "the claim serves it",
+        Edge::Part(Rule::All) => "it holds when the claim and the others hold",
+        Edge::Part(Rule::Any) => "it holds when the claim or another holds",
+    }
+}
+
+/// What a proposal costs and where it stands.
+pub fn proposal(proposal: &Proposal) -> String {
+    let stands = match proposal.status {
+        Status::Open => "It is still to do",
+        Status::Done => "It is done",
+        Status::Dropped => "It was dropped",
+        Status::Contested => "It was closed as done and as dropped, by writers who did not see each other",
+    };
+    format!("{stands}. It costs {} hours and works with {}.", proposal.cost, chance(proposal.works))
 }
 
 /// Whether a number rounds to 0 in two decimals.
