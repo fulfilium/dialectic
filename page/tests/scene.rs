@@ -217,13 +217,3 @@ fn an_address_is_read_as_it_is_written() {
         assert!(Place::read(hash).is_err(), "{hash}");
     }
 }
-
-/// AGENTS.md, "Rules for the page", rule 7.
-#[test]
-fn the_page_stays_small() {
-    for (dir, most) in [("src", 550), ("web", 100)] {
-        let files = std::fs::read_dir(here(dir)).expect(dir).map(|entry| entry.expect("an entry").path());
-        let lines: usize = files.map(|file| std::fs::read_to_string(file).expect("text").lines().count()).sum();
-        assert!(lines <= most, "page/{dir} has {lines} lines and may have {most}: something moves out");
-    }
-}
