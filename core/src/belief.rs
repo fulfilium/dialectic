@@ -16,7 +16,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::record::{Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Outcome, Reach, Source, Tree};
+use crate::record::{Directness, Evidence, Forecast, Informativeness, Leaf, Outcome, Reach, Source};
 use crate::scale::Step;
 
 /// A likelihood ratio, P(evidence | claim) / P(evidence | rival).
@@ -274,10 +274,10 @@ pub fn here(leaf: &Leaf, evidence: &[Evidence]) -> f64 {
 }
 
 /// One piece of evidence, and the belief in its claim before and after it is read.
-#[derive(Clone, Copy, Debug)]
-pub struct Moved<'a> {
+#[derive(Clone, Debug)]
+pub struct Moved {
     /// The evidence.
-    pub evidence: &'a Evidence,
+    pub evidence: Evidence,
     /// Its ratio.
     pub ratio: Ratio,
     /// The belief before it.
@@ -288,7 +288,7 @@ pub struct Moved<'a> {
 
 /// How the belief in a claim came about: its evidence in the order of its dates, with the belief after each piece, under
 /// the lineages, pools and marks that this reading holds. An open or withdrawn test is no step of it.
-pub fn course(leaf: &Leaf) -> Vec<Moved<'_>> {
+pub fn course(leaf: &Leaf) -> Vec<Moved> {
     let mut read: Vec<(&Evidence, Ratio)> = leaf.evidence.iter().filter_map(|e| Some((e, ratio(e)?))).collect();
     read.sort_by(|(a, _), (b, _)| a.at.cmp(&b.at).then_with(|| a.id.cmp(&b.id)));
     let mut so_far = Leaf { evidence: Vec::new(), ..leaf.clone() };
@@ -297,23 +297,9 @@ pub fn course(leaf: &Leaf) -> Vec<Moved<'_>> {
         .map(|(evidence, ratio)| {
             so_far.evidence.push(evidence.clone());
             let from = std::mem::replace(&mut to, held(&so_far));
-            Moved { evidence, ratio, from, to }
+            Moved { evidence: evidence.clone(), ratio, from, to }
         })
         .collect()
-}
-
-/// What moved a belief of a tree, the latest first, each with the name of its claim. Evidence that moved none, such as a second
-/// result in one pool, is left out.
-pub fn latest(tree: &Tree) -> Vec<(&str, Moved<'_>)> {
-    let mut steps: Vec<(&str, Moved<'_>)> = Vec::new();
-    for (name, claim) in &tree.claims {
-        if let Kind::Leaf(leaf) = &claim.kind {
-            steps
-                .extend(course(leaf).into_iter().filter(|step| step.from != step.to).map(|step| (name.as_str(), step)));
-        }
-    }
-    steps.sort_by(|(_, a), (_, b)| (b.evidence.at, &b.evidence.id).cmp(&(a.evidence.at, &a.evidence.id)));
-    steps
 }
 
 /// The rival explanations that the predictions on a claim name, each once.

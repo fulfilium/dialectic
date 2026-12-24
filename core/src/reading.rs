@@ -369,8 +369,8 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
     check_proposals(&proposals, &claims)?;
     let tree =
         Tree { at: at.or(latest).unwrap_or(Instant::MIN), claims, delivers, lineages, pools, goal, serves, proposals };
-    let known = beliefs(&tree, &BTreeMap::new());
-    if let Some(name) = tree.delivers.keys().find(|name| known[*name].point.is_none()) {
+    let known = beliefs(&tree);
+    if let Some(name) = tree.delivers.keys().find(|name| known[name.as_str()].point.is_none()) {
         return fail(format!(
             "{name}: the goal names it, but its belief is only an interval; mark its parts' correlation"
         ));

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use dialectic::belief::{
     belief, course, generality, held, here, moved, movement, next, pool_log_ratios, ratio, tested_log_ratios,
 };
-use dialectic::bounds::{Interval, beliefs, frechet, next_cells, point};
+use dialectic::bounds::{Interval, frechet, point};
 use dialectic::grade::grade;
 use dialectic::record::{
     Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Outcome, Prediction, Prior, Reach, Rule,
@@ -16,11 +16,15 @@ use dialectic::scale::{LABELS, Likelihood, Step};
 use dialectic::schema::{On, Record, Verdict, event};
 use dialectic::score::scored;
 use dialectic::store::{self, Trust};
-use dialectic::worth::{expected, goal, price, usefulness, value};
-use dialectic::{Error, plan, reading};
+use dialectic::worth::{goal, price, value};
+use dialectic::{Error, Weighed, plan, reading};
 use prodrome_data::event::{Actor, canonical_envelope};
 use prodrome_declared::{Declaration, Form};
 use prodrome_fpl::fpl::{Instant, mk_ref, parse_iso};
+
+mod generated;
+
+use generated::Xorshift;
 
 const PRIOR: f64 = 0.3;
 
@@ -144,18 +148,6 @@ fn a_ratio_of_one_moves_nothing() {
                 );
             }
         }
-    }
-}
-
-/// A small generator of numbers in [0, 1), so that the law below needs no dependency.
-struct Xorshift(u64);
-
-impl Xorshift {
-    fn next(&mut self) -> f64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        (self.0 >> 11) as f64 / (1u64 << 53) as f64
     }
 }
 
@@ -642,7 +634,8 @@ fn a_parent_generalizes_no_further_than_its_parts() {
         None,
     )
     .expect("a tree");
-    let (believed, next) = (beliefs(&tree, &BTreeMap::new())["some"], next_cells(&tree)["some"]);
+    let some = &Weighed::of(tree.clone()).claims["some"];
+    let (believed, next) = (some.belief, some.next);
     assert_eq!(believed.point, Some(leaf_belief(&tree)), "the parent's belief is its one part's");
     let general = generality(warm(&tree).prior.p, &warm(&tree).evidence).mean();
     assert_eq!(next, Interval::exact(general), "the parent's next cell is its one part's");
@@ -1134,12 +1127,13 @@ fn a_most_mark_reads_the_pools_as_draws() {
     let dag = written("most", &records);
     let without = read(&written("most", &base()), None).expect("a tree");
     let with = read(&dag, None).expect("a tree");
-    let known = |tree: &Tree| beliefs(tree, &BTreeMap::new())["warm"].point.expect("a leaf has a point");
+    let numbers = |tree: &Tree| Weighed::of(tree.clone()).claims["warm"].clone();
+    let known = |tree: &Tree| numbers(tree).belief.point.expect("a leaf has a point");
     assert_eq!((warm(&without).reach, warm(&with).reach), (Reach::Tested, Reach::Most));
     assert_eq!(known(&without), leaf_belief(&without), "an unmarked claim adds its log ratios");
     assert_eq!(known(&with), held(warm(&with)));
     assert!(known(&with) < known(&without) - 0.1, "{} against {}", known(&with), known(&without));
-    assert_eq!(next_cells(&with)["warm"].point, Some(next(warm(&with))), "the next cell is the expected share");
+    assert_eq!(numbers(&with).next.point, Some(next(warm(&with))), "the next cell is the expected share");
     assert_eq!(tested_log_ratios(&warm(&with).evidence), tested_log_ratios(&warm(&without).evidence), "the pools");
     assert_eq!(grade(warm(&with)), grade(warm(&without)), "the rating");
     assert_eq!(known(&read(&dag, Some("2026-09-02T12:00:00")).expect("a tree")), known(&without), "before the mark");
@@ -1326,21 +1320,19 @@ fn goal_store(label: &str, edges: Vec<Record>, rest: Vec<(&'static str, Record)>
 /// 0. A child's pull through one parent is at most the parent's usefulness, and a chain pulls less at each step.
 #[test]
 fn serving_moves_usefulness_and_nothing_else() {
-    let apart = read(&goal_store("apart", vec![], vec![]), None).expect("a tree");
-    let read_value = |t: &Tree| value(t.goal.as_ref().expect("a goal"), &expected(t, &BTreeMap::new()), t.at);
+    let weighed = |label, edges| Weighed::of(read(&goal_store(label, edges, vec![]), None).expect("a tree"));
+    let usefulness = |read: &Weighed, name: &str| read.claims[name].usefulness;
+    let beliefs = |read: &Weighed| read.claims.values().map(|n| n.belief).collect::<Vec<_>>();
+    let apart = weighed("apart", vec![]);
     for name in ["side", "leaf", "other"] {
         assert_eq!(usefulness(&apart, name), 0.0, "{name} serves nothing and the goal does not reach it");
     }
     for weight in [100, 500, 1000] {
         let edges = vec![serving("side", "top", weight), serving("leaf", "side", weight)];
-        let served = read(&goal_store("served", edges, vec![]), None).expect("a tree");
+        let served = weighed("served", edges);
         let w = weight as f64 / 1000.0;
-        assert_eq!(read_value(&served), read_value(&apart), "weight {weight}: serving moved the goal");
-        assert_eq!(
-            beliefs(&served, &BTreeMap::new()),
-            beliefs(&apart, &BTreeMap::new()),
-            "weight {weight}: a belief moved"
-        );
+        assert_eq!(served.goal, apart.goal, "weight {weight}: serving moved the goal");
+        assert_eq!(beliefs(&served), beliefs(&apart), "weight {weight}: a belief moved");
         for name in ["top", "other"] {
             assert_eq!(
                 usefulness(&served, name),
@@ -1400,10 +1392,10 @@ fn an_index_is_at_least_the_proposals_own_ratio_and_a_useless_one_is_worth_nothi
     let mut records = vec![("far", delivering(500, 1000))];
     records.extend(proposals);
     let dag = goal_store("plan", vec![serving("side", "top", 500)], records);
-    let tree = read(&dag, None).expect("a tree");
+    let read = Weighed::of(read(&dag, None).expect("a tree"));
     for discount in [0.5, 0.9, 0.99, 1.0] {
-        for ranked in plan::plan(&tree, discount) {
-            let own = ranked.worth.value / tree.proposals[ranked.name].cost;
+        for ranked in plan::plan(&read, discount) {
+            let own = ranked.worth.value / read.tree.proposals[ranked.name].cost;
             assert!(
                 ranked.index >= own - 1e-12,
                 "{} at {discount}: index {} below its own {own}",
@@ -1445,16 +1437,66 @@ fn an_adopted_method_is_worth_its_usefulness_times_the_chance_it_works_and_shows
         proposal("adopt-leaf", "leaf", true),
     ];
     let dag = goal_store("adopt", vec![serving("side", "top", 500), serving("leaf", "top", 500)], records);
-    let tree = read(&dag, None).expect("a tree");
+    let read = Weighed::of(read(&dag, None).expect("a tree"));
+    let worth = |name: &str| plan::worth(&read, &read.tree.proposals[name]);
     for (name, claim, prior) in [("adopt-side", "side", 0.5), ("adopt-leaf", "leaf", 0.4)] {
-        let w = plan::worth(&tree, &tree.proposals[name]);
-        let u = usefulness(&tree, claim);
+        let w = worth(name);
+        let u = read.claims[claim].usefulness;
         assert!((w.adoption - u * prior * 0.75).abs() < 1e-12, "{name}: {} against {}", w.adoption, u * prior * 0.75);
         assert!(w.information == 0.0 && w.progress == 0.0 && (0.0..=u).contains(&w.adoption), "{name}: {w:?}");
     }
-    let read_side = plan::worth(&tree, &tree.proposals["read-side"]);
+    let read_side = worth("read-side");
     assert!(read_side.adoption == 0.0 && read_side.information > 0.0, "a plain test informs and adopts nothing");
-    let side = plan::worth(&tree, &tree.proposals["adopt-side"]).adoption;
-    let leaf = plan::worth(&tree, &tree.proposals["adopt-leaf"]).adoption;
+    let side = worth("adopt-side").adoption;
+    let leaf = worth("adopt-leaf").adoption;
     assert!(side > leaf, "at equal usefulness the likelier method is worth more to adopt: {side} against {leaf}");
+}
+
+/// The numbers and orders of a reading are the ones their definitions give, over a store of the size a project reaches:
+/// a claim's usefulness is the goal with the claim held at 1 less the goal with it at 0, plus the weighted usefulness of
+/// what it serves, at most 1 (docs/design.typ, "Goal edges"). Here each is found afresh from the tree, for one claim at a
+/// time, as the definition says it and as no view may.
+#[test]
+fn a_reading_holds_the_numbers_their_definitions_give() {
+    fn point_of(tree: &Tree, name: &str, fixed: (&str, f64)) -> f64 {
+        match &tree.claims[name].kind {
+            _ if fixed.0 == name => fixed.1,
+            Kind::Leaf(leaf) => held(leaf),
+            Kind::Parent(parent) => {
+                let parts: Vec<f64> = parent.parts.iter().map(|part| point_of(tree, part, fixed)).collect();
+                point(parent.rule, parent.correlation, &parts).expect("every parent of the generated store is marked")
+            }
+        }
+    }
+    fn usefulness(tree: &Tree, name: &str) -> f64 {
+        let goal_at = |p: f64| {
+            let delivered =
+                tree.delivers.iter().map(|(named, d)| (named.clone(), point_of(tree, named, (name, p)) * d)).collect();
+            value(tree.goal.as_ref().expect("a goal"), &delivered, tree.at)
+        };
+        let served = tree.serves.iter().filter(|s| s.child == name).map(|s| s.weight * usefulness(tree, &s.parent));
+        (goal_at(1.0) - goal_at(0.0) + served.sum::<f64>()).clamp(0.0, 1.0)
+    }
+    let (dir, _) = scratch("generated");
+    let dag = generated::write(&dir.join("store")).expect("a store").dag().expect("its history");
+    assert_eq!(dag.held().count(), generated::OBJECTS);
+    let read = Weighed::of(read(&dag, None).expect("a tree"));
+    assert_eq!(read.claims.len(), generated::CLAIMS);
+    for (name, numbers) in &read.claims {
+        let expected = usefulness(&read.tree, name);
+        assert!((numbers.usefulness - expected).abs() < 1e-12, "{name}: {}, not {expected}", numbers.usefulness);
+        assert_eq!(numbers.belief.point, Some(point_of(&read.tree, name, ("", 0.0))), "{name}");
+    }
+    let useful = |name: &String| read.claims[name].usefulness;
+    assert!(
+        read.by_usefulness.is_sorted_by(|a, b| (useful(b), a) <= (useful(a), b)),
+        "the most useful first, then by name"
+    );
+    assert_eq!(read.by_usefulness.len(), read.claims.len());
+    assert!(
+        read.latest.is_sorted_by_key(|(_, m)| std::cmp::Reverse((m.evidence.at, &m.evidence.id))),
+        "the latest first"
+    );
+    assert!(read.tests.is_sorted_by(|a, b| a.price <= b.price), "the most urgent first");
+    let _ = std::fs::remove_dir_all(&dir);
 }

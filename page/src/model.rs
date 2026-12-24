@@ -1,9 +1,6 @@
 //! What the page holds: its address, and the store that the address names, as far as it is read.
 
-use std::collections::BTreeMap;
-
-use dialectic::Tree;
-use dialectic::bounds::{Interval, beliefs, next_cells};
+use dialectic::Weighed;
 use dialectic::store::{History, Trust, history};
 use prodrome_data::event::{Actor, Hash};
 use prosopon_store::address::{Address, Served, Stores};
@@ -31,19 +28,8 @@ pub enum Load {
     Reading(Box<Reading>),
     /// It cannot be read, in words.
     Failed(String),
-    /// It is read: its history, how many objects were left out, and the tree it reads as.
-    Held(Box<History>, usize, Result<Box<Shown>, String>),
-}
-
-/// A reading of the store, with the beliefs that every view takes from it.
-#[derive(Clone)]
-pub struct Shown {
-    /// The tree.
-    pub tree: Tree,
-    /// Each claim's belief.
-    pub beliefs: BTreeMap<String, Interval>,
-    /// Each claim's belief that it holds in the next cell.
-    pub next: BTreeMap<String, Interval>,
+    /// It is read: its history, how many objects were left out, and what it says.
+    Held(Box<History>, usize, Result<Box<Weighed>, String>),
 }
 
 impl Model {
@@ -95,19 +81,17 @@ impl Model {
     }
 
     fn reread(&mut self) {
-        if let (Load::Held(history, _, shown), Ok(place)) = (&mut self.load, &self.place) {
-            *shown = Shown::read(history, &place.reader).map(Box::new);
+        if let (Load::Held(history, _, read), Ok(place)) = (&mut self.load, &self.place) {
+            *read = weighed(history, &place.reader).map(Box::new);
         }
     }
 }
 
-impl Shown {
-    fn read(history: &History, reader: &Reader) -> Result<Shown, String> {
-        let untrusted = reader.without.iter().map(|a| Actor::new(a.clone()).map_err(|e| e.to_string()));
-        let trust = Trust::except(untrusted.collect::<Result<Vec<_>, _>>()?);
-        let tree = dialectic::reading::tree(history, reader.at, &trust).map_err(|e| e.0)?;
-        Ok(Shown { beliefs: beliefs(&tree, &BTreeMap::new()), next: next_cells(&tree), tree })
-    }
+/// The history as `reader` reads it.
+fn weighed(history: &History, reader: &Reader) -> Result<Weighed, String> {
+    let untrusted = reader.without.iter().map(|a| Actor::new(a.clone()).map_err(|e| e.to_string()));
+    let trust = Trust::except(untrusted.collect::<Result<Vec<_>, _>>()?);
+    dialectic::reading::tree(history, reader.at, &trust).map(Weighed::of).map_err(|e| e.0)
 }
 
 /// Asks for the store at `address`, or for the one beside the page.

@@ -1,0 +1,84 @@
+//! What one reading of a store says of its claims, its open tests and its goal: their numbers and orders, as one value
+//! (docs/design.typ, "One reading is one value").
+//!
+//! A tree is a function of the store, the instant and the writers trusted (`reading::tree`), and `Weighed::of` is a
+//! function of the tree. A view looks a number up here and computes none. Nothing invalidates the value, because a
+//! reading at another instant, under another trust or of a store that has grown is another value.
+
+use std::collections::BTreeMap;
+
+use prodrome_term::term::Term;
+
+use crate::belief::{Moved, course};
+use crate::bounds::{Interval, beliefs, next_cells};
+use crate::grade::confidence;
+use crate::record::{Kind, Tree};
+use crate::scale::Confidence;
+use crate::worth::{OpenTest, goal_value, open_tests, usefulness};
+
+/// A tree with its numbers and its orders. Only `Weighed::of` makes one.
+#[derive(Clone, Debug)]
+pub struct Weighed {
+    /// What was read.
+    pub tree: Tree,
+    /// The numbers of every claim of the tree, by name.
+    pub claims: BTreeMap<String, Numbers>,
+    /// The claims' names, the most useful first and those equally useful by name.
+    pub by_usefulness: Vec<String>,
+    /// What moved a belief, the latest first, each with the name of its claim. Evidence that moved none, such as a
+    /// second result in one pool, is left out.
+    pub latest: Vec<(String, Moved)>,
+    /// The open tests, the most urgent first.
+    pub tests: Vec<OpenTest>,
+    /// The goal with its value at the claims' expected deliveries, if one is written.
+    pub goal: Option<(Term, f64)>,
+}
+
+/// The numbers of one claim.
+#[derive(Clone, Debug)]
+pub struct Numbers {
+    /// The probability that it holds where it was tested.
+    pub belief: Interval,
+    /// The probability that it holds in the next cell of its scope.
+    pub next: Interval,
+    /// How much evidence, and how good, stands behind the belief.
+    pub confidence: Confidence,
+    /// How much its holding adds to the goal, directly and through the claims it serves.
+    pub usefulness: f64,
+    /// How the belief came about (`belief::course`). A claim composed of others has no step of its own.
+    pub course: Vec<Moved>,
+}
+
+impl Weighed {
+    /// The numbers and orders of `tree`.
+    pub fn of(tree: Tree) -> Weighed {
+        let (known, next) = (beliefs(&tree), next_cells(&tree));
+        let useful = usefulness(&tree, &known);
+        let claims: BTreeMap<String, Numbers> = tree
+            .claims
+            .iter()
+            .map(|(name, claim)| {
+                let numbers = Numbers {
+                    belief: known[name.as_str()],
+                    next: next[name.as_str()],
+                    confidence: confidence(&tree, name),
+                    usefulness: useful[name.as_str()],
+                    course: match &claim.kind {
+                        Kind::Leaf(leaf) => course(leaf),
+                        Kind::Parent(_) => Vec::new(),
+                    },
+                };
+                (name.clone(), numbers)
+            })
+            .collect();
+        let mut by_usefulness: Vec<String> = claims.keys().cloned().collect();
+        by_usefulness.sort_by(|a, b| claims[b].usefulness.total_cmp(&claims[a].usefulness));
+        let steps = claims.iter().flat_map(|(name, n)| n.course.iter().map(move |step| (name, step)));
+        let mut latest: Vec<(String, Moved)> =
+            steps.filter(|(_, step)| step.from != step.to).map(|(name, step)| (name.clone(), step.clone())).collect();
+        latest.sort_by(|(_, a), (_, b)| (b.evidence.at, &b.evidence.id).cmp(&(a.evidence.at, &a.evidence.id)));
+        let tests = open_tests(&tree, &useful);
+        let goal = tree.goal.as_ref().map(|goal| (goal.clone(), goal_value(&tree, goal, &known, None)));
+        Weighed { claims, by_usefulness, latest, tests, goal, tree }
+    }
+}

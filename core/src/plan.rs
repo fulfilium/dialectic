@@ -14,8 +14,8 @@
 use std::collections::BTreeMap;
 
 use crate::belief::{held, moved};
-use crate::record::{Kind, Leaf, Proposal, Status, Tree};
-use crate::worth::usefulness;
+use crate::record::{Kind, Leaf, Proposal, Status};
+use crate::weighed::Weighed;
 
 /// The discount per hour of cost.
 pub const DISCOUNT: f64 = 0.99;
@@ -34,9 +34,10 @@ pub struct Worth {
 }
 
 /// The worth of `proposal`.
-pub fn worth(tree: &Tree, proposal: &Proposal) -> Worth {
+pub fn worth(read: &Weighed, proposal: &Proposal) -> Worth {
+    let usefulness = |claim: &str| read.claims[claim].usefulness;
     let leaf = |claim: &str| {
-        let Kind::Leaf(leaf) = &tree.claims[claim].kind else {
+        let Kind::Leaf(leaf) = &read.tree.claims[claim].kind else {
             unreachable!("the reading checked that a proposal tests only claims tested directly")
         };
         leaf
@@ -47,12 +48,12 @@ pub fn worth(tree: &Tree, proposal: &Proposal) -> Worth {
             .tests
             .iter()
             .filter(|test| test.adopt == adopt)
-            .map(|test| usefulness(tree, &test.claim) * of(leaf(&test.claim), test.held_if_claim, test.held_if_rival))
+            .map(|test| usefulness(&test.claim) * of(leaf(&test.claim), test.held_if_claim, test.held_if_rival))
             .fold(0.0, |total, x| total + x)
     };
     let information = sum(false, &|l, h, r| moved(l, h, r, 0));
     let adoption = sum(true, &|l, h, _| held(l) * h);
-    let progress = proposal.lifts.iter().map(|(claim, lift)| usefulness(tree, claim) * lift).fold(0.0, |t, x| t + x);
+    let progress = proposal.lifts.iter().map(|(claim, lift)| usefulness(claim) * lift).fold(0.0, |t, x| t + x);
     Worth { information, adoption, progress, value: proposal.works * (information + adoption + progress) }
 }
 
@@ -73,11 +74,12 @@ pub struct Ranked<'a> {
 
 /// The open proposals ranked: those that can start by index, greatest first, then those that wait on others. A waiting
 /// proposal's index counts its chain as if its requirements were done.
-pub fn plan(tree: &Tree, discount: f64) -> Vec<Ranked<'_>> {
+pub fn plan(read: &Weighed, discount: f64) -> Vec<Ranked<'_>> {
+    let proposals = &read.tree.proposals;
     let open: BTreeMap<&str, &Proposal> =
-        tree.proposals.iter().filter(|(_, p)| p.status == Status::Open).map(|(n, p)| (n.as_str(), p)).collect();
-    let worths: BTreeMap<&str, Worth> = open.iter().map(|(n, p)| (*n, worth(tree, p))).collect();
-    let done = |name: &str| tree.proposals[name].status == Status::Done;
+        proposals.iter().filter(|(_, p)| p.status == Status::Open).map(|(n, p)| (n.as_str(), p)).collect();
+    let worths: BTreeMap<&str, Worth> = open.iter().map(|(n, p)| (*n, worth(read, p))).collect();
+    let done = |name: &str| proposals[name].status == Status::Done;
     let mut ranked: Vec<Ranked> = open
         .iter()
         .map(|(name, proposal)| {

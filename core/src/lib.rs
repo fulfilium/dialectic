@@ -9,6 +9,7 @@
 //!   claim's belief is the Fréchet interval over its parts, with a point only where correlations are marked (`bounds`).
 //!   It is computed in each reading, never stored.
 //! - Confidence is GRADE's rating, computed from the record and reported in the IPCC's words (`grade`, `scale`).
+//! - The numbers and orders of one reading are one value (`weighed`), which a view looks them up in.
 //! - Usefulness and price are Prodrome terms in FPL, read by Prodrome's evaluator (`worth`).
 //! - Proposals, the actions not yet taken, are ranked by the value they add to the goal per hour of cost (`plan`).
 //! - Forecasts implied by registered predictions are scored by Brier's rule against the base rate (`score`).
@@ -53,9 +54,11 @@ pub mod scale;
 pub mod schema;
 pub mod score;
 pub mod store;
+pub mod weighed;
 pub mod worth;
 
 /// Prints a term in Prodrome's grammar, as a store holds it.
 pub use prodrome_fpl::fpl::print_term;
 pub use reading::Error;
 pub use record::{Claim, Evidence, Kind, Leaf, Tree};
+pub use weighed::Weighed;

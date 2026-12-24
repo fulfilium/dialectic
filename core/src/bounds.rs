@@ -56,45 +56,52 @@ pub fn point(rule: Rule, correlation: Correlation, points: &[f64]) -> Option<f64
     }
 }
 
-/// Every claim's belief, with the claims in `fixed` held at the given probability instead of their own.
-pub fn beliefs(tree: &Tree, fixed: &BTreeMap<&str, f64>) -> BTreeMap<String, Interval> {
-    composed(tree, fixed, held)
+/// Every claim's belief.
+pub(crate) fn beliefs(tree: &Tree) -> BTreeMap<&str, Interval> {
+    composed(tree, tree.claims.keys(), None, |_, leaf| Interval::exact(held(leaf)))
 }
 
 /// Every claim's belief that it holds in the next cell of its scope: a claim tested directly reads the mean of its
 /// Beta over pools, or the expected share where it speaks of most of its scope (`belief::next`), and a parent composes its parts' next cells as it composes their beliefs.
-pub fn next_cells(tree: &Tree) -> BTreeMap<String, Interval> {
-    composed(tree, &BTreeMap::new(), next)
+pub(crate) fn next_cells(tree: &Tree) -> BTreeMap<&str, Interval> {
+    composed(tree, tree.claims.keys(), None, |_, leaf| Interval::exact(next(leaf)))
 }
 
-fn composed(tree: &Tree, fixed: &BTreeMap<&str, f64>, leaf: fn(&Leaf) -> f64) -> BTreeMap<String, Interval> {
+/// The interval of each of `roots` and of every claim that it is composed of, from the interval of each claim tested
+/// directly, with the claim that `fixed` names, if any, held at the given probability instead of its own.
+pub(crate) fn composed<'a>(
+    tree: &'a Tree,
+    roots: impl IntoIterator<Item = &'a String>,
+    fixed: Option<(&str, f64)>,
+    leaf: impl Fn(&str, &Leaf) -> Interval,
+) -> BTreeMap<&'a str, Interval> {
     let mut known = BTreeMap::new();
-    for name in tree.claims.keys() {
-        visit(tree, fixed, leaf, name, &mut known);
+    for name in roots {
+        visit(tree, fixed, &leaf, name, &mut known);
     }
     known
 }
 
-fn visit(
-    tree: &Tree,
-    fixed: &BTreeMap<&str, f64>,
-    leaf: fn(&Leaf) -> f64,
-    name: &str,
-    known: &mut BTreeMap<String, Interval>,
+fn visit<'a>(
+    tree: &'a Tree,
+    fixed: Option<(&str, f64)>,
+    leaf: &impl Fn(&str, &Leaf) -> Interval,
+    name: &'a str,
+    known: &mut BTreeMap<&'a str, Interval>,
 ) -> Interval {
     if let Some(i) = known.get(name) {
         return *i;
     }
-    let interval = match (fixed.get(name), &tree.claims[name].kind) {
-        (Some(p), _) => Interval::exact(*p),
-        (None, Kind::Leaf(l)) => Interval::exact(leaf(l)),
-        (None, Kind::Parent(parent)) => {
+    let interval = match (fixed, &tree.claims[name].kind) {
+        (Some((held, p)), _) if held == name => Interval::exact(p),
+        (_, Kind::Leaf(l)) => leaf(name, l),
+        (_, Kind::Parent(parent)) => {
             let parts: Vec<Interval> = parent.parts.iter().map(|p| visit(tree, fixed, leaf, p, known)).collect();
             let (low, high) = frechet(parent.rule, &parts);
             let points: Option<Vec<f64>> = parts.iter().map(|i| i.point).collect();
             Interval { low, high, point: points.and_then(|ps| point(parent.rule, parent.correlation, &ps)) }
         }
     };
-    known.insert(name.to_owned(), interval);
+    known.insert(name, interval);
     interval
 }

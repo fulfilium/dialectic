@@ -17,8 +17,8 @@ use prodrome_fpl::fpl::{
 use prodrome_term::term::Term;
 
 use crate::belief::moved;
-use crate::bounds::beliefs;
-use crate::record::{Evidence, Forecast, Informativeness, Kind, Outcome, Prediction, Rule, Source, Tree};
+use crate::bounds::{Interval, composed};
+use crate::record::{Evidence, Forecast, Informativeness, Kind, Outcome, Rule, Serve, Source, Tree};
 
 /// The complement 1 - x of a term, as Prodrome's `Gate(x, Flat(0))`.
 pub fn not(term: Term) -> Result<Term, FplError> {
@@ -57,33 +57,65 @@ pub fn value(term: &Term, deliveries: &BTreeMap<String, f64>, at: Instant) -> f6
     read.expect("a term of constants has a value")
 }
 
-/// Each claim the goal names, with its expected delivery: the claims in `fixed` held at the given belief.
-pub fn expected(tree: &Tree, fixed: &BTreeMap<&str, f64>) -> BTreeMap<String, f64> {
-    let known = beliefs(tree, fixed);
-    tree.delivers
+/// The value of the goal at the claims' beliefs, with the claim that `fixed` names, if any, held at the given
+/// probability instead of its own. `known` answers for the claims tested directly; the belief in a claim composed of
+/// others is composed again, because one of its parts may be the fixed one.
+pub(crate) fn goal_value(
+    tree: &Tree,
+    goal: &Term,
+    known: &BTreeMap<&str, Interval>,
+    fixed: Option<(&str, f64)>,
+) -> f64 {
+    let reached = composed(tree, tree.delivers.keys(), fixed, |name, _| known[name]);
+    let expected = tree.delivers.iter().map(|(name, delivers)| {
+        let belief = reached[name.as_str()].point;
+        (
+            name.clone(),
+            belief.expect("the reading checked that the goal names only claims with a point belief") * delivers,
+        )
+    });
+    value(goal, &expected.collect(), tree.at)
+}
+
+/// Every claim's usefulness: what its holding adds to the goal directly, plus, for each goal edge that it serves, the
+/// edge's weight times the usefulness of the claim served, at most 1. What its holding adds is the goal with it held at
+/// 1, less the goal with it at 0, every claim it does not decide at its own belief; that is 0 for a claim that the goal
+/// does not name and that no claim it names is composed of. A goal edge changes no delivery, belief or value of the
+/// goal; it says only that the child is relevant to the parent. The edges are acyclic (`reading::tree`).
+pub(crate) fn usefulness<'a>(tree: &'a Tree, known: &BTreeMap<&str, Interval>) -> BTreeMap<&'a str, f64> {
+    let direct: BTreeMap<&str, f64> = tree
+        .goal
         .iter()
-        .map(|(name, d)| {
-            let p = known[name].point.expect("the reading checked that the goal names only claims with a point belief");
-            (name.clone(), p * d)
+        .flat_map(|goal| {
+            let reached = composed(tree, tree.delivers.keys(), None, |name, _| known[name]);
+            let at = |name, p| goal_value(tree, goal, known, Some((name, p)));
+            reached.into_keys().map(move |name| (name, at(name, 1.0) - at(name, 0.0)))
         })
-        .collect()
-}
-
-/// How much a claim's holding adds to the goal, every claim it does not decide at its own belief. Zero for a claim
-/// the goal does not reach, and in a tree with no goal.
-fn direct(tree: &Tree, name: &str) -> f64 {
-    let Some(goal) = &tree.goal else { return 0.0 };
-    let at = |p: f64| value(goal, &expected(tree, &BTreeMap::from([(name, p)])), tree.at);
-    at(1.0) - at(0.0)
-}
-
-/// A claim's usefulness: what its holding adds to the goal directly, plus, for each goal edge that it serves, the
-/// edge's weight times the usefulness of the claim served, at most 1. A goal edge changes no delivery, belief or
-/// value of the goal; it says only that the child is relevant to the parent. The edges are acyclic (`reading::tree`).
-pub fn usefulness(tree: &Tree, name: &str) -> f64 {
-    let pulled: f64 =
-        tree.serves.iter().filter(|s| s.child == name).map(|s| s.weight * usefulness(tree, &s.parent)).sum();
-    (direct(tree, name) + pulled).clamp(0.0, 1.0)
+        .collect();
+    let mut serves: BTreeMap<&str, Vec<&Serve>> = BTreeMap::new();
+    for edge in &tree.serves {
+        serves.entry(&edge.child).or_default().push(edge);
+    }
+    fn visit<'a>(
+        direct: &BTreeMap<&str, f64>,
+        serves: &BTreeMap<&str, Vec<&'a Serve>>,
+        name: &'a str,
+        useful: &mut BTreeMap<&'a str, f64>,
+    ) -> f64 {
+        if let Some(u) = useful.get(name) {
+            return *u;
+        }
+        let edges = serves.get(name).into_iter().flatten();
+        let pulled: f64 = edges.map(|s| s.weight * visit(direct, serves, &s.parent, useful)).sum();
+        let u = (direct.get(name).unwrap_or(&0.0) + pulled).clamp(0.0, 1.0);
+        useful.insert(name, u);
+        u
+    }
+    let mut useful = BTreeMap::new();
+    for name in tree.claims.keys() {
+        visit(&direct, &serves, name, &mut useful);
+    }
+    useful
 }
 
 /// The price at `at` of a test: `1 - u m`, written as the term `Not(Importance(2, Conj([u, m], 0)))`, since the
@@ -96,22 +128,15 @@ pub fn price(usefulness: f64, movement: f64, at: Instant) -> f64 {
     value(&term().expect("a usefulness and a movement are in [0, 1]"), &BTreeMap::new(), at)
 }
 
-/// The claims with their usefulness, the most useful first and those equally useful by name.
-pub fn by_usefulness(tree: &Tree) -> Vec<(&str, f64)> {
-    let mut all: Vec<(&str, f64)> = tree.claims.keys().map(|name| (name.as_str(), usefulness(tree, name))).collect();
-    all.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(b.0)));
-    all
-}
-
 /// A registered prediction that nobody has read, with what reading it is worth.
 #[derive(Clone, Debug)]
-pub struct OpenTest<'a> {
+pub struct OpenTest {
     /// The claim it tests.
-    pub claim: &'a str,
+    pub claim: String,
     /// Its record.
-    pub evidence: &'a Evidence,
-    /// What was registered.
-    pub prediction: &'a Prediction,
+    pub evidence: Evidence,
+    /// The rival it was registered against.
+    pub rival: String,
     /// P(held | claim) and P(held | rival).
     pub held_if: (f64, f64),
     /// The usefulness of its claim.
@@ -123,11 +148,11 @@ pub struct OpenTest<'a> {
 }
 
 /// The open tests, the most urgent first. A test whose rival would meet its line too moves nothing.
-pub fn open_tests(tree: &Tree) -> Vec<OpenTest<'_>> {
+pub(crate) fn open_tests(tree: &Tree, usefulness: &BTreeMap<&str, f64>) -> Vec<OpenTest> {
     let mut all = Vec::new();
     for (claim, c) in &tree.claims {
         let Kind::Leaf(leaf) = &c.kind else { continue };
-        let useful = usefulness(tree, claim);
+        let usefulness = usefulness[claim.as_str()];
         for evidence in &leaf.evidence {
             let Source::Prediction(prediction) = &evidence.source else { continue };
             let (Outcome::Open, Forecast::Stated { held_if_claim, held_if_rival }) =
@@ -140,13 +165,13 @@ pub fn open_tests(tree: &Tree) -> Vec<OpenTest<'_>> {
                 Informativeness::Uninformative => 0.0,
             };
             all.push(OpenTest {
-                claim,
-                evidence,
-                prediction,
+                claim: claim.clone(),
+                evidence: evidence.clone(),
+                rival: prediction.rival.clone(),
                 held_if: (held_if_claim, held_if_rival),
-                usefulness: useful,
+                usefulness,
                 movement,
-                price: price(useful, movement, tree.at),
+                price: price(usefulness, movement, tree.at),
             });
         }
     }
