@@ -139,4 +139,4 @@ tests (the worked example among them), the format and lint checks, and compiles 
 test` and `cargo run -p dialectic-cli -- show --store DIR` work with a recent stable Rust.
 
 The library is `core/` (the crate `dialectic`) and the command line is `cli/`. Dialectic depends on Prodrome's crates
-at the commit of its release 0.14.0, taken from git. Dialectic is released under the MIT licence.
+at one commit after its release 0.14.0, taken from git. Dialectic is released under the MIT licence.

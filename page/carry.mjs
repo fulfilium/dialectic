@@ -10,7 +10,7 @@ const files = Object.fromEntries(names.map(name => [`store/objects/${name}`, rea
 files["store/index.json"] = JSON.stringify(names.map(name => name.slice(0, -".py".length)))
 
 mkdirSync(out)
-for (const name of ["main.js", "page.js", "page_bg.wasm"]) copyFileSync(`${page}/${name}`, `${out}/${name}`)
+for (const name of ["main.js", "page.js", "page_bg.wasm", "tokens.css", "components.css"]) copyFileSync(`${page}/${name}`, `${out}/${name}`)
 // A `<` in a record would end the element, so each is written as JSON's escape of it.
 const carried = `<script type="application/json" id="carried">${JSON.stringify(files).replaceAll("<", "\\u003c")}</script>`
 const root = '<div id="root"></div>'

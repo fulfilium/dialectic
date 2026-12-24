@@ -4,9 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dialectic</title>
 <link rel="icon" href="data:,">
-<style>
-/* prosopon */
-</style>
+<link rel="stylesheet" href="./tokens.css">
+<link rel="stylesheet" href="./components.css">
 <style>
 /* Where things stand. Colours, sizes and the look of the parts are Prosopon's. */
 :root { color-scheme: light dark; }
@@ -25,7 +24,7 @@ summary { padding-block: var(--s-3); cursor: pointer; }
 .word { flex: var(--p) 0 0; display: flex; align-items: center; min-height: 0; border-top: 1px solid color-mix(in srgb, var(--rule) 40%, transparent); font-size: var(--t-tiny); color: var(--ink-muted); }
 .word:last-child { border-bottom: 1px solid color-mix(in srgb, var(--rule) 40%, transparent); }
 .word.now { color: var(--ink); font-weight: 600; }
-.line { grid-area: 1 / 2; display: flex; }
+.course { grid-area: 1 / 2; display: flex; }
 .stretch { flex: var(--p) 1 4px; position: relative; } /* so that pieces of one hour stand apart */
 .from, .level { position: absolute; bottom: calc(var(--p) * 100%); left: 0; }
 .level { right: 0; border-bottom: 2px solid var(--primary); }

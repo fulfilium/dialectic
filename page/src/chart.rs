@@ -34,7 +34,7 @@ pub fn chart<A: Clone + 'static>(picture: &Picture<'_>) -> Node<A> {
     let (scale, line): (Vec<Node<A>>, Vec<Node<A>>) = (scale.collect(), line.collect());
     view! { Div "chart" {Role => "img", AriaLabel => said::drawn(first, last, levels.len() - 1)} [
         view! { Div "scale" [scale] },
-        view! { Div "line" [line] },
+        view! { Div "course" [line] },
         view! { Div "ends" [
             end(first, picture.from), end(last, picture.to),
         ] },

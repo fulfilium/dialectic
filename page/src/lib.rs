@@ -26,12 +26,6 @@ pub struct Opening {
     hash: String,
 }
 
-/// What the page is told when its address moves.
-#[derive(Debug, Clone, FromJson)]
-pub struct Location {
-    hash: String,
-}
-
 /// What happens: an answer comes, the address moves, or a claim's name is copied. Every other press is a link.
 #[derive(Debug, Clone)]
 pub enum Msg {
@@ -44,14 +38,18 @@ pub enum Msg {
 }
 
 type Slot = prosopon::Slot<Never, Ask>;
-type Wire = prosopon::Input<Location, Handle, Handle, Handle, Beside>;
+type Wire = prosopon::Input<Never, Handle, Handle, Handle, Beside>;
 
-fn heard(input: prosopon::Input<Location, Never, Ask, Never>) -> Msg {
-    use prosopon::Input::{Answered, Context, Heard, Held, Lost, Opened};
+/// An input is an answer or a move of the address: the page keeps nothing on the device.
+fn heard(input: prosopon::Input<Never, Never, Ask, Never>) -> Option<Msg> {
+    use prosopon::Input::{Added, Answered, Context, Heard, Held, Kept, Lost, Moved, Opened};
     match input {
-        Answered { ask, answer } => Msg::Answered(ask, answer),
-        Context(Location { hash }) => Msg::Moved(hash),
-        Held { ask, .. } | Heard { ask, .. } | Opened { ask } | Lost { ask } => match ask {},
+        Answered { ask, answer } => Some(Msg::Answered(ask, answer)),
+        Moved { hash } => Some(Msg::Moved(hash)),
+        Kept { .. } => None,
+        Context(ask) | Held { ask, .. } | Added { ask, .. } | Heard { ask, .. } | Opened { ask } | Lost { ask } => {
+            match ask {}
+        }
     }
 }
 
@@ -87,12 +85,12 @@ impl Hosted for Page {
 
     type Input = Wire;
     fn input(input: Wire, ask: impl FnOnce(Handle) -> Option<Slot>) -> Option<Msg> {
-        input.resolve(ask).map(|i| heard(i.bare()))
+        input.resolve(ask).and_then(|i| heard(i.bare()))
     }
 
     type Reply = Reply<Handle, Handle>;
     fn reply(reply: Self::Reply, text: Vec<u8>, ask: impl FnOnce(Handle) -> Option<Slot>) -> Option<Msg> {
-        reply.resolve(ask).map(|r| heard(r.with(text)))
+        reply.resolve(ask).and_then(|r| heard(r.with(text)))
     }
 }
 

@@ -5,7 +5,7 @@
 #   scripts/check.sh page     the named parts
 #
 # library   format, lints, docs and tests of the library and the command line, the flake's format and the design note
-# page      format, lints and scene test of the page, and its build for the browser
+# page      format, lints and scene test of the page, its build for the browser, and a journey through it in one
 #
 # It checks what git tracks, so add a new file first. CI checks your branch merged with main.
 set -euo pipefail

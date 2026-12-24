@@ -57,7 +57,7 @@ impl Browser {
     }
 
     fn go(&mut self, hash: &str) {
-        let told = json!({"type": "Context", "base": BASE, "hash": hash}).to_string();
+        let told = json!({"type": "Moved", "hash": hash}).to_string();
         let bytes = self.host.input(&told).expect("an input");
         self.paint(bytes);
         self.serve();
