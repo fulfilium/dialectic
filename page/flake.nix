@@ -49,27 +49,20 @@
           nativeBuildInputs = [ pkgs.lld pkgs.wasm-bindgen-cli_0_2_127 pkgs.binaryen ];
           buildPhaseCargoCommand = "cargo build --locked --profile wasm-release --target wasm32-unknown-unknown --lib";
           installPhaseCommand = ''
-            wasm-bindgen --target web --out-dir "$out" --out-name page target/wasm32-unknown-unknown/wasm-release/dialectic_page.wasm
+            wasm-bindgen --target web --out-dir "$out/web" --out-name page target/wasm32-unknown-unknown/wasm-release/dialectic_page.wasm
             wasm-opt -Oz --enable-bulk-memory --enable-bulk-memory-opt --enable-sign-ext --enable-nontrapping-float-to-int \
-              --enable-mutable-globals --enable-multivalue --enable-reference-types -o "$out/page_bg.wasm" "$out/page_bg.wasm"
+              --enable-mutable-globals --enable-multivalue --enable-reference-types -o "$out/web/page_bg.wasm" "$out/web/page_bg.wasm"
           '';
         });
 
-        # The page with the worked example as the store beside it: its TypeScript is checked with Prosopon's and bundled,
-        # and the look of Prosopon's parts is put into the page.
-        page = pkgs.runCommand "dialectic-page" { nativeBuildInputs = [ pkgs.esbuild pkgs.typescript ]; } ''
-          mkdir -p tree/src/page tree/src/prosopon tree/src/wire/generated $out
-          cp ${./web}/*.ts tree/src/page/
-          cp ${prosopon}/web/src/prosopon/*.ts tree/src/prosopon/
-          cp ${prosopon.packages.${system}.prosopon-ts}/*.ts tree/src/wire/generated/
-          cp ${prosopon}/web/tsconfig.json tree/
-          (cd tree && tsc -p .)
-          esbuild tree/src/page/main.ts --bundle --minify --format=esm --target=es2022 --external:./page.js --outfile=$out/main.js
-          look=${prosopon}/web/src/prosopon
-          sed -e "/^\/\* prosopon \*\/$/{r $look/tokens.css" -e "r $look/components.css" -e 'd}' ${./web}/index.html > $out/index.html
-          cp ${wasm}/page.js ${wasm}/page_bg.wasm $out/
-          cp -r ${./example/store} $out/store
-        '';
+        # The page as Prosopon builds one, with the worked example as the store beside it.
+        page = prosopon.lib.${system}.pageOf {
+          name = "dialectic";
+          src = ./web;
+          module = "page";
+          inherit wasm;
+          assets = lib.fileset.toSource { root = ./example; fileset = ./example/store; };
+        };
       in
       {
         packages.default = page;
