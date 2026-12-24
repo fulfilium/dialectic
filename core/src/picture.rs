@@ -51,8 +51,8 @@ impl<'a> Picture<'a> {
     /// The picture of the belief in `claim`, a claim tested directly, whose steps are `course`, read at `seen`.
     pub fn of(claim: &Claim, leaf: &Leaf, course: &'a [Moved], seen: Instant) -> Picture<'a> {
         let from = course.first().map_or(claim.written.at, |step| step.evidence.at.min(claim.written.at));
-        let seconds = |at: Instant| (at - from).num_seconds() as f64;
-        let share = |at: Instant| if seen == from { 0.0 } else { seconds(at) / seconds(seen) };
+        let since = |at: Instant| (at - from).num_milliseconds() as f64;
+        let share = |at: Instant| if since(seen) == 0.0 { 0.0 } else { since(at) / since(seen) };
         let ends = course.iter().map(|step| share(step.evidence.at)).chain([1.0]);
         let begin = course.first().map_or_else(|| crate::belief::held(leaf), |step| step.from);
         let levels = [(None, begin)].into_iter().chain(course.iter().map(|step| (Some(step), step.to)));

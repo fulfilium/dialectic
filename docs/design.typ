@@ -733,7 +733,8 @@ writes a summary from memory. The way up follows two kinds of edge: a claim serv
 Where several ways lead to a claim that the goal names, the context follows, at each claim, the parent that carries most of the
 goal, which is the weight of the edge times the usefulness of the parent. A claim can serve one that it is composed of, so the
 search looks at each claim once. Each piece of evidence stands once: among those that moved the belief, those that did not,
-or the open tests. The runs name the registrations they test, so the context also says who has taken a test.
+or the open tests, the most urgent first. A step says why it moved nothing (`belief::Effect`): its ratio is 1, a result of its
+unit has counted already, it stands in for a cell of a claim about most of its scope, or the belief had no further to go. The runs name the registrations they test, so the context also says who has taken a test.
 `dialectic context` prints this value, and the page of a claim shows it.
 
 *The picture of a belief.* A belief is a level line that steps at each piece of evidence (`picture::Picture`). Time runs to the

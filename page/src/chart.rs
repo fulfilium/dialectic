@@ -37,7 +37,7 @@ pub fn chart<A: Clone + 'static>(picture: &Picture<'_>) -> Node<A> {
     let before = std::iter::once(first).chain(levels.iter().copied());
     let line = picture.stretches.iter().zip(wide).zip(before).map(|((stretch, wide), before)| {
         // Rounded before they are subtracted, so that a rise ends on its level.
-        let (from, to) = (whole(height(before)), whole(height(stretch.belief)));
+        let (from, to) = (whole(height(before)).min(0.99), whole(height(stretch.belief)).min(0.99));
         let name = stretch.step.map(|step| said::named(&step.evidence)).unwrap_or_default();
         let rise = view! { Div "rise" {Data("p") => percent((to - from).abs())} [] };
         view! { Div "stretch" {Data("p") => wide, Title => name} [
@@ -45,13 +45,15 @@ pub fn chart<A: Clone + 'static>(picture: &Picture<'_>) -> Node<A> {
             view! { Div "level" {Data("p") => percent(to)} [] },
         ] }
     });
+    let end = |p: f64, at| {
+        view! { Div [view! { Div [said::chance(p)] }, view! { Div [said::day(at, picture.to)] }] }
+    };
     let (scale, line): (Vec<Node<A>>, Vec<Node<A>>) = (scale.collect(), line.collect());
-    view! { Div "chart" {Role => "img", AriaLabel => said::way(first, last, levels.len() - 1)} [
+    view! { Div "chart" {Role => "img", AriaLabel => said::drawn(first, last, levels.len() - 1)} [
         view! { Div "scale" [scale] },
         view! { Div "line" [line] },
         view! { Div "ends" [
-            view! { Span [format!("{}, {}", said::chance(first), said::day(picture.from, picture.to))] },
-            view! { Span [format!("{}, {}", said::chance(last), said::day(picture.to, picture.to))] },
+            end(first, picture.from), end(last, picture.to),
         ] },
     ] }
 }

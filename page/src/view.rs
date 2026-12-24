@@ -5,7 +5,7 @@ use dialectic::Weighed;
 use dialectic::belief::rivals;
 use dialectic::context::{Context, Exhibit};
 use dialectic::picture::Picture;
-use dialectic::record::{Kind, Rule};
+use dialectic::record::Kind;
 use dialectic::words;
 use prodrome_fpl::fpl::Instant;
 use viewtree::gap::Mark;
@@ -85,24 +85,27 @@ fn claim(place: &Place, read: &Weighed, name: &str) -> Vec<Node<Msg>> {
         vec![para("sure", words::sure(numbers.belief)), para("facts", words::standing(numbers, tree.goal.as_ref()))];
     let rows = |names: &[&str]| names.iter().map(|name| row(place, read, name)).collect::<Vec<_>>();
     let purpose = tree.goal.as_ref().map(|_| view! { Li [words::purpose(&context)] });
+    let aside = context.aside().map(|above| {
+        let facts = format!("{}: {}", words::sure(read.claims[above.parent].belief), words::edge(above));
+        link(place, read, above.parent, facts)
+    });
     let beside = context.above.iter().map(|above| {
         let parent = words::title(above.parent, &tree.claims[above.parent]);
         list(&format!("What else bears on: {parent}"), rows(&above.siblings))
     });
     let pieces = |of: &[Exhibit], words: fn(&Exhibit, Instant) -> (String, String)| {
-        let opens = |e: &Exhibit| Go::Link(place.to(Sight::Evidence(e.evidence.id.clone())));
-        of.iter()
-            .map(|e| words(e, seen))
-            .zip(of)
-            .map(|((title, facts), e)| item(title, facts).opens(opens(e)).draw(Mark::Quiet))
-            .collect::<Vec<_>>()
+        let piece = |e: &Exhibit| {
+            let ((title, facts), sight) = (words(e, seen), Sight::Evidence(e.evidence.id.clone()));
+            item(title, facts).opens(Go::Link(place.to(sight))).draw(Mark::Quiet)
+        };
+        of.iter().map(piece).collect::<Vec<_>>()
     };
     let why = match &context.claim.kind {
         Kind::Leaf(leaf) => {
             let prior = item(words::prior(&leaf.prior), words::sentence(&leaf.prior.why)).draw(Mark::Quiet);
             let steps = [pieces(&context.moved, words::exhibit), vec![prior]].concat();
-            let idle =
-                fold(format!("{} that moved nothing", context.idle.len()), pieces(&context.idle, words::exhibit));
+            let idle = pieces(&context.idle, words::exhibit);
+            let idle = fold(format!("{} that moved nothing", idle.len()), idle);
             let others = rivals(leaf).iter().map(|r| view! { Li [words::sentence(r)] }).collect();
             vec![
                 chart(&Picture::of(context.claim, leaf, &numbers.course, seen)),
@@ -111,22 +114,19 @@ fn claim(place: &Place, read: &Weighed, name: &str) -> Vec<Node<Msg>> {
             ]
         }
         Kind::Parent(parent) => {
-            let rule = match parent.rule {
-                Rule::All => "Holds when all of these hold",
-                Rule::Any => "Holds when one of these holds",
-            };
-            vec![list(rule, parent.parts.iter().map(|part| row(place, read, part)).collect())]
+            vec![list(words::rule(parent.rule), parent.parts.iter().map(|part| row(place, read, part)).collect())]
         }
     };
     let named = item(name, "Its name in a command").press("Copy", Msg::Copied(name.to_owned())).draw(Mark::Quiet);
     let tests = list("What to test next", pieces(&context.open, words::open));
-    let goal = list("What it is for", purpose.into_iter().chain(rows(&context.higher())).collect());
+    let up = rows(context.up.as_deref().unwrap_or_default());
+    let goal = list("What it is for", purpose.into_iter().chain(up).collect());
     let around = vec![
         list("What bears on it", rows(&context.beneath)),
         list("What was said of it", said(context.remarks.iter().map(|r| words::remark(r, seen)))),
         view! { Ul "pile" [named] },
     ];
-    [head, why, vec![tests, goal], beside.collect(), around].concat()
+    [head, why, vec![tests, goal, list("It also bears on", aside.collect())], beside.collect(), around].concat()
 }
 
 /// One piece of evidence: what it did, the claim it bears on, and what the store says of it in the order it happened.

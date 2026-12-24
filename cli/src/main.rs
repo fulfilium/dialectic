@@ -29,8 +29,8 @@ use dialectic::grade::grade;
 use dialectic::plan::{DISCOUNT, plan};
 use dialectic::reading::tree;
 use dialectic::record::{
-    Concern, Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Mark, Outcome, Reach, Remark,
-    Rule, Scope, Source, Status, Tree, Written, pool_of,
+    Bearing, Concern, Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Mark, Outcome,
+    Proposal, Reach, Remark, Rule, Scope, Source, Status, Tree, Written, pool_of,
 };
 use dialectic::rows::Of;
 use dialectic::scale::{Likelihood, Step};
@@ -514,17 +514,34 @@ fn kind_and_outcome(evidence: &Evidence) -> (&'static str, &'static str) {
     match &evidence.source {
         Source::Reading(_) => ("reading", "read"),
         Source::Paper(..) => ("paper", "read"),
-        Source::Prediction(p) => (
-            "prediction",
-            match p.outcome {
-                Outcome::Open => "open",
-                Outcome::Held => "held",
-                Outcome::Failed => "failed",
-                Outcome::Runs { .. } => "counted",
-                Outcome::Void => "withdrawn",
-                Outcome::Contested => "contested",
-            },
-        ),
+        Source::Prediction(p) => ("prediction", outcome_word(p.outcome)),
+    }
+}
+
+fn outcome_word(outcome: Outcome) -> &'static str {
+    match outcome {
+        Outcome::Open => "open",
+        Outcome::Held => "held",
+        Outcome::Failed => "failed",
+        Outcome::Runs { .. } => "counted",
+        Outcome::Void => "withdrawn",
+        Outcome::Contested => "contested",
+    }
+}
+
+fn status(proposal: &Proposal) -> &'static str {
+    match proposal.status {
+        Status::Open => "open",
+        Status::Done => "done",
+        Status::Dropped => "dropped",
+        Status::Contested => "contested",
+    }
+}
+
+fn rule_word(rule: Rule) -> &'static str {
+    match rule {
+        Rule::All => "all",
+        Rule::Any => "any",
     }
 }
 
@@ -581,13 +598,7 @@ fn json(read: &Weighed) -> Vec<String> {
             }
             Kind::Parent(parent) => fields.extend([
                 "\"kind\": \"composed\"".to_owned(),
-                format!(
-                    "\"rule\": \"{}\"",
-                    match parent.rule {
-                        Rule::All => "all",
-                        Rule::Any => "any",
-                    }
-                ),
+                format!("\"rule\": \"{}\"", rule_word(parent.rule)),
                 format!(
                     "\"correlation\": \"{}\"",
                     match parent.correlation {
@@ -619,12 +630,7 @@ fn json(read: &Weighed) -> Vec<String> {
     let proposals = tree.proposals.iter().map(|(name, proposal)| {
         let w = read.worths[name];
         let rank = ranked.iter().find(|r| r.name == name);
-        let status = match proposal.status {
-            Status::Open => "open",
-            Status::Done => "done",
-            Status::Dropped => "dropped",
-            Status::Contested => "contested",
-        };
+        let status = status(proposal);
         format!(
             "{{\"name\": {}, \"says\": {}, \"status\": \"{status}\", \"cost\": {}, \"works\": {}, \"value\": {}, \"information\": {}, \"adoption\": {}, \"progress\": {}, \"index\": {}, \"startable\": {}, \"chain\": {}, \"requires\": {}}}",
             quoted(name),
@@ -651,20 +657,45 @@ fn json(read: &Weighed) -> Vec<String> {
 }
 
 /// `context`, as one JSON object for a program.
-fn context_json(read: &Weighed, name: &str) -> Result<Vec<String>, String> {
+fn context_json(read: &Weighed, name: &str, untrusted: &[&str]) -> Result<Vec<String>, String> {
     let object = match node(read, name)? {
         Node::Claim(context) => claim_json(&context),
         Node::Evidence(exhibit) => exhibit_json(&exhibit),
         Node::Proposal(proposal, remarks, claims) => format!(
-            "{{\"proposal\": {}, \"says\": {}, \"requires\": {}, \"remarks\": {}, \"claims\": {}}}",
+            "{{\"proposal\": {}, \"says\": {}, \"status\": \"{}\", \"cost\": {}, \"works\": {}, \"tests\": {}, \"lifts\": {}, \"requires\": {}, \"remarks\": {}, \"claims\": {}}}",
             quoted(name),
             quoted(&proposal.intent),
+            status(proposal),
+            number(proposal.cost),
+            number(proposal.works),
+            list(proposal.tests.iter().map(bearing_json).collect()),
+            list(
+                proposal
+                    .lifts
+                    .iter()
+                    .map(|(claim, by)| format!("{{\"claim\": {}, \"by\": {}}}", quoted(claim), number(*by)))
+                    .collect()
+            ),
             texts(&mut proposal.requires.iter().map(String::as_str)),
             remarks_json(remarks),
             list(claims.iter().map(|context| claim_json(context)).collect())
         ),
     };
-    Ok(vec![object])
+    Ok(vec![format!(
+        "{{\"at\": {}, \"untrusted\": {}, \"node\": {object}}}",
+        quoted(&iso(read.tree.at)),
+        texts(&mut untrusted.iter().copied())
+    )])
+}
+
+fn bearing_json(test: &Bearing) -> String {
+    format!(
+        "{{\"claim\": {}, \"held_if_claim\": {}, \"held_if_rival\": {}, \"adopt\": {}}}",
+        quoted(&test.claim),
+        number(test.held_if_claim),
+        number(test.held_if_rival),
+        test.adopt
+    )
 }
 
 fn written_json(written: &Written) -> String {
@@ -690,6 +721,13 @@ fn remarks_json(remarks: &[Remark]) -> String {
     list(remarks.iter().map(remark).collect())
 }
 
+fn concern_word(concern: Concern) -> &'static str {
+    match concern {
+        Concern::Asymmetric => "asymmetric",
+        Concern::Selective => "selective",
+    }
+}
+
 fn exhibit_json(exhibit: &Exhibit<'_>) -> String {
     let e = exhibit.evidence;
     let (kind, outcome) = kind_and_outcome(e);
@@ -698,21 +736,36 @@ fn exhibit_json(exhibit: &Exhibit<'_>) -> String {
         format!("\"claim\": {}", quoted(exhibit.claim)),
         format!("\"kind\": \"{kind}\", \"outcome\": \"{outcome}\""),
         format!("\"cell\": {}", quoted(&e.cell)),
+        format!("\"concerns\": {}", texts(&mut e.concerns.iter().map(|c| concern_word(*c)))),
         format!("\"written\": {}", written_json(&e.written)),
     ];
     if let Source::Reading(ratio) | Source::Paper(ratio, _) = &e.source {
         fields.push(format!("\"ratio\": {}", quoted(ratio.label())));
     }
+    if let Source::Paper(_, scope) = &e.source {
+        let scope = match scope {
+            Scope::Same => "same",
+            Scope::Near => "near",
+            Scope::Far => "far",
+        };
+        fields.push(format!("\"scope\": \"{scope}\""));
+    }
     if let Source::Prediction(prediction) = &e.source {
         fields.push(format!("\"rival\": {}", quoted(&prediction.rival)));
-        if let Forecast::Stated { held_if_claim, held_if_rival } = prediction.forecast {
-            fields.push(format!("\"held_if_claim\": {}", number(held_if_claim)));
-            fields.push(format!("\"held_if_rival\": {}", number(held_if_rival)));
+        match prediction.forecast {
+            Forecast::Stated { held_if_claim, held_if_rival } => {
+                fields.push(format!("\"held_if_claim\": {}", number(held_if_claim)));
+                fields.push(format!("\"held_if_rival\": {}", number(held_if_rival)));
+            }
+            Forecast::Unstated(step) => fields.push(format!("\"ratio\": {}", quoted(step.label()))),
         }
         if let Outcome::Runs { held, failed } = prediction.outcome {
             fields.push(format!("\"held\": {held}, \"failed\": {failed}"));
         }
-        fields.push(format!("\"read\": {}", list(prediction.read.iter().map(written_json).collect())));
+        let read = prediction.read.iter().map(|(record, outcome)| {
+            format!("{{\"outcome\": \"{}\", \"written\": {}}}", outcome_word(*outcome), written_json(record))
+        });
+        fields.push(format!("\"read\": {}", list(read.collect())));
     }
     match exhibit.stands {
         Stands::Read(step) => {
@@ -739,8 +792,7 @@ fn claim_json(context: &Context<'_>) -> String {
     let above = context.above.iter().map(|above| {
         let edge = match above.edge {
             Edge::Serves(weight) => format!("\"serves\": {}", number(weight)),
-            Edge::Part(Rule::All) => "\"part\": \"all\"".to_owned(),
-            Edge::Part(Rule::Any) => "\"part\": \"any\"".to_owned(),
+            Edge::Part(rule) => format!("\"part\": \"{}\"", rule_word(rule)),
         };
         format!("{{\"claim\": {}, {edge}, \"siblings\": {}}}", quoted(above.parent), names(&above.siblings))
     });
@@ -749,6 +801,9 @@ fn claim_json(context: &Context<'_>) -> String {
         format!("\"says\": {}", quoted(&context.claim.says)),
         format!("\"written\": {}", written_json(&context.claim.written)),
         format!("\"belief\": {}", interval(context.numbers.belief)),
+        format!("\"next_cell\": {}", interval(context.numbers.next)),
+        format!("\"confidence\": {}", quoted(&context.numbers.confidence.to_string())),
+        format!("\"usefulness\": {}", number(context.numbers.usefulness)),
         format!("\"way_to_goal\": {}", context.up.as_deref().map_or("null".to_owned(), names)),
         format!("\"above\": {}", list(above.collect())),
         format!("\"beneath\": {}", names(&context.beneath)),
@@ -761,6 +816,7 @@ fn claim_json(context: &Context<'_>) -> String {
             quoted(&leaf.prior.why)
         )),
         Kind::Parent(parent) => {
+            fields.push(format!("\"rule\": \"{}\"", rule_word(parent.rule)));
             fields.push(format!("\"parts\": {}", texts(&mut parent.parts.iter().map(String::as_str))));
         }
     }
@@ -878,12 +934,17 @@ fn context(read: &Weighed, name: &str) -> Result<Vec<String>, String> {
             [indented(vec![words::exhibit(&exhibit, seen)]), head, indented(words::told(&exhibit, seen))].concat()
         }
         Node::Proposal(proposal, remarks, claims) => {
-            let head = vec![format!("{name}: {}", words::sentence(&proposal.intent)), words::proposal(proposal)];
-            let requires = proposal.requires.iter().map(|other| format!("It waits for {other}.")).collect();
+            let head = [vec![format!("{name}: {}", words::intent(name, proposal))], words::proposal(proposal)].concat();
+            let done = |other: &&String| read.tree.proposals[*other].status == Status::Done;
+            let waits = proposal.requires.iter().filter(|other| !done(other));
+            let requires = match proposal.status {
+                Status::Open => waits.map(|other| format!("It waits for {other}.")).collect(),
+                Status::Done | Status::Dropped | Status::Contested => Vec::new(),
+            };
             let remarks = indented(remarks.iter().map(|r| words::remark(r, seen)).collect());
             let claims = claims
                 .iter()
-                .flat_map(|of| [vec!["a claim it would test or lift:".to_owned()], claim_lines(read, of)].concat())
+                .flat_map(|of| [vec!["what surrounds that claim:".to_owned()], claim_lines(read, of)].concat())
                 .collect();
             [head, requires, remarks, claims].concat()
         }
@@ -926,11 +987,10 @@ fn claim_lines(read: &Weighed, context: &Context<'_>) -> Vec<String> {
         lines.push(format!("above it: {}: {}", row(&above.parent).trim_start(), words::edge(above)));
         lines.extend(section(format!("beside it, for {}:", above.parent), above.siblings.iter().map(row).collect()));
     }
-    let parts = match &context.claim.kind {
-        Kind::Leaf(_) => Vec::new(),
-        Kind::Parent(parent) => parent.parts.iter().map(|part| row(&part.as_str())).collect(),
-    };
-    lines.extend(section("made of:".into(), parts));
+    if let Kind::Parent(parent) = &context.claim.kind {
+        let parts = parent.parts.iter().map(|part| row(&part.as_str())).collect();
+        lines.extend(section(format!("{}:", words::rule(parent.rule).to_lowercase()), parts));
+    }
     lines.extend(section("beneath it:".into(), context.beneath.iter().map(row).collect()));
     let evidence = |exhibit: &Exhibit<'_>| {
         let told = indented(words::told(exhibit, seen)).into_iter().map(|line| format!("  {line}"));
@@ -983,19 +1043,6 @@ fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
     };
     let subject = args.positional.first().cloned();
     let as_json = command == "json" || (command == "context" && args.given("json"));
-    let render = |read: &Weighed| match (command, &subject) {
-        ("show", _) => Ok(show(read)),
-        ("tests", claim) => tests(read, claim.as_deref()),
-        ("moved", _) => Ok(moved(read)),
-        ("json", _) => Ok(json(read)),
-        ("plan", _) => Ok(plan_lines(read, discount)),
-        ("context", Some(name)) if as_json => context_json(read, name),
-        ("context", Some(name)) => context(read, name),
-        ("context", None) => Err("context needs the name of a claim, a piece of evidence or a proposal".to_owned()),
-        ("why", Some(claim)) => why(read, claim),
-        ("why", None) => Err("why needs the name of a claim".to_owned()),
-        _ => Ok(score(&read.tree)),
-    };
     let dir = args.need("store")?;
     let at = args.maybe("at")?.map(|t| instant(&t)).transpose()?;
     let untrusted = args
@@ -1006,9 +1053,22 @@ fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
     args.done(usize::from(matches!(command, "why" | "tests" | "context")))?;
     let dag = store::open(&dir).dag().map_err(|e| e.to_string())?;
     let trust = Trust::except(untrusted);
+    let names: Vec<&str> = trust.untrusted().iter().map(Actor::as_str).collect();
+    let render = |read: &Weighed| match (command, &subject) {
+        ("show", _) => Ok(show(read)),
+        ("tests", claim) => tests(read, claim.as_deref()),
+        ("moved", _) => Ok(moved(read)),
+        ("json", _) => Ok(json(read)),
+        ("plan", _) => Ok(plan_lines(read, discount)),
+        ("context", Some(name)) if as_json => context_json(read, name, &names),
+        ("context", Some(name)) => context(read, name),
+        ("context", None) => Err("context needs the name of a claim, a piece of evidence or a proposal".to_owned()),
+        ("why", Some(claim)) => why(read, claim),
+        ("why", None) => Err("why needs the name of a claim".to_owned()),
+        _ => Ok(score(&read.tree)),
+    };
     let weighed = |trust: &Trust| tree(&dag, at, trust).map(Weighed::of).map_err(|e| e.0);
     let confirmed = weighed(&trust)?;
-    let names: Vec<&str> = trust.untrusted().iter().map(Actor::as_str).collect();
     let whom = if names.is_empty() {
         "trusting every writer".to_owned()
     } else {

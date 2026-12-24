@@ -163,18 +163,10 @@ impl<'a> Entity<'a> {
         Ok(if self.marked_once(INDIRECT, "indirect")? { Directness::Indirect } else { Directness::Direct })
     }
 
-    /// Who wrote `stamps`, once for twins, the earliest first.
-    fn records(stamps: &[&Stamp<Declared>]) -> Vec<Written> {
-        let mut all: Vec<Written> = stamps.iter().map(|s| written(&s.event)).collect();
-        all.sort_by(|a, b| (a.at, &a.by).cmp(&(b.at, &b.by)));
-        all.dedup();
-        all
-    }
-
     /// Its first record.
     fn first(&self) -> Written {
-        let own: Vec<_> = self.admitted.iter().copied().filter(|s| mark(s.event.constructor()).is_none()).collect();
-        Entity::records(&own).swap_remove(0)
+        let own = self.admitted.iter().filter(|s| mark(s.event.constructor()).is_none()).map(|s| written(&s.event));
+        own.min_by(|a, b| (a.at, &a.by).cmp(&(b.at, &b.by))).expect("a name with marks alone was refused")
     }
 
     /// What later records say of it with a reason, once for twins, the earliest first.
@@ -830,13 +822,35 @@ fn prediction(entity: &Entity<'_>) -> Result<Built, Error> {
                 read: match outcome {
                     Outcome::Open | Outcome::Void => Vec::new(),
                     Outcome::Held | Outcome::Failed | Outcome::Runs { .. } | Outcome::Contested => {
-                        Entity::records(&reached)
+                        let mut read: Vec<(Written, Outcome)> =
+                            reached.iter().filter_map(|s| Some((written(&s.event), settled(&s.event)?))).collect();
+                        read.sort_by(|(a, _), (b, _)| (a.at, &a.by).cmp(&(b.at, &b.by)));
+                        read.dedup();
+                        read
                     }
                 },
                 tuning: if marked("Tuned") { Tuning::Tuned } else { Tuning::Blind },
             }),
         },
     })
+}
+
+/// The outcome that one event writes, if it writes one.
+fn settled(event: &Declared) -> Option<Outcome> {
+    let value = |register: &str| event.written(declaration().register(register).expect("the schema declares it"));
+    let count = |register: &str| match value(register) {
+        Some(Datum::Integer(n)) => u32::try_from(*n).ok(),
+        _ => None,
+    };
+    match value("phase") {
+        Some(Datum::Alternative(phase)) => match phase.as_str() {
+            "held" => Some(Outcome::Held),
+            "failed" => Some(Outcome::Failed),
+            "counted" => Some(Outcome::Runs { held: count("runs_held")?, failed: count("runs_failed")? }),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// The claims a goal names, each with what it delivers. A goal names claims of this store that deliver something.

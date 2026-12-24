@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::belief::Moved;
+use crate::belief::{Effect, Moved};
 use crate::record::{Claim, Evidence, Kind, Proposal, Remark, Rule, Run};
 use crate::weighed::{Numbers, Weighed};
 use crate::worth::OpenTest;
@@ -40,7 +40,7 @@ pub struct Context<'a> {
     pub moved: Vec<Exhibit<'a>>,
     /// The evidence that did not, the latest first: a second result of one group, say, or a withdrawn test.
     pub idle: Vec<Exhibit<'a>>,
-    /// Its open tests, the latest first.
+    /// Its open tests, the most urgent first.
     pub open: Vec<Exhibit<'a>>,
     /// What later records say of it.
     pub remarks: &'a [Remark],
@@ -128,9 +128,15 @@ impl<'a> Context<'a> {
         let (name, claim) = read.tree.claims.get_key_value(name)?;
         let mut evidence: Vec<Exhibit<'a>> = own(claim).iter().map(|e| exhibit(read, name, e)).collect();
         evidence.sort_by(|a, b| (b.evidence.at, &b.evidence.id).cmp(&(a.evidence.at, &a.evidence.id)));
-        let (open, read_or_aside) = evidence.into_iter().partition(|e| matches!(e.stands, Stands::Open(_)));
+        let (mut open, read_or_aside): (Vec<_>, Vec<_>) =
+            evidence.into_iter().partition(|e| matches!(e.stands, Stands::Open(_)));
+        let price = |e: &Exhibit<'_>| match e.stands {
+            Stands::Open(test) => test.price,
+            Stands::Read(_) | Stands::Aside => f64::INFINITY,
+        };
+        open.sort_by(|a, b| price(a).total_cmp(&price(b)).then_with(|| a.evidence.id.cmp(&b.evidence.id)));
         let (moved, idle) = Vec::into_iter(read_or_aside)
-            .partition(|e: &Exhibit<'_>| matches!(e.stands, Stands::Read(step) if step.from != step.to));
+            .partition(|e: &Exhibit<'_>| matches!(e.stands, Stands::Read(step) if step.effect == Effect::Moved));
         Some(Context {
             name,
             claim,
@@ -145,15 +151,9 @@ impl<'a> Context<'a> {
         })
     }
 
-    /// The claims above it, each once: those on its way to the goal in their order, then its other parents.
-    pub fn higher(&self) -> Vec<&'a str> {
-        let mut all: Vec<&str> = self.up.iter().flatten().copied().collect();
-        for above in &self.above {
-            if !all.contains(&above.parent) {
-                all.push(above.parent);
-            }
-        }
-        all
+    /// The claims right above it that are not on its way to the goal.
+    pub fn aside(&self) -> impl Iterator<Item = &Above<'a>> {
+        self.above.iter().filter(|above| self.up.iter().flatten().all(|on| *on != above.parent))
     }
 }
 

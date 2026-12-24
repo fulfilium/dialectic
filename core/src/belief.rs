@@ -67,16 +67,17 @@ impl Ratio {
 /// prediction marked uninformative (`Informativeness`) carries exactly 1 once it is read, whatever its outcome and its
 /// other marks: its rival would have met the line too.
 pub fn ratio(evidence: &Evidence) -> Option<Ratio> {
-    if evidence.informativeness == Informativeness::Uninformative {
-        return match &evidence.source {
-            Source::Prediction(prediction) => match prediction.outcome {
-                Outcome::Open | Outcome::Void | Outcome::Contested => None,
-                Outcome::Held | Outcome::Failed | Outcome::Runs { .. } => Some(Ratio::Exact(1.0)),
-            },
-            Source::Reading(_) | Source::Paper(..) => unreachable!("the reading marks only a prediction uninformative"),
-        };
-    }
-    let carried = match &evidence.source {
+    let unmarked = unmarked(evidence)?;
+    Some(match evidence.informativeness {
+        Informativeness::Informative => unmarked.toward_one(evidence.steps()),
+        Informativeness::Uninformative => Ratio::Exact(1.0),
+    })
+}
+
+/// The ratio a piece of evidence would carry without its marks and its paper's scope, or `None` for a prediction not yet
+/// read.
+pub fn unmarked(evidence: &Evidence) -> Option<Ratio> {
+    match &evidence.source {
         Source::Reading(step) | Source::Paper(step, _) => Some(Ratio::Coarse(*step)),
         Source::Prediction(prediction) => match (prediction.forecast, prediction.outcome) {
             (_, Outcome::Open | Outcome::Void | Outcome::Contested) => None,
@@ -91,8 +92,7 @@ pub fn ratio(evidence: &Evidence) -> Option<Ratio> {
                 Some(Ratio::Exact(((h / r).ln() * held as f64 + ((1.0 - h) / (1.0 - r)).ln() * failed as f64).exp()))
             }
         },
-    };
-    carried.map(|ratio| ratio.toward_one(evidence.steps()))
+    }
 }
 
 /// The log of each pool's combined ratio: per unit (a group, or a lineage of groups), the strongest log ratio for plus
@@ -284,6 +284,40 @@ pub struct Moved {
     pub from: f64,
     /// The belief after it.
     pub to: f64,
+    /// Whether it moved the belief, and why not where it did not.
+    pub effect: Effect,
+}
+
+/// What a piece of evidence did to a belief.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Effect {
+    /// It moved the belief.
+    Moved,
+    /// Its ratio is 1.
+    Neutral,
+    /// Its cell stands in for the claim's, and the claim speaks of most of its scope, of which a stand-in is no draw.
+    StandIn,
+    /// A result of its unit has counted already in its direction.
+    Repeated,
+    /// The belief is as near to 0 or 1 as a number can say.
+    Certain,
+}
+
+/// Two numbers nearer than this are one number that was computed in two orders.
+const SAME: f64 = 1e-9;
+
+fn effect(leaf: &Leaf, evidence: &Evidence, ratio: Ratio, from: f64, to: f64) -> Effect {
+    if ratio.ln().abs() < SAME {
+        Effect::Neutral
+    } else if leaf.reach == Reach::Most && evidence.directness == Directness::Indirect {
+        Effect::StandIn
+    } else if (to - from).abs() >= SAME {
+        Effect::Moved
+    } else if from.min(1.0 - from) < SAME {
+        Effect::Certain
+    } else {
+        Effect::Repeated
+    }
 }
 
 /// How the belief in a claim came about: its evidence in the order of its dates, with the belief after each piece, under
@@ -297,7 +331,7 @@ pub fn course(leaf: &Leaf) -> Vec<Moved> {
         .map(|(evidence, ratio)| {
             so_far.evidence.push(evidence.clone());
             let from = std::mem::replace(&mut to, held(&so_far));
-            Moved { evidence: evidence.clone(), ratio, from, to }
+            Moved { effect: effect(leaf, evidence, ratio, from, to), evidence: evidence.clone(), ratio, from, to }
         })
         .collect()
 }

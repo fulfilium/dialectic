@@ -361,8 +361,8 @@ pub struct Prediction {
     pub forecast: Forecast,
     /// What happened.
     pub outcome: Outcome,
-    /// Who wrote the outcome: nobody while it is open or withdrawn, and each writer where it is contested.
-    pub read: Vec<Written>,
+    /// Who wrote which outcome: nobody while it is open or withdrawn, and each writer where it is contested.
+    pub read: Vec<(Written, Outcome)>,
     /// Whether its method was tuned on the cell it tests before it was registered.
     pub tuning: Tuning,
 }

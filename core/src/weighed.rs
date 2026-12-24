@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use prodrome_term::term::Term;
 
-use crate::belief::{Moved, course};
+use crate::belief::{Effect, Moved, course};
 use crate::bounds::{Interval, beliefs, next_cells};
 use crate::grade::confidence;
 use crate::plan::{Worth, worth};
@@ -80,8 +80,10 @@ impl Weighed {
         let mut by_usefulness: Vec<String> = claims.keys().cloned().collect();
         by_usefulness.sort_by(|a, b| claims[b].usefulness.total_cmp(&claims[a].usefulness));
         let steps = claims.iter().flat_map(|(name, n)| n.course.iter().map(move |step| (name, step)));
-        let mut latest: Vec<(String, Moved)> =
-            steps.filter(|(_, step)| step.from != step.to).map(|(name, step)| (name.clone(), step.clone())).collect();
+        let mut latest: Vec<(String, Moved)> = steps
+            .filter(|(_, step)| step.effect == Effect::Moved)
+            .map(|(name, step)| (name.clone(), step.clone()))
+            .collect();
         latest.sort_by(|(_, a), (_, b)| (b.evidence.at, &b.evidence.id).cmp(&(a.evidence.at, &a.evidence.id)));
         let latest = by_claim(latest);
         let tests = by_claim(open_tests(&tree, &useful));

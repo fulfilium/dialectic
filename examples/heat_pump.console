@@ -592,16 +592,20 @@ read at 2026-11-10T09:00:00, trusting every writer
   retest, in real: 0.43 to 0.60 [The run on 10 October]
 on few_real_days: Fewer than thirty days in the real house are enough
   If the claim is true, it should hold 9 times in 10. If the reason is another (the first week was unusually mild), 2 times in 10. [Written by engineer on 1 October]
+  Its method had been tuned here: the comfort weights were fitted to the first week's readings in this house [Written by lead on 1 October]
   It held. [Written by engineer on 10 October]
-  Its method had been tuned here, so it counts a step less: the comfort weights were fitted to the first week's readings in this house [Written by lead on 1 October]
+  So it counts for less: as if what came out were 2 times as likely, and not 5 times.
 
 # A proposal comes with the claims that it would test.
 $ dialectic context measure_attic --store heat-pump
 read at 2026-11-10T09:00:00, trusting every writer
 measure_attic: Measure the attic's heat loss with a camera
-It is done. It costs 4 hours and works with 0.90.
+It is done.
+It costs 4 hours, and its writer expects it to succeed 9 times in 10.
+It would test one_number: if that is true, the test should hold 9 times in 10, and if not, 3 times in 10.
+It would test attic: if that is true, the test should hold 9 times in 10, and if not, 5 times in 10.
   It was closed. [Written by engineer on 22 October]
-a claim it would test or lift:
+what surrounds that claim:
 attic: The attic is insulated as planned
 About as likely as not, 0.60. Our confidence in the evidence is very low. Its chance of holding somewhere new is 0.60. It is worth 0.21 to the goal.
 It leads to the goal by these claims.
@@ -612,7 +616,7 @@ beside it, for few_real_days:
   one_number: The house's heat loss is one number, so a week of readings fits it (About as likely as not, 0.50)
 reasons:
   It began at 0.60, set by lead. [The builder's receipt says so]
-a claim it would test or lift:
+what surrounds that claim:
 one_number: The house's heat loss is one number, so a week of readings fits it
 About as likely as not, 0.50. Our confidence in the evidence is very low. Its chance of holding somewhere new is 0.50. It is worth 0.42 to the goal.
 It leads to the goal by these claims.
@@ -626,4 +630,4 @@ reasons:
 
 # For a program, as one JSON object.
 $ dialectic context retest --json --store heat-pump
-{"evidence": "retest", "claim": "few_real_days", "kind": "prediction", "outcome": "held", "cell": "real", "written": {"by": "engineer", "at": "2026-10-01T09:00:00"}, "rival": "the first week was unusually mild", "held_if_claim": 0.9, "held_if_rival": 0.2, "read": [{"by": "engineer", "at": "2026-10-10T09:00:00"}], "from": 0.42857142857142855, "to": 0.6, "runs": [], "remarks": [{"mark": "tuned", "why": "the comfort weights were fitted to the first week's readings in this house", "written": {"by": "lead", "at": "2026-10-01T09:30:00"}}]}
+{"at": "2026-11-10T09:00:00", "untrusted": [], "node": {"evidence": "retest", "claim": "few_real_days", "kind": "prediction", "outcome": "held", "cell": "real", "concerns": [], "written": {"by": "engineer", "at": "2026-10-01T09:00:00"}, "rival": "the first week was unusually mild", "held_if_claim": 0.9, "held_if_rival": 0.2, "read": [{"outcome": "held", "written": {"by": "engineer", "at": "2026-10-10T09:00:00"}}], "from": 0.42857142857142855, "to": 0.6, "runs": [], "remarks": [{"mark": "tuned", "why": "the comfort weights were fitted to the first week's readings in this house", "written": {"by": "lead", "at": "2026-10-01T09:30:00"}}]}}
