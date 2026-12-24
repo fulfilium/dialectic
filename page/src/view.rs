@@ -22,11 +22,12 @@ const FEW: usize = 7;
 
 /// The page the model's address names.
 pub fn page(model: &Model) -> Node<Msg> {
+    let only = |words| components::page("Dialectic", Back::Nowhere, words);
     let (place, read, left_out) = match (&model.place, &model.load) {
         (Err(words), _) | (_, Load::Failed(words) | Load::Held(_, _, Err(words))) => {
-            return para("refused", words.as_str());
+            return only(para("refused", words.as_str()));
         }
-        (_, Load::Reading(_)) => return para("reading", "Reading the store"),
+        (_, Load::Reading(_)) => return only(para("reading", "Reading the store")),
         (Ok(place), Load::Held(_, left_out, Ok(read))) => (place, read, *left_out),
     };
     let title = |sight: &Sight| match sight {
@@ -64,7 +65,7 @@ fn home(place: &Place, read: &Weighed) -> Vec<Node<Msg>> {
         list("The goal", goal),
         list("What moved a belief last", last),
         list("What to test next", tests),
-        components::button(all, Go::Link(place.to(Sight::Claims))),
+        components::column([("all", components::button(all, Go::Link(place.to(Sight::Claims))))]),
     ]
 }
 
