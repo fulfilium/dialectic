@@ -90,7 +90,8 @@ hold it whole. A change that needs one of them bent is a change of the rule, and
    shows every reader the same page. The page keeps nothing else, asks for nothing to be typed, and writes nothing: a
    record is written by a command.
 4. **Seven at most.** A list shows its first seven and links to the rest, in an order that puts what matters first. The
-   index of claims is the one full list.
+   index of claims is the one full list, so that the browser's own search finds a claim by its words. It has no filter: a
+   claim that leads to the goal is also found by the tree, from a claim of the goal to what bears on it.
 5. **Parts come from Prosopon's catalogue.** The page draws no part of its own and says no colour or size that is not a
    token. A part that is missing is proposed there. One part is drawn here until Prosopon has it: the picture of a belief
    (`page/src/chart.rs`).
