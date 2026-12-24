@@ -4,13 +4,14 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use dialectic::belief::{
-    belief, course, generality, held, here, moved, movement, next, pool_log_ratios, ratio, tested_log_ratios,
+    belief, course, generality, held, here, moved, movement, next, pool_log_ratios, posterior, ratio, tested_log_ratios,
 };
 use dialectic::bounds::{Interval, frechet, point};
 use dialectic::grade::grade;
+use dialectic::picture;
 use dialectic::record::{
     Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Outcome, Prediction, Prior, Reach, Rule,
-    Scope, Source, Tree, Tuning,
+    Scope, Source, Tree, Tuning, Written,
 };
 use dialectic::rows::{Of, by_claim};
 use dialectic::scale::{LABELS, Likelihood, Step};
@@ -36,6 +37,7 @@ fn at() -> Instant {
 fn reading(id: &str, cell: &str, group: &str, r: &str) -> Evidence {
     Evidence {
         id: id.into(),
+        written: Written { by: "tester".into(), at: at() },
         at: at(),
         cell: cell.into(),
         pool: cell.into(),
@@ -51,14 +53,7 @@ fn reading(id: &str, cell: &str, group: &str, r: &str) -> Evidence {
 
 fn prediction(id: &str, cell: &str, group: &str, forecast: Forecast, outcome: Outcome, tuning: Tuning) -> Evidence {
     Evidence {
-        source: Source::Prediction(Prediction {
-            by: "tester".into(),
-            registered: at(),
-            rival: "chance".into(),
-            forecast,
-            outcome,
-            tuning,
-        }),
+        source: Source::Prediction(Prediction { rival: "chance".into(), forecast, outcome, read: vec![], tuning }),
         ..reading(id, cell, group, "1")
     }
 }
@@ -201,6 +196,20 @@ fn the_likelihood_words_partition_the_unit_interval() {
         let w = Likelihood::of(p);
         let next = Likelihood::ALL.iter().find(|v| **v > w).map_or(f64::INFINITY, |v| v.floor());
         assert!(w.floor() <= p && p < next, "{p} reads {w}, whose interval is [{}, {next})", w.floor());
+    }
+}
+
+/// In the picture of a belief the seven words fill the height without a gap, and a ratio is a step of one height wherever
+/// the belief stands.
+#[test]
+fn a_ratio_is_one_height_in_the_picture() {
+    let bands = picture::words();
+    assert_eq!((bands[0].1, bands[6].2), (0.0, 1.0));
+    assert!(bands.windows(2).all(|pair| pair[0].2 == pair[1].1 && pair[0].1 < pair[0].2), "{bands:?}");
+    let rise = |p: f64| picture::height(posterior(p, 5f64.ln())) - picture::height(p);
+    for k in 1..=95 {
+        let p = k as f64 / 100.0;
+        assert!((rise(p) - rise(0.5)).abs() < 1e-12, "a ratio of 5 at {p}");
     }
 }
 

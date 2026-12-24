@@ -4,6 +4,7 @@
 //! of its numbers stand where. The address is the whole state.
 #![forbid(unsafe_code)]
 
+mod chart;
 mod model;
 mod place;
 mod view;

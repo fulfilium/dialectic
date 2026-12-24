@@ -46,7 +46,9 @@
 
 pub mod belief;
 pub mod bounds;
+pub mod context;
 pub mod grade;
+pub mod picture;
 pub mod plan;
 pub mod reading;
 pub mod record;

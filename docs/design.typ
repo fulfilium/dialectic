@@ -727,6 +727,21 @@ same. The steps of one claim join end to end, so a row says how far all of them 
 it stands. `dialectic moved`, `dialectic tests` and the page show these lists, and `dialectic tests CLAIM` prints every
 open test of one claim.
 
+*A node's context.* Whoever takes up a claim needs to know what it is for, what else would settle the same question,
+what is known, and why each thing was written. All of it is in the store, so we compute it (`context::Node`), and nobody
+writes a summary from memory. The way up follows two kinds of edge: a claim serves another, or another is composed of it.
+Where several ways lead to a claim that the goal names, the context follows, at each claim, the parent that carries most of the
+goal, which is the weight of the edge times the usefulness of the parent. A claim can serve one that it is composed of, so the
+search looks at each claim once. Each piece of evidence stands once: among those that moved the belief, those that did not,
+or the open tests, the most urgent first. A step says why it moved nothing (`belief::Effect`): its ratio is 1, a result of its
+unit has counted already, it stands in for a cell of a claim about most of its scope, or the belief had no further to go. The runs name the registrations they test, so the context also says who has taken a test.
+`dialectic context` prints this value, and the page of a claim shows it.
+
+*The picture of a belief.* A belief is a level line that steps at each piece of evidence (`picture::Picture`). Time runs to the
+instant of the reading. The height is the log-odds, because Bayes' rule adds log-odds: a ratio of 5 is a step of one height
+whether the belief stood at 0.1 or at 0.8. On this scale the seven likelihood words are bands wide enough to read, where on a scale of
+probability the outer two would take a hundredth of the height each. The scale ends at 0.002 and 0.998.
+
 *What the declaration language could not express when the schema was written.* Each is written here as the smallest record
 that shows it, with what Prodrome offers for it now. The stored events keep their first forms, because an event that
 changes its fields leaves the stores written at it unreadable (rule 4 of AGENTS.md). A new event may use a newer form.

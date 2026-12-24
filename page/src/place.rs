@@ -1,6 +1,6 @@
 //! The address of a page, which is the page's whole state: what it shows, and how the store is read.
 //!
-//! `#`, `#claims` or `#claim.NAME`, then `?` and any of `store=ADDRESS` (as Prosopon writes one: a URL, or
+//! `#`, `#claims`, `#claim.NAME` or `#evidence.NAME`, then `?` and any of `store=ADDRESS` (as Prosopon writes one: a URL, or
 //! `gh:owner/repo`), `at=INSTANT` and `without=ACTOR`, joined by `&`. With no store it is the one beside the page.
 //! The part before the `?` holds only what every host passes on in a link to a page.
 
@@ -18,6 +18,8 @@ pub enum Sight {
     Claims,
     /// One claim, by name.
     Claim(String),
+    /// One piece of evidence, by name.
+    Evidence(String),
 }
 
 /// How the store is read.
@@ -49,6 +51,7 @@ impl Place {
             None if path.is_empty() => Sight::Home,
             None if path == "claims" => Sight::Claims,
             Some(("claim", name)) => Sight::Claim(name.to_owned()),
+            Some(("evidence", name)) => Sight::Evidence(name.to_owned()),
             _ => return Err(format!("This page has no {path}.")),
         };
         let mut reader = Reader::default();
@@ -75,6 +78,7 @@ impl fmt::Display for Place {
             Sight::Home => f.write_str("#")?,
             Sight::Claims => f.write_str("#claims")?,
             Sight::Claim(name) => write!(f, "#claim.{name}")?,
+            Sight::Evidence(name) => write!(f, "#evidence.{name}")?,
         }
         let store = self.reader.store.iter().map(|store| format!("store={store}"));
         let at = self.reader.at.iter().map(|at| format!("at={}", iso(*at)));

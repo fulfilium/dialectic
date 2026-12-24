@@ -92,10 +92,11 @@ hold it whole. A change that needs one of them bent is a change of the rule, and
 4. **Seven at most.** A list shows its first seven and links to the rest, in an order that puts what matters first. The
    index of claims is the one full list.
 5. **Parts come from Prosopon's catalogue.** The page draws no part of its own and says no colour or size that is not a
-   token. A part that is missing is proposed there.
+   token. A part that is missing is proposed there. One part is drawn here until Prosopon has it: the picture of a belief
+   (`page/src/chart.rs`).
 6. **No project in it.** It opens any dialectic store, and its example is the heat pump. What one project shows beside its
    claims (papers, machines, a plan) is an application of that project, which links here.
-7. **It stays small.** `page/src` holds at most 500 lines of Rust and `page/web` at most 100 lines, and a test counts them.
+7. **It stays small.** `page/src` holds at most 550 lines of Rust, the picture among them, and `page/web` at most 100 lines, and a test counts them.
    At the limit something moves out: into the library, into Prosopon, or away.
 
 ## Writing

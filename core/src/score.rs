@@ -53,11 +53,11 @@ pub fn scored(tree: &Tree) -> Vec<Scored> {
                 continue;
             };
             let before: Vec<Evidence> =
-                leaf.evidence.iter().filter(|b| ratio(b).is_some() && b.at < prediction.registered).cloned().collect();
+                leaf.evidence.iter().filter(|b| ratio(b).is_some() && b.at < e.written.at).cloned().collect();
             let p = here(leaf, &before);
             let forecast = p * held_if_claim + (1.0 - p) * held_if_rival;
             for held in outcomes(prediction.outcome) {
-                all.push(Scored { claim: claim.clone(), id: e.id.clone(), by: prediction.by.clone(), forecast, held });
+                all.push(Scored { claim: claim.clone(), id: e.id.clone(), by: e.written.by.clone(), forecast, held });
             }
         }
     }
