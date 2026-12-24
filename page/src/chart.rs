@@ -1,7 +1,5 @@
 //! The picture of a belief: a line that steps at each piece of evidence, over time, beside the seven words. Prosopon's
 //! catalogue has no such part, and this file goes when it has one (docs/what-was-missing.md, "A line that steps").
-//!
-//! A view can write no style, so a length is a whole percent in `data-p`, which `web/index.html` reads as `--p`.
 
 use dialectic::picture::{Picture, height, words};
 use dialectic::scale::Likelihood;
@@ -9,40 +7,25 @@ use dialectic::words as said;
 use viewtree::Attr::{AriaLabel, Class, Data, Role, Title};
 use viewtree::{Node, view};
 
-/// A share of the picture as the two digits of a percent.
-fn percent(share: f64) -> String {
-    format!("{:02.0}", (share * 100.0).min(99.0))
-}
-
-/// A share to the nearest percent.
-fn whole(share: f64) -> f64 {
-    (share * 100.0).round() / 100.0
-}
-
-/// The lengths between places along one side, in whole percents that add up to the last place.
-fn lengths(places: impl Iterator<Item = f64>) -> Vec<String> {
-    let ends = std::iter::once(0.0).chain(places.map(whole)).collect::<Vec<_>>();
-    ends.windows(2).map(|pair| percent(pair[1] - pair[0])).collect()
-}
+/// A share of the picture's width or height, from 0 to 1, which the stylesheet reads as `--p`.
+const SHARE: viewtree::Attr = Data("prop-p");
 
 pub fn chart<A: Clone + 'static>(picture: &Picture<'_>) -> Node<A> {
     let levels: Vec<f64> = picture.stretches.iter().map(|stretch| stretch.belief).collect();
     let (first, last) = (levels[0], levels[levels.len() - 1]);
-    let tall = lengths(words().iter().map(|(_, _, end)| *end));
-    let scale = words().into_iter().zip(tall).rev().map(|((word, ..), tall)| {
+    let scale = words().into_iter().rev().map(|(word, from, to)| {
         let class = if word == Likelihood::of(last) { "word now" } else { "word" };
-        view! { Div {Class => class, Data("p") => tall} [word.to_string()] }
+        view! { Div {Class => class, SHARE => (to - from).to_string()} [word.to_string()] }
     });
-    let wide = lengths(picture.stretches.iter().map(|stretch| stretch.until));
+    let since = std::iter::once(0.0).chain(picture.stretches.iter().map(|stretch| stretch.until));
     let before = std::iter::once(first).chain(levels.iter().copied());
-    let line = picture.stretches.iter().zip(wide).zip(before).map(|((stretch, wide), before)| {
-        // Rounded before they are subtracted, so that a rise ends on its level.
-        let (from, to) = (whole(height(before)).min(0.99), whole(height(stretch.belief)).min(0.99));
+    let line = picture.stretches.iter().zip(since).zip(before).map(|((stretch, since), before)| {
+        let (from, to) = (height(before), height(stretch.belief));
         let name = stretch.step.map(|step| said::named(&step.evidence)).unwrap_or_default();
-        let rise = view! { Div "rise" {Data("p") => percent((to - from).abs())} [] };
-        view! { Div "stretch" {Data("p") => wide, Title => name} [
-            view! { Div "from" {Data("p") => percent(from.min(to))} [rise] },
-            view! { Div "level" {Data("p") => percent(to)} [] },
+        let rise = view! { Div "rise" {SHARE => (to - from).abs().to_string()} [] };
+        view! { Div "stretch" {SHARE => (stretch.until - since).to_string(), Title => name} [
+            view! { Div "from" {SHARE => from.min(to).to_string()} [rise] },
+            view! { Div "level" {SHARE => to.to_string()} [] },
         ] }
     });
     let end = |p: f64, at| {

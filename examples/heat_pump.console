@@ -605,7 +605,7 @@ It costs 4 hours, and its writer expects it to succeed 9 times in 10.
 It would test one_number: if that is true, the test should hold 9 times in 10, and if not, 3 times in 10.
 It would test attic: if that is true, the test should hold 9 times in 10, and if not, 5 times in 10.
   It was closed. [Written by engineer on 22 October]
-what surrounds that claim:
+what surrounds attic:
 attic: The attic is insulated as planned
 About as likely as not, 0.60. Our confidence in the evidence is very low. Its chance of holding somewhere new is 0.60. It is worth 0.21 to the goal.
 It leads to the goal by these claims.
@@ -616,7 +616,7 @@ beside it, for few_real_days:
   one_number: The house's heat loss is one number, so a week of readings fits it (About as likely as not, 0.50)
 reasons:
   It began at 0.60, set by lead. [The builder's receipt says so]
-what surrounds that claim:
+what surrounds one_number:
 one_number: The house's heat loss is one number, so a week of readings fits it
 About as likely as not, 0.50. Our confidence in the evidence is very low. Its chance of holding somewhere new is 0.50. It is worth 0.42 to the goal.
 It leads to the goal by these claims.
@@ -630,4 +630,4 @@ reasons:
 
 # For a program, as one JSON object.
 $ dialectic context retest --json --store heat-pump
-{"at": "2026-11-10T09:00:00", "untrusted": [], "node": {"evidence": "retest", "claim": "few_real_days", "kind": "prediction", "outcome": "held", "cell": "real", "concerns": [], "written": {"by": "engineer", "at": "2026-10-01T09:00:00"}, "rival": "the first week was unusually mild", "held_if_claim": 0.9, "held_if_rival": 0.2, "read": [{"outcome": "held", "written": {"by": "engineer", "at": "2026-10-10T09:00:00"}}], "from": 0.42857142857142855, "to": 0.6, "runs": [], "remarks": [{"mark": "tuned", "why": "the comfort weights were fitted to the first week's readings in this house", "written": {"by": "lead", "at": "2026-10-01T09:30:00"}}]}}
+{"at":"2026-11-10T09:00:00","evidence":{"at":"2026-10-10T09:00:00","cell":"real","claim":"few_real_days","concerns":[],"effect":"moved","from":0.42857142857142855,"group":"retest-runs","held_if_claim":0.9,"held_if_rival":0.2,"id":"retest","indirect":false,"kind":"prediction","lineage":"retest-runs","outcome":"held","pool":"real","read":[{"outcome":"held","written":{"at":"2026-10-10T09:00:00","by":"engineer"}}],"remarks":[{"mark":"tuned","why":"the comfort weights were fitted to the first week's readings in this house","written":{"at":"2026-10-01T09:30:00","by":"lead"}}],"rival":"the first week was unusually mild","runs":[],"to":0.6,"uninformative":false,"units":4,"written":{"at":"2026-10-01T09:00:00","by":"engineer"}},"untrusted":[]}

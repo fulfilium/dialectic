@@ -28,6 +28,10 @@
     `Claim::written` say who wrote a record and when, `Prediction::read` who wrote its outcome, and `Prediction::by`
     and `Prediction::registered` are gone: read `Evidence::written`.
   - `belief::Moved::effect` says whether a piece of evidence moved the belief, and why not where it did not.
+- `dialectic json` says who wrote each claim and each piece of evidence, what each predicted, its runs, its remarks and
+  what it did to the belief, a proposal's tests and lifts, and the writers not trusted. Every field it had keeps its name
+  and its meaning. The evidence of a claim stands the earliest first, where it stood in the order of the names. A measure
+  that is whole, such as a cost, is written `1.0`, and the fields stand in the order of their names.
 - A claim's page draws its belief over time, beside the seven words (`picture`), and each piece of evidence has a page,
   `#evidence.NAME`: what was predicted, what was run, what came out, who wrote each and when.
 - A reader that closes the pipe, as `dialectic show | head` does, ends the command quietly.

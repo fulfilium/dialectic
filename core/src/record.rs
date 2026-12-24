@@ -210,7 +210,7 @@ pub struct Leaf {
     pub cells: Vec<String>,
     /// How much of its scope it speaks of.
     pub reach: Reach,
-    /// What bears on it, in the order it was recorded.
+    /// What bears on it, in the order of the names.
     pub evidence: Vec<Evidence>,
 }
 

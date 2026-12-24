@@ -19,30 +19,19 @@ section li:not(.item) { padding-block: var(--s-2); border-bottom: 1px solid var(
 summary { padding-block: var(--s-3); cursor: pointer; }
 .facts, .foot { color: var(--ink-muted); }
 .foot { margin-top: var(--s-5); font-size: var(--t-small); }
-/* The picture of a belief (src/chart.rs). `--p` is the whole percent that `data-p` holds in two digits. */
+/* The picture of a belief. `--p` is a share of its width or height, from 0 to 1 (src/chart.rs). */
 .chart { display: grid; grid-template-columns: 8.5rem 1fr; column-gap: var(--s-2); margin-block: var(--s-4); }
-.chart [data-p] { --p: calc(var(--tens) * 10 + var(--ones)); }
 .scale { grid-area: 1 / 1 / 2 / 3; display: flex; flex-direction: column; height: 16rem; }
 .word { flex: var(--p) 0 0; display: flex; align-items: center; min-height: 0; border-top: 1px solid color-mix(in srgb, var(--rule) 40%, transparent); font-size: var(--t-tiny); color: var(--ink-muted); }
 .word:last-child { border-bottom: 1px solid color-mix(in srgb, var(--rule) 40%, transparent); }
 .word.now { color: var(--ink); font-weight: 600; }
 .line { grid-area: 1 / 2; display: flex; }
 .stretch { flex: var(--p) 1 4px; position: relative; } /* so that pieces of one hour stand apart */
-.from, .level { position: absolute; bottom: calc(var(--p) * 1%); left: 0; }
+.from, .level { position: absolute; bottom: calc(var(--p) * 100%); left: 0; }
 .level { right: 0; border-bottom: 2px solid var(--primary); }
 .from { height: 100%; }
-.rise { position: absolute; bottom: 0; height: calc(var(--p) * 1% + 2px); border-left: 2px solid var(--primary); }
+.rise { position: absolute; bottom: 0; height: calc(var(--p) * 100% + 2px); border-left: 2px solid var(--primary); }
 .ends > :last-child { text-align: end; } .ends { grid-column: 2; display: flex; justify-content: space-between; column-gap: var(--s-2); font-size: var(--t-tiny); color: var(--ink-muted); }
-[data-p^="0"] { --tens: 0; } [data-p$="0"] { --ones: 0; }
-[data-p^="1"] { --tens: 1; } [data-p$="1"] { --ones: 1; }
-[data-p^="2"] { --tens: 2; } [data-p$="2"] { --ones: 2; }
-[data-p^="3"] { --tens: 3; } [data-p$="3"] { --ones: 3; }
-[data-p^="4"] { --tens: 4; } [data-p$="4"] { --ones: 4; }
-[data-p^="5"] { --tens: 5; } [data-p$="5"] { --ones: 5; }
-[data-p^="6"] { --tens: 6; } [data-p$="6"] { --ones: 6; }
-[data-p^="7"] { --tens: 7; } [data-p$="7"] { --ones: 7; }
-[data-p^="8"] { --tens: 8; } [data-p$="8"] { --ones: 8; }
-[data-p^="9"] { --tens: 9; } [data-p$="9"] { --ones: 9; }
 .sure { margin-block: var(--s-3) var(--s-1); font-weight: 600; }
 </style>
 <div id="root"></div>

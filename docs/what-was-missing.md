@@ -13,5 +13,3 @@ An entry goes when its library has the shape and dialectic has taken it.
 - **A line that steps.** The catalogue has no chart. Wanted: a line over time that is level between events and steps at
   each, with named bands of the scale at its side, a label at both ends, and a sentence for a reader who does not see
   it. `page/src/chart.rs` and the rules under `.chart` in `page/web/index.html` stand in for it, and they go when it lands.
-- **A length that a view chooses.** A view can write no style, so the picture writes a whole percent as two digits in
-  `data-p`, and twenty rules of the stylesheet read them. Wanted: an attribute that holds a share from 0 to 1, for such a part.

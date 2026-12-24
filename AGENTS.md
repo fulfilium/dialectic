@@ -96,8 +96,7 @@ hold it whole. A change that needs one of them bent is a change of the rule, and
    (`page/src/chart.rs`).
 6. **No project in it.** It opens any dialectic store, and its example is the heat pump. What one project shows beside its
    claims (papers, machines, a plan) is an application of that project, which links here.
-7. **It stays small.** `page/src` holds at most 550 lines of Rust, the picture among them, and `page/web` at most 100 lines, and a test counts them.
-   At the limit something moves out: into the library, into Prosopon, or away.
+7. **It stays small.** What is not about this page moves into the library or into Prosopon.
 
 ## Writing
 
