@@ -5,6 +5,7 @@ use dialectic::Weighed;
 use dialectic::belief::{Moved, rivals};
 use dialectic::bounds::Interval;
 use dialectic::record::{Kind, Leaf, Rule};
+use dialectic::rows::Of;
 use dialectic::scale::Likelihood;
 use prodrome_fpl::fpl::{Instant, iso};
 use viewtree::gap::Mark;
@@ -51,18 +52,20 @@ fn home(place: &Place, read: &Weighed) -> Vec<Node<Msg>> {
     let last = read
         .latest
         .iter()
-        .map(|(name, m)| {
-            let facts = format!("From {:.2} to {:.2} by {} on {}", m.from, m.to, m.evidence.id, day(m.evidence.at));
-            link(place, name, words(name), facts)
+        .map(|of| {
+            let last = &of.first.evidence;
+            let facts = format!("From {:.2} to {:.2}, last by {} on {}", of.from(), of.to(), last.id, day(last.at));
+            link(place, &of.claim, words(&of.claim), facts)
         })
         .collect();
     let tests = read
         .tests
         .iter()
-        .map(|t| {
+        .map(|of| {
+            let t = &of.first;
             let facts =
                 format!("{}, expected to move the belief by {:.2}, price {:.3}", t.evidence.id, t.movement, t.price);
-            link(place, &t.claim, words(&t.claim), facts)
+            link(place, &of.claim, words(&of.claim), facts)
         })
         .collect();
     let all = format!("Every claim ({})", read.claims.len());
@@ -102,7 +105,7 @@ fn claim(place: &Place, read: &Weighed, name: &str) -> Vec<Node<Msg>> {
             vec![list(rule, parent.parts.iter().map(|part| row(place, read, part)).collect())]
         }
     };
-    let tests = read.tests.iter().filter(|t| t.claim == name).map(|t| {
+    let tests = read.tests.iter().filter(|of| of.claim == name).flat_map(Of::rows).map(|t| {
         let (h, r) = t.held_if;
         view! { Li [format!("{}: its line holds with {h:.2} if the claim does and {r:.2} if its rival does", t.evidence.id)] }
     });

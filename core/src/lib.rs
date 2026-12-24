@@ -50,6 +50,7 @@ pub mod grade;
 pub mod plan;
 pub mod reading;
 pub mod record;
+pub mod rows;
 pub mod scale;
 pub mod schema;
 pub mod score;

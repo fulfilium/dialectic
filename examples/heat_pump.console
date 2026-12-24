@@ -79,9 +79,8 @@ goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(
 goal at the expected deliveries: 0.300
 $ dialectic tests --store heat-pump
 read at 2026-09-16T09:00:00, trusting every writer
-price  movement  usefulness  claim                prediction   P(h|H)   P(h|R)   rival
-0.899  0.336     0.300       trains_in_an_hour    strong       0.90     0.20     a lucky seed
-0.986  0.048     0.300       trains_in_an_hour    weak         0.90     0.80     a lucky seed
+price  movement  usefulness  claim                prediction   more  P(h|H)   P(h|R)   rival
+0.899  0.336     0.300       trains_in_an_hour    strong       1     0.90     0.20     a lucky seed
 
 # Each forecast is made from the evidence read before its registration: both A and B from the prior alone.
 $ dialectic score --store heat-pump
@@ -179,10 +178,14 @@ $ dialectic tuned retest --store heat-pump --actor lead --at 2026-10-01T09:30:00
     --why "the comfort weights were fitted to the first week's readings in this house"
 $ dialectic tests --store heat-pump
 read at 2026-10-01T09:30:00, trusting every writer
-price  movement  usefulness  claim                prediction   P(h|H)   P(h|R)   rival
-0.760  0.343     0.700       few_real_days        fresh        0.90     0.20     the first week was unusually mild
-0.885  0.164     0.700       few_real_days        retest       0.90     0.20     the first week was unusually mild
-0.989  0.036     0.300       trains_in_an_hour    weak         0.90     0.80     a lucky seed
+price  movement  usefulness  claim                prediction   more  P(h|H)   P(h|R)   rival
+0.760  0.343     0.700       few_real_days        fresh        1     0.90     0.20     the first week was unusually mild
+0.989  0.036     0.300       trains_in_an_hour    weak         0     0.90     0.80     a lucky seed
+$ dialectic tests few_real_days --store heat-pump
+read at 2026-10-01T09:30:00, trusting every writer
+price  movement  usefulness  claim                prediction   more  P(h|H)   P(h|R)   rival
+0.760  0.343     0.700       few_real_days        fresh        -     0.90     0.20     the first week was unusually mild
+0.885  0.164     0.700       few_real_days        retest       -     0.90     0.20     the first week was unusually mild
 
 # The tuned retest held. It counts as a ratio of 2 and not 5, so the belief reaches 0.600 where an untuned test would
 # have taken it to 0.789, and the rating takes a downgrade for it, beside the one for the pilot that pointed the other way.
@@ -556,3 +559,15 @@ the learned controller uses less energy than the stock thermostat at equal comfo
 0.896  2026-09-25T09:00:00 cold-1 at a ratio of 5, in cold
 0.896  2026-09-26T09:00:00 cold-2 at a ratio of 5, in cold
 0.896  2026-09-27T09:00:00 cold-3 at a ratio of 5, in cold
+
+# What moved, the last first: each claim stands once, with the way all its evidence took it from its prior. The two runs on
+# few real days pointed opposite ways, and the belief stands where it began.
+$ dialectic moved --store heat-pump
+read at 2026-11-10T09:00:00, trusting every writer
+from   to     pieces  last                 evidence     claim
+0.500  0.852  5       2026-11-09T09:20:00  porto-log    most_towns
+0.400  0.943  2       2026-10-23T11:00:00  quiet-real   quiet
+0.300  0.682  1       2026-10-13T09:00:00  house-1      any_house
+0.600  0.600  2       2026-10-10T09:00:00  retest       few_real_days
+0.300  0.896  3       2026-09-25T09:00:00  cold-1       saves_energy
+0.400  0.769  1       2026-09-20T09:00:00  strong       trains_in_an_hour

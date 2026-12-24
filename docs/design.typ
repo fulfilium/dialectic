@@ -718,6 +718,15 @@ name and that no claim it names is composed of, so we value the goal twice for e
 claim at 1 or at 0 changes the belief of no other claim tested directly, so the goal is valued from beliefs already
 found and no evidence is weighed again for it.
 
+*A row is a claim.* What moved a belief last and what to test next are orders of steps and of tests, and one claim has
+many of each, so seven rows of either told of three claims. We tell such a list by claim (`rows::by_claim`): each claim
+stands once, where its first row stood, and holds its own rows in their order. The order then speaks of claims. A claim is
+as urgent as its most urgent test, and as recent as the last step of its belief. A law test holds this for lists drawn at
+random: the claims stand in the order of their first rows, no row is lost or stands twice, and a list told again is the
+same. The steps of one claim join end to end, so a row says how far all of them took the belief, from its prior to where
+it stands. `dialectic moved`, `dialectic tests` and the page show these lists, and `dialectic tests CLAIM` prints every
+open test of one claim.
+
 *What the declaration language could not express when the schema was written.* Each is written here as the smallest record
 that shows it, with what Prodrome offers for it now. The stored events keep their first forms, because an event that
 changes its fields leaves the stores written at it unreadable (rule 4 of AGENTS.md). A new event may use a newer form.
