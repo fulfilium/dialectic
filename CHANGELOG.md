@@ -20,7 +20,7 @@
   - `dialectic moved` prints the claims whose belief moved, the last first: from its prior, to where it stands, by how
     many pieces of evidence.
 - The page titles a claim by its sentence, and a row says how sure we are, in the IPCC's word with its number. What else
-  it says is a sentence of the library's (`words`). A claim's page shows its name once, for a command.
+  it says is a sentence of the library's (`words`). A claim's page shows its name once, and copies it for a command.
 - A reader that closes the pipe, as `dialectic show | head` does, ends the command quietly.
 - `scripts/check.sh` runs the checks that CI runs, part by part, and CI runs them by it.
 

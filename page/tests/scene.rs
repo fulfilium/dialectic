@@ -143,6 +143,14 @@ fn the_page_says_what_the_command_line_prints() {
         assert!((shown - belief).abs() < 0.0056, "{name}: the page says {shown} and the command line {belief}");
     }
 
+    // A result of a lineage that has counted already, and a claim that the goal does not name.
+    browser.go("#claim.saves_energy");
+    assert!(
+        browser.page().contains("The observation on 27 September came out for it, but counts with an earlier result")
+    );
+    browser.go("#claim.worth_it");
+    assert!(browser.all("facts")[0].ends_with("As things stand, it adds next to nothing to the goal."));
+
     // The same objects read at another instant, and without a writer: the numbers of the example's earlier tables.
     browser.go("#claim.saves_energy?at=2026-09-11T00:00:00");
     assert_eq!(browser.all("sure")[0], "About as likely as not, 0.46");

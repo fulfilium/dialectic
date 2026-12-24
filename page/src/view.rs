@@ -1,4 +1,4 @@
-//! Which of the library's numbers stand where. Every press is a link, and a list folds away what follows its first seven.
+//! Which of the library's numbers stand where. Every press is a link, but the one that copies a claim's name, and a list folds away what follows its first seven.
 
 use components::{Back, Go, item};
 use dialectic::Weighed;
@@ -29,7 +29,7 @@ pub fn page(model: &Model) -> Node<Msg> {
     let title = |sight: &Sight| match sight {
         Sight::Home => "What we believe".to_owned(),
         Sight::Claims => "Every claim".to_owned(),
-        Sight::Claim(name) => read.tree.claims.get(name).map_or(name.clone(), |claim| words::sentence(&claim.says)),
+        Sight::Claim(name) => read.tree.claims.get(name).map_or(name.clone(), |claim| words::title(name, claim)),
     };
     let back = match place.sight {
         Sight::Home => Back::Nowhere,
@@ -58,7 +58,7 @@ fn home(place: &Place, read: &Weighed) -> Vec<Node<Msg>> {
     ]
 }
 
-/// Every claim, the most useful first: the one list that does not fold, so that a browser's search finds a name.
+/// Every claim, the most useful first: the one list that does not fold, so that a browser's search finds a claim by its words.
 fn index(place: &Place, read: &Weighed) -> Vec<Node<Msg>> {
     let rows: Vec<Node<Msg>> = read.by_usefulness.iter().map(|name| row(place, read, name)).collect();
     vec![view! { Ul "pile" [rows] }]
@@ -100,13 +100,14 @@ fn claim(place: &Place, read: &Weighed, name: &str) -> Vec<Node<Msg>> {
         .filter(|child| tree.serves.iter().any(|s| s.parent == name && s.child == **child))
         .map(|child| row(place, read, child))
         .collect();
-    let head = vec![para("sure", words::sure(numbers.belief)), para("facts", words::standing(numbers))];
-    let named = view! { P "foot" ["Its name in a command is ", view! { Code [name] }] };
+    let head =
+        vec![para("sure", words::sure(numbers.belief)), para("facts", words::standing(numbers, tree.goal.as_ref()))];
+    let named = item(name, "Its name in a command").press("Copy", Msg::Copied(name.to_owned())).draw(Mark::Quiet);
     let around = vec![
         list("What to test next", tests.collect()),
         list("It bears on", bears),
         list("What bears on it", borne),
-        named,
+        view! { Ul "pile" [named] },
     ];
     [head, why, around].concat()
 }
@@ -148,7 +149,7 @@ fn row(place: &Place, read: &Weighed, name: &str) -> Node<Msg> {
 }
 
 fn link(place: &Place, read: &Weighed, name: &str, facts: String) -> Node<Msg> {
-    item(words::sentence(&read.tree.claims[name].says), facts)
+    item(words::title(name, &read.tree.claims[name]), facts)
         .opens(Go::Link(place.to(Sight::Claim(name.to_owned()))))
         .draw(Mark::Quiet)
 }

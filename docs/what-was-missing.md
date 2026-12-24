@@ -10,6 +10,3 @@ An entry goes when its library has the shape and dialectic has taken it.
 - **A quiet way back.** `components::page` draws the way back as a filled button beside the title, and a claim's title is
   a sentence, which it squeezes into half the width. Wanted: a way back lighter than the title, above it or small enough
   to leave it the width. Nothing stands in for it.
-- **A name that is copied.** A claim's page shows the name that a command takes. Wanted: a part that shows a short text
-  and copies it at a press, and says that it did. Until then the name is a `code` element that a press selects whole
-  (`page/web/index.html`).

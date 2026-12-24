@@ -2,17 +2,18 @@
 //! `Weighed`; a person reads these.
 
 use prodrome_fpl::fpl::Instant;
+use prodrome_term::term::Term;
 
 use crate::belief::Moved;
 use crate::bounds::Interval;
-use crate::record::{Prior, Source};
+use crate::record::{Claim, Outcome, Prediction, Prior, Source};
 use crate::rows::Of;
 use crate::scale::Likelihood;
 use crate::weighed::Numbers;
 use crate::worth::OpenTest;
 
-/// A probability with two decimals. No evidence makes a belief 0 or 1, so one that would round to either is said as a
-/// bound.
+/// A probability with two decimals. One that would round to 0 or 1 is said as a bound, because no evidence makes a belief
+/// certain.
 pub fn chance(p: f64) -> String {
     match format!("{p:.2}").as_str() {
         "0.00" => "below 0.01".into(),
@@ -29,9 +30,15 @@ pub fn sure(belief: Interval) -> String {
     }
 }
 
-/// The two ends of an interval, which can be 0 and 1.
+/// The two ends of an interval, which can be 0 and 1, or one number where both ends read the same.
 fn range(belief: Interval) -> String {
-    format!("between {:.2} and {:.2}", belief.low, belief.high)
+    let (low, high) = (chance(belief.low), chance(belief.high));
+    if low == high { low } else { format!("between {:.2} and {:.2}", belief.low, belief.high) }
+}
+
+/// What a claim is called: the sentence that a person wrote, or its name where they wrote none.
+pub fn title(name: &str, claim: &Claim) -> String {
+    if claim.says.trim().is_empty() { name.to_owned() } else { sentence(&claim.says) }
 }
 
 /// The day of `at`, with its year where that is not the year of `seen`, the instant of the reading.
@@ -52,16 +59,21 @@ pub fn as_of(at: Instant) -> String {
 /// What came out, and what it did to the belief: "The run on 1 December came out against it: from 0.70 to 0.62."
 pub fn step(step: &Moved, seen: Instant) -> String {
     let log = step.ratio.ln();
-    let way = if log > 0.0 {
-        "came out for it"
-    } else if log < 0.0 {
-        "came out against it"
-    } else {
-        "says nothing either way"
-    };
     let (from, to) = (chance(step.from), chance(step.to));
-    let moved = if from == to { format!(" and leaves it at {to}") } else { format!(": from {from} to {to}") };
-    sentence(&format!("{} {way}{moved}.", piece(step, seen)))
+    // Runs that held as often as they failed give a ratio of 1 up to the last bits.
+    let did = if log.abs() < 1e-9 {
+        format!("said nothing either way, and left it at {to}")
+    } else {
+        let way = if log > 0.0 { "for" } else { "against" };
+        if step.from == step.to {
+            format!("came out {way} it, but counts with an earlier result and left it at {to}")
+        } else if from == to {
+            format!("came out {way} it, and left it at about {to}")
+        } else {
+            format!("came out {way} it: from {from} to {to}")
+        }
+    };
+    sentence(&format!("{} {did}.", piece(step, seen)))
 }
 
 /// How far a claim's evidence took its belief from its prior: "0.50 to 0.77 by 3 results, last 1 December".
@@ -75,7 +87,8 @@ pub fn moves(steps: &Of<Moved>, seen: Instant) -> String {
 }
 
 fn piece(step: &Moved, seen: Instant) -> String {
-    let what = match step.evidence.source {
+    let what = match &step.evidence.source {
+        Source::Prediction(Prediction { outcome: Outcome::Runs { .. }, .. }) => "the runs",
         Source::Prediction(_) => "the run",
         Source::Reading(_) => "the observation",
         Source::Paper(..) => "the paper read",
@@ -83,20 +96,20 @@ fn piece(step: &Moved, seen: Instant) -> String {
     format!("{what} on {}", day(step.evidence.at, seen))
 }
 
-/// What stands beside a belief: how good its evidence is, whether it would hold where nobody has looked, and what it is
-/// worth to the goal.
-pub fn standing(numbers: &Numbers) -> String {
+/// What stands beside a belief: how good its evidence is, whether it would hold in the next cell, and what it is worth to
+/// the goal, if one is written.
+pub fn standing(numbers: &Numbers, goal: Option<&Term>) -> String {
     let next = match numbers.next.point {
         Some(p) => chance(p),
         None => range(numbers.next),
     };
-    let goal = match numbers.usefulness {
-        0.0 => "The goal does not depend on it.".to_owned(),
-        useful if hardly(useful) => "The goal hardly depends on it.".to_owned(),
-        useful => format!("It is worth {useful:.2} to the goal."),
+    let worth = match goal {
+        None => String::new(),
+        Some(_) if hardly(numbers.usefulness) => " As things stand, it adds next to nothing to the goal.".to_owned(),
+        Some(_) => format!(" It is worth {:.2} to the goal.", numbers.usefulness),
     };
     format!(
-        "Our confidence in the evidence is {}. Where nobody has tried it yet, its chance is {next}. {goal}",
+        "Our confidence in the evidence is {}. Its chance of holding somewhere new is {next}.{worth}",
         numbers.confidence
     )
 }
@@ -124,7 +137,12 @@ pub fn test(tests: &Of<OpenTest>) -> String {
 /// What a test tells apart: the chance that its line holds if the claim is true, and if its rival is.
 pub fn line(test: &OpenTest) -> String {
     let (held, rival) = test.held_if;
-    format!("Its line holds with {held:.2} if this is true, and with {rival:.2} if instead {}", test.rival)
+    format!(
+        "Its line holds with {} if this is true, and with {} if the reason is another: {}",
+        chance(held),
+        chance(rival),
+        test.rival
+    )
 }
 
 /// Whether a number rounds to 0 in two decimals.
@@ -132,10 +150,11 @@ fn hardly(x: f64) -> bool {
     x < 0.005
 }
 
-/// `words` as a sentence begins: with a capital, unless the first word has one already, as "pH" does.
+/// `words` as a sentence begins: with a capital, unless the first word has one already, as "pH" does, or is a symbol of
+/// one letter, as "p" is.
 pub fn sentence(words: &str) -> String {
     let first = words.split(char::is_whitespace).next().unwrap_or_default();
-    if first.contains(char::is_uppercase) {
+    if first.contains(char::is_uppercase) || (first.chars().count() == 1 && first != "a") {
         return words.to_owned();
     }
     let mut chars = words.chars();

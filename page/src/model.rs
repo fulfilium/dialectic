@@ -50,6 +50,7 @@ impl Model {
     pub fn update(&mut self, msg: Msg) -> Vec<Effect> {
         match (msg, &mut self.load) {
             (Msg::Moved(hash), _) => self.moved(Place::read(&hash)),
+            (Msg::Copied(text), _) => vec![Effect::Copy { text }],
             (Msg::Answered(ask, answer), Load::Reading(reading)) => {
                 let asked = reading.answered(ask, answer);
                 match reading.outcomes().as_deref() {

@@ -98,7 +98,7 @@ this, never the table that `show` lays out for a person.
 same page:
 
 - `#`, `#claims` and `#claim.NAME` are its three views. A claim is titled by its sentence, and its own page shows the name
-  that a command takes.
+  that a command takes and copies it.
 - After a `?`, `store=` names another store (a URL, or `gh:owner/repo@rev/dir` for one on GitHub), `at=` an instant, and
   `without=` a writer whose results are read as claims only.
 
