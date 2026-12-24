@@ -16,7 +16,8 @@ page shows.
   warnings denied, `cargo test`, `nixpkgs-fmt --check flake.nix`, and compiles the design note.
 - Inside `nix develop`, the same commands run one by one: `cargo fmt --all`, `cargo clippy --workspace --all-targets
   -- -D warnings`, `cargo test --workspace`, `typst compile docs/design.typ`.
-- `nix run ./page` serves the page.
+- `nix run ./page` serves the page. `cargo run --release -p dialectic --example generated -- DIR` writes a store of 300
+  claims in 2,000 objects into the new directory DIR, to measure the page and the command line on.
 
 Never skip, loosen or delete a test to make it pass. Find the cause.
 
