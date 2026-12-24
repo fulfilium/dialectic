@@ -13,6 +13,7 @@
     `OpenTest` has a `rival` in place of its `prediction`.
 - The page keeps its reading through an address that names no place. After such an address, `#` showed a blank page or
   the instant and the store of the address before it.
+- A reader that closes the pipe, as `dialectic show | head` does, ends the command quietly.
 - `scripts/check.sh` runs the checks that CI runs, part by part, and CI runs them by it.
 
 - `dialectic most CLAIM --why TEXT WRITE` marks a claim tested directly as said of most of its scope. The new event

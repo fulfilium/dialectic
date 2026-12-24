@@ -17,6 +17,7 @@
 //!   the two differ.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::{BufWriter, ErrorKind, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -778,6 +779,14 @@ fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
     Ok(lines)
 }
 
+fn print(lines: &[String]) -> std::io::Result<()> {
+    let mut out = BufWriter::new(std::io::stdout().lock());
+    for line in lines {
+        writeln!(out, "{line}")?;
+    }
+    out.flush()
+}
+
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
     let Some((command, rest)) = words.split_first() else {
@@ -795,12 +804,15 @@ fn main() -> ExitCode {
         _ => write(command, args).map(|name| vec![name]),
     });
     match result {
-        Ok(lines) => {
-            for line in lines {
-                println!("{line}");
+        Ok(lines) => match print(&lines) {
+            Ok(()) => ExitCode::SUCCESS,
+            // The reader, such as `head`, has seen enough.
+            Err(e) if e.kind() == ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("dialectic {command}: {e}");
+                ExitCode::FAILURE
             }
-            ExitCode::SUCCESS
-        }
+        },
         Err(e) => {
             eprintln!("dialectic {command}: {e}");
             ExitCode::FAILURE
