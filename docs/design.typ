@@ -736,6 +736,11 @@ search looks at each claim once. Each piece of evidence stands once: among those
 or the open tests. The runs name the registrations they test, so the context also says who has taken a test.
 `dialectic context` prints this value, and the page of a claim shows it.
 
+*The picture of a belief.* A belief is a level line that steps at each piece of evidence (`picture::Picture`). Time runs to the
+instant of the reading. The height is the log-odds, because Bayes' rule adds log-odds: a ratio of 5 is a step of one height
+whether the belief stood at 0.1 or at 0.8. On this scale the seven likelihood words are bands wide enough to read, where on a scale of
+probability the outer two would take a hundredth of the height each. The scale ends at 0.002 and 0.998.
+
 *What the declaration language could not express when the schema was written.* Each is written here as the smallest record
 that shows it, with what Prodrome offers for it now. The stored events keep their first forms, because an event that
 changes its fields leaves the stores written at it unreadable (rule 4 of AGENTS.md). A new event may use a newer form.

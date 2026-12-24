@@ -4,6 +4,7 @@ use components::{Back, Go, item};
 use dialectic::Weighed;
 use dialectic::belief::rivals;
 use dialectic::context::{Context, Exhibit};
+use dialectic::picture::Picture;
 use dialectic::record::{Kind, Rule};
 use dialectic::words;
 use prodrome_fpl::fpl::Instant;
@@ -12,6 +13,7 @@ use viewtree::kit::para;
 use viewtree::{Node, view};
 
 use crate::Msg;
+use crate::chart::chart;
 use crate::model::{Load, Model};
 use crate::place::{Place, Sight};
 
@@ -83,14 +85,6 @@ fn claim(place: &Place, read: &Weighed, name: &str) -> Vec<Node<Msg>> {
         vec![para("sure", words::sure(numbers.belief)), para("facts", words::standing(numbers, tree.goal.as_ref()))];
     let rows = |names: &[&str]| names.iter().map(|name| row(place, read, name)).collect::<Vec<_>>();
     let purpose = tree.goal.as_ref().map(|_| view! { Li [words::purpose(&context)] });
-    let mut up: Vec<&str> = context.up.iter().flatten().copied().collect();
-    up.extend(
-        context
-            .above
-            .iter()
-            .map(|above| above.parent)
-            .filter(|parent| context.up.iter().flatten().all(|on| on != parent)),
-    );
     let beside = context.above.iter().map(|above| {
         let parent = words::title(above.parent, &tree.claims[above.parent]);
         list(&format!("What else bears on: {parent}"), rows(&above.siblings))
@@ -110,7 +104,11 @@ fn claim(place: &Place, read: &Weighed, name: &str) -> Vec<Node<Msg>> {
             let idle =
                 fold(format!("{} that moved nothing", context.idle.len()), pieces(&context.idle, words::exhibit));
             let others = rivals(leaf).iter().map(|r| view! { Li [words::sentence(r)] }).collect();
-            vec![section("Why", steps, idle), list("What else could explain it", others)]
+            vec![
+                chart(&Picture::of(context.claim, leaf, &numbers.course, seen)),
+                section("Why", steps, idle),
+                list("What else could explain it", others),
+            ]
         }
         Kind::Parent(parent) => {
             let rule = match parent.rule {
@@ -122,7 +120,7 @@ fn claim(place: &Place, read: &Weighed, name: &str) -> Vec<Node<Msg>> {
     };
     let named = item(name, "Its name in a command").press("Copy", Msg::Copied(name.to_owned())).draw(Mark::Quiet);
     let tests = list("What to test next", pieces(&context.open, words::open));
-    let goal = list("What it is for", purpose.into_iter().chain(rows(&up)).collect());
+    let goal = list("What it is for", purpose.into_iter().chain(rows(&context.higher())).collect());
     let around = vec![
         list("What bears on it", rows(&context.beneath)),
         list("What was said of it", said(context.remarks.iter().map(|r| words::remark(r, seen)))),

@@ -4,10 +4,11 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use dialectic::belief::{
-    belief, course, generality, held, here, moved, movement, next, pool_log_ratios, ratio, tested_log_ratios,
+    belief, course, generality, held, here, moved, movement, next, pool_log_ratios, posterior, ratio, tested_log_ratios,
 };
 use dialectic::bounds::{Interval, frechet, point};
 use dialectic::grade::grade;
+use dialectic::picture;
 use dialectic::record::{
     Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Outcome, Prediction, Prior, Reach, Rule,
     Scope, Source, Tree, Tuning, Written,
@@ -195,6 +196,20 @@ fn the_likelihood_words_partition_the_unit_interval() {
         let w = Likelihood::of(p);
         let next = Likelihood::ALL.iter().find(|v| **v > w).map_or(f64::INFINITY, |v| v.floor());
         assert!(w.floor() <= p && p < next, "{p} reads {w}, whose interval is [{}, {next})", w.floor());
+    }
+}
+
+/// In the picture of a belief the seven words fill the height without a gap, and a ratio is a step of one height wherever
+/// the belief stands.
+#[test]
+fn a_ratio_is_one_height_in_the_picture() {
+    let bands = picture::words();
+    assert_eq!((bands[0].1, bands[6].2), (0.0, 1.0));
+    assert!(bands.windows(2).all(|pair| pair[0].2 == pair[1].1 && pair[0].1 < pair[0].2), "{bands:?}");
+    let rise = |p: f64| picture::height(posterior(p, 5f64.ln())) - picture::height(p);
+    for k in 1..=95 {
+        let p = k as f64 / 100.0;
+        assert!((rise(p) - rise(0.5)).abs() < 1e-12, "a ratio of 5 at {p}");
     }
 }
 

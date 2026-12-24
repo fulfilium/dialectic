@@ -144,6 +144,17 @@ impl<'a> Context<'a> {
             remarks: remarks(read, name),
         })
     }
+
+    /// The claims above it, each once: those on its way to the goal in their order, then its other parents.
+    pub fn higher(&self) -> Vec<&'a str> {
+        let mut all: Vec<&str> = self.up.iter().flatten().copied().collect();
+        for above in &self.above {
+            if !all.contains(&above.parent) {
+                all.push(above.parent);
+            }
+        }
+        all
+    }
 }
 
 impl<'a> Exhibit<'a> {

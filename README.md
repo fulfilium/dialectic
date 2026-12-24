@@ -129,7 +129,7 @@ deliver. Proposals that wait on others follow. `done NAME` and `drop NAME --why 
 `dialectic context NAME --store DIR [--json]` prints what a person needs to take up a claim, a piece of evidence or a
 proposal. Of a claim it prints the way up to the goal, the claims that stand beside it, the evidence beneath it with its outcomes and
 who wrote each, the open predictions and who launched their runs, and the reasons recorded. The page of a claim shows
-the same, and each piece of evidence has a page of its own.
+the same, with a picture of its belief over time, and each piece of evidence has a page of its own.
 
 ## Build
 

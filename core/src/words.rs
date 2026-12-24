@@ -330,6 +330,15 @@ pub fn proposal(proposal: &Proposal) -> String {
     format!("{stands}. It costs {} hours and works with {}.", proposal.cost, chance(proposal.works))
 }
 
+/// The picture of a belief, for a reader who does not see it.
+pub fn way(from: f64, to: f64, pieces: usize) -> String {
+    match pieces {
+        0 => format!("The belief over time: {} from the start, with no evidence yet.", chance(from)),
+        1 => format!("The belief over time: from {} to {} by one piece of evidence.", chance(from), chance(to)),
+        _ => format!("The belief over time: from {} to {} by {pieces} pieces of evidence.", chance(from), chance(to)),
+    }
+}
+
 /// Whether a number rounds to 0 in two decimals.
 fn hardly(x: f64) -> bool {
     x < 0.005

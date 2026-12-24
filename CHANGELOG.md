@@ -27,8 +27,8 @@
   - `Tree` holds the launched runs and the remarks of later records with their reasons. `Evidence::written` and
     `Claim::written` say who wrote a record and when, `Prediction::read` who wrote its outcome, and `Prediction::by`
     and `Prediction::registered` are gone: read `Evidence::written`.
-- Each piece of evidence has a page, `#evidence.NAME`: what was predicted, what was run, what came out, who wrote each and
-  when.
+- A claim's page draws its belief over time, beside the seven words (`picture`), and each piece of evidence has a page,
+  `#evidence.NAME`: what was predicted, what was run, what came out, who wrote each and when.
 - A reader that closes the pipe, as `dialectic show | head` does, ends the command quietly.
 - `scripts/check.sh` runs the checks that CI runs, part by part, and CI runs them by it.
 
