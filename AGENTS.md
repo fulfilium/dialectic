@@ -11,7 +11,7 @@ page shows.
 ## Before you push
 
 - Merge `origin/main`, then run `scripts/check.sh`, which runs what CI runs: `nix flake check`, and `nix flake check
-  ./page` for the page's format, lint and scene test and its build for the browser. `scripts/check.sh page` runs one part.
+  ./page` for the page's format, lint and scene test, its build for the browser, and, on Linux, its journey in one. `scripts/check.sh page` runs one part.
 - `nix flake check` runs `cargo fmt --check`, `cargo clippy --all-targets -D warnings`, `cargo doc` with
   warnings denied, `cargo test`, `nixpkgs-fmt --check flake.nix`, and compiles the design note.
 - Inside `nix develop`, the same commands run one by one: `cargo fmt --all`, `cargo clippy --workspace --all-targets

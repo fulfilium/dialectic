@@ -35,7 +35,10 @@
 - A claim's page draws its belief over time, beside the seven words (`picture`), and each piece of evidence has a page,
   `#evidence.NAME`: what was predicted, what was run, what came out, who wrote each and when.
 - A press on the page shows its place at once. Before, a tap on a claim in the list did nothing until "Show" was pressed on
-  a line that said "2 updates".   - Prosopon is at `6178040` and Prodrome at `861b2f4`, one commit of each in both workspaces.
+  a line that said "2 updates". `page/tests/journey.test.ts` goes from the list to a claim, to its evidence and back in a
+  browser, and `scripts/check.sh page` runs it.
+  - Prosopon is at `6178040`, and Prodrome at `861b2f4` in both workspaces.
+  - Prosopon's `pageOf` builds the page, which is served with `serve.mjs`, `tokens.css` and `components.css` beside it.
 - A reader that closes the pipe, as `dialectic show | head` does, ends the command quietly.
 - `scripts/check.sh` runs the checks that CI runs, part by part, and CI runs them by it.
 

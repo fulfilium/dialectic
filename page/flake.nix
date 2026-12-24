@@ -83,6 +83,7 @@
           ''}";
         };
 
+        # Nixpkgs has Chromium for Linux alone, so the journey is checked there.
         checks = {
           inherit page;
           scene = craneLib.mkCargoDerivation (common // {
@@ -95,6 +96,22 @@
             '';
             installPhaseCommand = "touch $out";
           });
+        } // lib.optionalAttrs pkgs.stdenv.isLinux {
+          journey = pkgs.runCommand "dialectic-page-journey"
+            {
+              nativeBuildInputs = [ pkgs.esbuild pkgs.typescript pkgs.nodejs_24 pkgs.chromium ];
+              DIALECTIC_PAGE = page;
+              FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts.minimal ]; };
+            } ''
+            export HOME="$PWD" PROSOPON_E2E_SHOTS="$PWD/shots"
+            mkdir e2e
+            cp -r ${prosopon}/web/harness ${prosopon}/web/tsconfig.json .
+            cp ${./tests/journey.test.ts} e2e/journey.test.ts
+            tsc -p .
+            esbuild e2e/journey.test.ts --bundle --platform=node --format=esm --target=es2022 --outfile=journey.mjs
+            node --test journey.mjs
+            touch $out
+          '';
         };
       }
     );
