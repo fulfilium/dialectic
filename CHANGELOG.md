@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- The numbers and orders of one reading are one value. `Weighed::of(tree)` computes each claim's belief, next cell,
+  confidence, usefulness and course, the claims by usefulness, what moved last, the open tests, each proposal's worth and the
+  goal's value once,
+  and the page and the command line look them up in it. No number changes. On a store of 300 claims in 2,000 objects,
+  `dialectic show` takes 0.04 s where it took 1 s, and the page no longer computes at each press.
+  - The library's `bounds::beliefs`, `bounds::next_cells`, `belief::latest`, `grade::confidence`, `worth::expected`,
+    `worth::usefulness`, `worth::by_usefulness` and `worth::open_tests` are no longer public: read the fields of `Weighed`.
+    `plan::plan` takes a `&Weighed`, and `plan::worth` gives way to `Weighed::worths`. `belief::Moved` and `worth::OpenTest` own their evidence, and
+    `OpenTest` has a `rival` in place of its `prediction`.
+- The page keeps its reading through an address that names no place. After such an address, `#` showed a blank page or
+  the instant and the store of the address before it.
+- `scripts/check.sh` runs the checks that CI runs, part by part, and CI runs them by it.
+
 - `dialectic most CLAIM --why TEXT WRITE` marks a claim tested directly as said of most of its scope. The new event
   `Most` leaves every earlier event as it was, so stores already written read as before; the schema's name changes with
   the new event.

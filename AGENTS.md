@@ -10,13 +10,14 @@ page shows.
 
 ## Before you push
 
-- `nix flake check`, which runs `cargo fmt --check`, `cargo clippy --all-targets -D warnings`, `cargo doc` with
+- Merge `origin/main`, then run `scripts/check.sh`, which runs what CI runs: `nix flake check`, and `nix flake check
+  ./page` for the page's format, lint and scene test and its build for the browser. `scripts/check.sh page` runs one part.
+- `nix flake check` runs `cargo fmt --check`, `cargo clippy --all-targets -D warnings`, `cargo doc` with
   warnings denied, `cargo test`, `nixpkgs-fmt --check flake.nix`, and compiles the design note.
 - Inside `nix develop`, the same commands run one by one: `cargo fmt --all`, `cargo clippy --workspace --all-targets
   -- -D warnings`, `cargo test --workspace`, `typst compile docs/design.typ`.
-
-- `nix flake check ./page` after a change to `page/` or to `core/`: the page's format, lint and scene test, and its build
-  for the browser. `nix run ./page` serves it.
+- `nix run ./page` serves the page. `cargo run --release -p dialectic --example generated -- DIR` writes a store of 300
+  claims in 2,000 objects into the new directory DIR, to measure the page and the command line on.
 
 Never skip, loosen or delete a test to make it pass. Find the cause.
 
@@ -72,6 +73,9 @@ The design note gives the reasons for these. Change one only together with the n
 7. **Belief is computed in the reading, never stored.** A number written only because other events were written goes
    stale. Where another store needs a claim's price, write an assessment that rests on the evidence it read and names
    the tool's version (the design note's "Records in a store").
+8. **One reading is one value.** `Weighed::of` computes the numbers and orders of a tree's claims, open tests, proposals
+   and goal once (`core/src/weighed.rs`), and the page and the command line look them up there. A number or an order that
+   is a function of the whole tree is a field of that value; the plan's order also depends on the reader's discount.
 
 ## Rules for the page
 

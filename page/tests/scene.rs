@@ -136,6 +136,19 @@ fn the_page_says_what_the_command_line_prints() {
     }
 }
 
+/// An address that names no place leaves the reading as it was, also while the store is on its way.
+#[test]
+fn a_page_comes_back_from_an_address_that_names_no_place() {
+    let home = Browser::open("").page();
+    for before in ["#nowhere", "#?at=2026-09-11T00:00:00"] {
+        let mut browser = Browser::open(before);
+        for hash in ["#nowhere", "#"] {
+            browser.go(hash);
+        }
+        assert_eq!(browser.page(), home, "after {before}");
+    }
+}
+
 #[test]
 fn an_address_is_read_as_it_is_written() {
     for hash in ["#", "#claims", "#claim.warm?store=gh:owner/repo/dir&at=2026-09-11T00:00:00&without=a&without=b"] {

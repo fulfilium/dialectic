@@ -20,10 +20,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::ExitCode;
 
-use dialectic::belief::{course, tested_log_ratios};
-use dialectic::bounds::{Interval, beliefs, next_cells};
-use dialectic::grade::{confidence, grade};
-use dialectic::plan::{DISCOUNT, plan, worth};
+use dialectic::Weighed;
+use dialectic::belief::tested_log_ratios;
+use dialectic::bounds::Interval;
+use dialectic::grade::grade;
+use dialectic::plan::{DISCOUNT, plan};
 use dialectic::reading::tree;
 use dialectic::record::{
     Concern, Correlation, Directness, Evidence, Informativeness, Kind, Leaf, Outcome, Reach, Rule, Scope, Source,
@@ -33,7 +34,7 @@ use dialectic::scale::{Likelihood, Step};
 use dialectic::schema::{Closing, On, Record, Verdict, event};
 use dialectic::score::{base_rate, brier, scored};
 use dialectic::store::{self, Trust};
-use dialectic::worth::{expected, goal, open_tests, usefulness, value};
+use dialectic::worth::goal;
 use prodrome_data::event::Actor;
 use prodrome_fpl::fpl::{Instant, iso, mk_ref, parse_iso};
 
@@ -351,10 +352,9 @@ fn write(command: &str, mut args: Args) -> Result<String, String> {
     Ok(written.to_hex())
 }
 
-fn show(tree: &Tree) -> Vec<String> {
-    let known = beliefs(tree, &BTreeMap::new());
-    let next_cells = next_cells(tree);
-    let read = |interval: Interval| match interval.point {
+fn show(read: &Weighed) -> Vec<String> {
+    let tree = &read.tree;
+    let said = |interval: Interval| match interval.point {
         Some(p) => format!("{p:.3}"),
         None => format!("[{:.3}, {:.3}]", interval.low, interval.high),
     };
@@ -363,10 +363,10 @@ fn show(tree: &Tree) -> Vec<String> {
         "claim", "belief", "likelihood", "next cell", "cells", "confidence", "usefulness"
     )];
     for (name, claim) in &tree.claims {
-        let interval = known[name];
-        let belief = read(interval);
-        let next = read(next_cells[name]);
-        let word = interval.point.map_or("-".to_owned(), |p| Likelihood::of(p).to_string());
+        let numbers = &read.claims[name];
+        let belief = said(numbers.belief);
+        let next = said(numbers.next);
+        let word = numbers.belief.point.map_or("-".to_owned(), |p| Likelihood::of(p).to_string());
         let (cells, notes) = match &claim.kind {
             Kind::Leaf(leaf) => (
                 format!("{}/{}", tested_log_ratios(&leaf.evidence).len(), scope_pools(tree, leaf)),
@@ -387,17 +387,14 @@ fn show(tree: &Tree) -> Vec<String> {
         };
         lines.push(format!(
             "{name:<20} {belief:<16} {word:<23} {next:<16} {cells:<6} {:<11} {:<11.3} {notes}",
-            confidence(tree, name).to_string(),
-            usefulness(tree, name),
+            numbers.confidence.to_string(),
+            numbers.usefulness,
         ));
     }
-    match &tree.goal {
-        Some(goal) => {
+    match &read.goal {
+        Some((goal, value)) => {
             lines.push(format!("goal: {}", dialectic::print_term(goal)));
-            lines.push(format!(
-                "goal at the expected deliveries: {:.3}",
-                value(goal, &expected(tree, &BTreeMap::new()), tree.at)
-            ));
+            lines.push(format!("goal at the expected deliveries: {value:.3}"));
         }
         None => lines.push("goal: none written".to_owned()),
     }
@@ -485,9 +482,8 @@ fn quoted(text: &str) -> String {
 
 /// The reading as one JSON object, for a program: what `show` prints, with each number at full precision, each
 /// claim's statement, and each piece of evidence with its outcome.
-fn json(tree: &Tree) -> Vec<String> {
-    let known = beliefs(tree, &BTreeMap::new());
-    let next_cells = next_cells(tree);
+fn json(read: &Weighed) -> Vec<String> {
+    let tree = &read.tree;
     let number = |x: f64| format!("{x}");
     let interval = |i: Interval| {
         let point = i.point.map_or("null".to_owned(), number);
@@ -497,17 +493,18 @@ fn json(tree: &Tree) -> Vec<String> {
     let texts = |items: &mut dyn Iterator<Item = &str>| list(items.map(quoted).collect());
     let mut claims = Vec::new();
     for (name, claim) in &tree.claims {
+        let numbers = &read.claims[name];
         let mut fields = vec![
             format!("\"name\": {}", quoted(name)),
             format!("\"says\": {}", quoted(&claim.says)),
-            format!("\"belief\": {}", interval(known[name])),
+            format!("\"belief\": {}", interval(numbers.belief)),
             format!(
                 "\"likelihood\": {}",
-                known[name].point.map_or("null".to_owned(), |p| quoted(&Likelihood::of(p).to_string()))
+                numbers.belief.point.map_or("null".to_owned(), |p| quoted(&Likelihood::of(p).to_string()))
             ),
-            format!("\"next_cell\": {}", interval(next_cells[name])),
-            format!("\"confidence\": {}", quoted(&confidence(tree, name).to_string())),
-            format!("\"usefulness\": {}", number(usefulness(tree, name))),
+            format!("\"next_cell\": {}", interval(numbers.next)),
+            format!("\"confidence\": {}", quoted(&numbers.confidence.to_string())),
+            format!("\"usefulness\": {}", number(numbers.usefulness)),
         ];
         match &claim.kind {
             Kind::Leaf(leaf) => {
@@ -577,12 +574,10 @@ fn json(tree: &Tree) -> Vec<String> {
         }
         claims.push(format!("{{{}}}", fields.join(", ")));
     }
-    let goal = match &tree.goal {
-        Some(goal) => format!(
-            "{{\"term\": {}, \"value\": {}}}",
-            quoted(&dialectic::print_term(goal)),
-            number(value(goal, &expected(tree, &BTreeMap::new()), tree.at))
-        ),
+    let goal = match &read.goal {
+        Some((goal, value)) => {
+            format!("{{\"term\": {}, \"value\": {}}}", quoted(&dialectic::print_term(goal)), number(*value))
+        }
         None => "null".to_owned(),
     };
     let serves = tree.serves.iter().map(|s| {
@@ -593,9 +588,9 @@ fn json(tree: &Tree) -> Vec<String> {
             number(s.weight)
         )
     });
-    let ranked = plan(tree, DISCOUNT);
+    let ranked = plan(read, DISCOUNT);
     let proposals = tree.proposals.iter().map(|(name, proposal)| {
-        let w = worth(tree, proposal);
+        let w = read.worths[name];
         let rank = ranked.iter().find(|r| r.name == name);
         let status = match proposal.status {
             Status::Open => "open",
@@ -629,14 +624,14 @@ fn json(tree: &Tree) -> Vec<String> {
 }
 
 /// The open proposals that can start, by index, then those that wait on others.
-fn plan_lines(tree: &Tree, discount: f64) -> Vec<String> {
+fn plan_lines(read: &Weighed, discount: f64) -> Vec<String> {
     let mut lines = vec![format!(
         "{:<7} {:<7} {:<12} {:<9} {:<9} {:<8} {:<20} chain",
         "index", "value", "information", "adoption", "progress", "cost", "proposal"
     )];
-    let ranked = plan(tree, discount);
+    let ranked = plan(read, discount);
     let row = |r: &dialectic::plan::Ranked| {
-        let cost = tree.proposals[r.name].cost;
+        let cost = read.tree.proposals[r.name].cost;
         format!(
             "{:<7.4} {:<7.4} {:<12.4} {:<9.4} {:<9.4} {:<8.2} {:<20} {}",
             r.index,
@@ -658,19 +653,19 @@ fn plan_lines(tree: &Tree, discount: f64) -> Vec<String> {
     lines
 }
 
-fn tests(tree: &Tree) -> Vec<String> {
+fn tests(read: &Weighed) -> Vec<String> {
     let mut lines = vec![format!(
         "{:<6} {:<9} {:<11} {:<20} {:<12} {:<8} {:<8} rival",
         "price", "movement", "usefulness", "claim", "prediction", "P(h|H)", "P(h|R)"
     )];
-    for t in open_tests(tree) {
+    for t in &read.tests {
         let (h, r) = t.held_if;
         lines.push(format!(
             "{:<6.3} {:<9.3} {:<11.3} {:<20} {:<12} {h:<8.2} {r:<8.2} {}",
-            t.price, t.movement, t.usefulness, t.claim, t.evidence.id, t.prediction.rival
+            t.price, t.movement, t.usefulness, t.claim, t.evidence.id, t.rival
         ));
     }
-    for (name, claim) in &tree.claims {
+    for (name, claim) in &read.tree.claims {
         let Kind::Leaf(leaf) = &claim.kind else { continue };
         for e in leaf
             .evidence
@@ -684,14 +679,14 @@ fn tests(tree: &Tree) -> Vec<String> {
 }
 
 /// How the belief in a claim tested directly came about: its prior, then each piece of evidence with the belief after it.
-fn why(tree: &Tree, name: &str) -> Result<Vec<String>, String> {
-    let claim = tree.claims.get(name).ok_or(format!("{name} is not a claim here"))?;
+fn why(read: &Weighed, name: &str) -> Result<Vec<String>, String> {
+    let claim = read.tree.claims.get(name).ok_or(format!("{name} is not a claim here"))?;
     let Kind::Leaf(leaf) = &claim.kind else {
         return Err(format!("{name} is composed of other claims; ask why of its parts"));
     };
     let mut lines =
         vec![claim.says.clone(), format!("{:.3}  prior by {}: {}", leaf.prior.p, leaf.prior.by, leaf.prior.why)];
-    lines.extend(course(leaf).iter().map(|m| {
+    lines.extend(read.claims[name].course.iter().map(|m| {
         format!(
             "{:.3}  {} {} at a ratio of {}, in {}",
             m.to,
@@ -737,14 +732,14 @@ fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
         _ => DISCOUNT,
     };
     let subject = args.positional.first().cloned();
-    let render = |tree: &Tree| match (command, &subject) {
-        ("show", _) => Ok(show(tree)),
-        ("tests", _) => Ok(tests(tree)),
-        ("json", _) => Ok(json(tree)),
-        ("plan", _) => Ok(plan_lines(tree, discount)),
-        ("why", Some(claim)) => why(tree, claim),
+    let render = |read: &Weighed| match (command, &subject) {
+        ("show", _) => Ok(show(read)),
+        ("tests", _) => Ok(tests(read)),
+        ("json", _) => Ok(json(read)),
+        ("plan", _) => Ok(plan_lines(read, discount)),
+        ("why", Some(claim)) => why(read, claim),
         ("why", None) => Err("why needs the name of a claim".to_owned()),
-        _ => Ok(score(tree)),
+        _ => Ok(score(&read.tree)),
     };
     let dir = args.need("store")?;
     let at = args.maybe("at")?.map(|t| instant(&t)).transpose()?;
@@ -756,7 +751,8 @@ fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
     args.done(usize::from(command == "why"))?;
     let dag = store::open(&dir).dag().map_err(|e| e.to_string())?;
     let trust = Trust::except(untrusted);
-    let confirmed = tree(&dag, at, &trust).map_err(|e| e.0)?;
+    let weighed = |trust: &Trust| tree(&dag, at, trust).map(Weighed::of).map_err(|e| e.0);
+    let confirmed = weighed(&trust)?;
     let names: Vec<&str> = trust.untrusted().iter().map(Actor::as_str).collect();
     let whom = if names.is_empty() {
         "trusting every writer".to_owned()
@@ -767,9 +763,9 @@ fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
     if command == "json" {
         return Ok(shown);
     }
-    let mut lines = vec![format!("read at {}, {whom}", iso(confirmed.at))];
+    let mut lines = vec![format!("read at {}, {whom}", iso(confirmed.tree.at))];
     if !names.is_empty() {
-        let claimed = render(&tree(&dag, at, &Trust::default()).map_err(|e| e.0)?)?;
+        let claimed = render(&weighed(&Trust::default())?)?;
         let differing: Vec<String> = claimed.into_iter().filter(|line| !shown.contains(line)).collect();
         lines.extend(shown);
         if !differing.is_empty() {

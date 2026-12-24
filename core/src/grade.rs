@@ -157,7 +157,7 @@ pub fn grade(leaf: &Leaf) -> Grade {
 
 /// A claim's confidence: a leaf's own rating; for a parent, the lowest of its parts', as GRADE rates a conclusion by
 /// its weakest critical outcome.
-pub fn confidence(tree: &Tree, name: &str) -> Confidence {
+pub(crate) fn confidence(tree: &Tree, name: &str) -> Confidence {
     match &tree.claims[name].kind {
         Kind::Leaf(leaf) => grade(leaf).confidence(),
         Kind::Parent(parent) => {
