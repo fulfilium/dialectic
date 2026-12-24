@@ -5,8 +5,12 @@ An entry goes when its library has the shape and dialectic has taken it.
 
 ## Prosopon
 
-- **A press that moves the page.** A move of the address by the reader's own press is judged as somebody else's change,
-  so it waits behind "2 updates". Wanted: the reader's press is the reader's own input. Nothing stands in for it.
+- **A new place begins at its top, and an old one stands where it was.** A press on a link leaves the page scrolled as it
+  was, so a claim tapped far down the list opens with its heading above the screen. `Input::Moved` does not say whether the
+  reader pressed a link or went back, so a program cannot tell when to scroll. On the way back the browser scrolls, and a list
+  that was left near its end can stand hundreds of points higher: on a phone, the example's list left at 360 stood at 79
+  after a claim whose page scrolls no further than 79. Wanted: a link shows its place from the top, and the way back
+  shows a place where the reader left it. Nothing stands in for it.
 - **A quiet way back.** `components::page` draws the way back as a filled button beside the title, and a claim's title is
   a sentence, which it squeezes into half the width. Wanted: a way back lighter than the title, above it or small enough
   to leave it the width. Nothing stands in for it.

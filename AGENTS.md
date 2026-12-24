@@ -39,7 +39,7 @@ These follow the FPL package's `AGENTS.md`, which is the model for every fulfili
    actor; no file format stands beside the store, and no record has a field for its author. The schema is declared in
    `core/src/schema.rs`, and its name is pinned by a law test: changing an event's fields would leave stores already
    written unreadable, so a new kind of data is a new event, and the old events stay as they are. Prodrome's crates are
-   taken from git at one tag.
+   taken from git at one commit.
 5. **Typed and functional.** Records are plain structs and enums with public fields; computations are functions of
    them. No trait objects or builders where a function will do.
 6. **Keep it simple.** Inline a one-line helper that has one caller. Do not add a parameter that no caller sets.

@@ -34,6 +34,8 @@
   that is whole, such as a cost, is written `1.0`, and the fields stand in the order of their names.
 - A claim's page draws its belief over time, beside the seven words (`picture`), and each piece of evidence has a page,
   `#evidence.NAME`: what was predicted, what was run, what came out, who wrote each and when.
+- A press on the page shows its place at once. Before, a tap on a claim in the list did nothing until "Show" was pressed on
+  a line that said "2 updates".   - Prosopon is at `6178040` and Prodrome at `861b2f4`, one commit of each in both workspaces.
 - A reader that closes the pipe, as `dialectic show | head` does, ends the command quietly.
 - `scripts/check.sh` runs the checks that CI runs, part by part, and CI runs them by it.
 
@@ -51,7 +53,7 @@
     of their scope: ...`, before the pools.
   - The library's `belief::held`, `belief::next`, `belief::here` and `belief::moved` read a `Leaf` by its `reach`.
 
-- Dialectic depends on Prodrome's tag v0.14.0, taken from git for every Prodrome crate, in place of 0.12.0 from
+- Dialectic takes every Prodrome crate from git at one commit after the release 0.14.0, in place of 0.12.0 from
   crates.io. The crates on the registry hold 0.12.0 and may lag, and a crate from git and the same crate from the
   registry are two crates to the compiler, so none comes from the registry. Prodrome's `Hash` no longer has `as_str`;
   dialectic calls `to_hex`, and `Hash` is `Copy`. A literal is read by move, so `Declared::from_value` takes the value. No stored byte changes: stores already written read as before, and the schema's name is

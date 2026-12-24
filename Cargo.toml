@@ -13,14 +13,14 @@ rust-version = "1.85"
 
 [workspace.dependencies]
 dialectic = { path = "core" }
-# Prodrome, every crate from git at the one commit of its release 0.14.0, so that they resolve to one build of its data
+# Prodrome, every crate from git at one commit after its release 0.14.0, so that they resolve to one build of its data
 # crate: a crate from git and the same crate from crates.io are two crates to the compiler, and so are a tag and the
 # commit it names. The page takes Prosopon, which names the commit. crates.io holds 0.12.0 and may lag.
 # The terms of FPL and their evaluator: a goal and a price are Prodrome terms, and dialectic computes no power mean.
-prodrome-term = { git = "https://github.com/fulfilium/prodrome", rev = "05eb80fc7621627f0394fd5d80f5120280d744c5" }
-prodrome-fpl = { git = "https://github.com/fulfilium/prodrome", rev = "05eb80fc7621627f0394fd5d80f5120280d744c5" }
+prodrome-term = { git = "https://github.com/fulfilium/prodrome", rev = "861b2f4500f94c8db28c7e2a30dcc3961c056a2c" }
+prodrome-fpl = { git = "https://github.com/fulfilium/prodrome", rev = "861b2f4500f94c8db28c7e2a30dcc3961c056a2c" }
 # The store: its events, a schema declared as text, the DAG and its readings, and the store on disk.
-prodrome-data = { git = "https://github.com/fulfilium/prodrome", rev = "05eb80fc7621627f0394fd5d80f5120280d744c5" }
-prodrome-declared = { git = "https://github.com/fulfilium/prodrome", rev = "05eb80fc7621627f0394fd5d80f5120280d744c5" }
-prodrome-dag = { git = "https://github.com/fulfilium/prodrome", rev = "05eb80fc7621627f0394fd5d80f5120280d744c5" }
-prodrome-store = { git = "https://github.com/fulfilium/prodrome", rev = "05eb80fc7621627f0394fd5d80f5120280d744c5" }
+prodrome-data = { git = "https://github.com/fulfilium/prodrome", rev = "861b2f4500f94c8db28c7e2a30dcc3961c056a2c" }
+prodrome-declared = { git = "https://github.com/fulfilium/prodrome", rev = "861b2f4500f94c8db28c7e2a30dcc3961c056a2c" }
+prodrome-dag = { git = "https://github.com/fulfilium/prodrome", rev = "861b2f4500f94c8db28c7e2a30dcc3961c056a2c" }
+prodrome-store = { git = "https://github.com/fulfilium/prodrome", rev = "861b2f4500f94c8db28c7e2a30dcc3961c056a2c" }
