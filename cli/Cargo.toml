@@ -18,5 +18,7 @@ dialectic.workspace = true
 # Actor names, instants and term references, as Prodrome writes them.
 prodrome-data.workspace = true
 prodrome-fpl.workspace = true
+# What `json` and `context --json` print.
+serde_json = "1"
 # The clock, for a record written without `--at`.
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }

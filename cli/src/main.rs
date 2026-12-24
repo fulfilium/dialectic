@@ -10,11 +10,13 @@
 //!   groups and each pool of cells that the reading counts as one unit of evidence; `moved` prints the claims whose belief has moved, the last first; `tests` prints the
 //!   claims with an open prediction by the most urgent one of each, and `tests CLAIM` every open prediction on a claim; `score` prints the Brier score of each registrant's stated predictions, beside the base rate's;
 //!   `plan` prints the open proposals that can start, ranked by the Gittins index of their best chain, then those that
-//!   wait on others; `why CLAIM` prints how the belief in a claim came about; `json` prints the confirmed reading as one JSON object for a program (each claim's statement, numbers at full
-//!   precision, and its evidence with outcomes).
+//!   wait on others; `why CLAIM` prints how the belief in a claim came about; `context NAME` prints what surrounds a claim, a piece of
+//!   evidence or a proposal; `json`, and `context` with `--json`, print one JSON object for a program (`json.rs`).
 //!   Each reads the store at `--at` (every write when it is absent). With `--untrusted ACTOR`, it reads that actor's
 //!   results as claims, and after the confirmed reading prints the lines of the reading that trusts every writer where
 //!   the two differ.
+
+mod json;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufWriter, ErrorKind, Write};
@@ -24,13 +26,13 @@ use std::process::ExitCode;
 use dialectic::Weighed;
 use dialectic::belief::tested_log_ratios;
 use dialectic::bounds::Interval;
-use dialectic::context::{Context, Edge, Exhibit, Node, Stands};
+use dialectic::context::{Context, Exhibit, Node};
 use dialectic::grade::grade;
 use dialectic::plan::{DISCOUNT, plan};
 use dialectic::reading::tree;
 use dialectic::record::{
-    Bearing, Concern, Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Mark, Outcome,
-    Proposal, Reach, Remark, Rule, Scope, Source, Status, Tree, Written, pool_of,
+    Concern, Correlation, Directness, Evidence, Informativeness, Kind, Leaf, Outcome, Reach, Rule, Scope, Source,
+    Status, Tree, pool_of,
 };
 use dialectic::rows::Of;
 use dialectic::scale::{Likelihood, Step};
@@ -474,359 +476,6 @@ fn scope_pools(tree: &Tree, leaf: &Leaf) -> usize {
     leaf.cells.iter().map(|c| pool_of(&tree.pools, c)).collect::<BTreeSet<_>>().len()
 }
 
-/// A text as a JSON string.
-fn quoted(text: &str) -> String {
-    let mut out = String::from("\"");
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\t' => out.push_str("\\t"),
-            '\r' => out.push_str("\\r"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
-}
-
-fn number(x: f64) -> String {
-    format!("{x}")
-}
-
-fn interval(i: Interval) -> String {
-    let point = i.point.map_or("null".to_owned(), number);
-    format!("{{\"low\": {}, \"high\": {}, \"point\": {point}}}", number(i.low), number(i.high))
-}
-
-fn list(items: Vec<String>) -> String {
-    format!("[{}]", items.join(", "))
-}
-
-fn texts(items: &mut dyn Iterator<Item = &str>) -> String {
-    list(items.map(quoted).collect())
-}
-
-/// A piece of evidence's kind and outcome, in one word each.
-fn kind_and_outcome(evidence: &Evidence) -> (&'static str, &'static str) {
-    match &evidence.source {
-        Source::Reading(_) => ("reading", "read"),
-        Source::Paper(..) => ("paper", "read"),
-        Source::Prediction(p) => ("prediction", outcome_word(p.outcome)),
-    }
-}
-
-fn outcome_word(outcome: Outcome) -> &'static str {
-    match outcome {
-        Outcome::Open => "open",
-        Outcome::Held => "held",
-        Outcome::Failed => "failed",
-        Outcome::Runs { .. } => "counted",
-        Outcome::Void => "withdrawn",
-        Outcome::Contested => "contested",
-    }
-}
-
-fn status(proposal: &Proposal) -> &'static str {
-    match proposal.status {
-        Status::Open => "open",
-        Status::Done => "done",
-        Status::Dropped => "dropped",
-        Status::Contested => "contested",
-    }
-}
-
-fn rule_word(rule: Rule) -> &'static str {
-    match rule {
-        Rule::All => "all",
-        Rule::Any => "any",
-    }
-}
-
-/// The reading as one JSON object, for a program: what `show` prints, with each number at full precision, each
-/// claim's statement, and each piece of evidence with its outcome.
-fn json(read: &Weighed) -> Vec<String> {
-    let tree = &read.tree;
-    let mut claims = Vec::new();
-    for (name, claim) in &tree.claims {
-        let numbers = &read.claims[name];
-        let mut fields = vec![
-            format!("\"name\": {}", quoted(name)),
-            format!("\"says\": {}", quoted(&claim.says)),
-            format!("\"belief\": {}", interval(numbers.belief)),
-            format!(
-                "\"likelihood\": {}",
-                numbers.belief.point.map_or("null".to_owned(), |p| quoted(&Likelihood::of(p).to_string()))
-            ),
-            format!("\"next_cell\": {}", interval(numbers.next)),
-            format!("\"confidence\": {}", quoted(&numbers.confidence.to_string())),
-            format!("\"usefulness\": {}", number(numbers.usefulness)),
-        ];
-        match &claim.kind {
-            Kind::Leaf(leaf) => {
-                let evidence = leaf.evidence.iter().map(|e| {
-                    let (kind, outcome) = kind_and_outcome(e);
-                    format!(
-                        "{{\"id\": {}, \"kind\": \"{kind}\", \"outcome\": \"{outcome}\", \"cell\": {}, \"group\": {}, \"at\": {}, \"indirect\": {}, \"uninformative\": {}}}",
-                        quoted(&e.id),
-                        quoted(&e.cell),
-                        quoted(&e.group),
-                        quoted(&iso(e.at)),
-                        e.directness == Directness::Indirect,
-                        e.informativeness == Informativeness::Uninformative
-                    )
-                });
-                fields.extend([
-                    "\"kind\": \"tested\"".to_owned(),
-                    format!("\"prior\": {}", number(leaf.prior.p)),
-                    format!("\"why\": {}", quoted(&leaf.prior.why)),
-                    format!("\"cells\": {}", texts(&mut leaf.cells.iter().map(String::as_str))),
-                    format!(
-                        "\"reach\": \"{}\"",
-                        match leaf.reach {
-                            Reach::Tested => "tested",
-                            Reach::Most => "most",
-                        }
-                    ),
-                    format!("\"tested_pools\": {}", tested_log_ratios(&leaf.evidence).len()),
-                    format!("\"scope_pools\": {}", scope_pools(tree, leaf)),
-                    format!("\"grade\": {}", quoted(&grade(leaf).to_string())),
-                    format!("\"evidence\": {}", list(evidence.collect())),
-                ]);
-            }
-            Kind::Parent(parent) => fields.extend([
-                "\"kind\": \"composed\"".to_owned(),
-                format!("\"rule\": \"{}\"", rule_word(parent.rule)),
-                format!(
-                    "\"correlation\": \"{}\"",
-                    match parent.correlation {
-                        Correlation::Unmarked => "unmarked",
-                        Correlation::Independent => "independent",
-                        Correlation::Correlated => "correlated",
-                    }
-                ),
-                format!("\"parts\": {}", texts(&mut parent.parts.iter().map(String::as_str))),
-            ]),
-        }
-        claims.push(format!("{{{}}}", fields.join(", ")));
-    }
-    let goal = match &read.goal {
-        Some((goal, value)) => {
-            format!("{{\"term\": {}, \"value\": {}}}", quoted(&dialectic::print_term(goal)), number(*value))
-        }
-        None => "null".to_owned(),
-    };
-    let serves = tree.serves.iter().map(|s| {
-        format!(
-            "{{\"child\": {}, \"parent\": {}, \"weight\": {}}}",
-            quoted(&s.child),
-            quoted(&s.parent),
-            number(s.weight)
-        )
-    });
-    let ranked = plan(read, DISCOUNT);
-    let proposals = tree.proposals.iter().map(|(name, proposal)| {
-        let w = read.worths[name];
-        let rank = ranked.iter().find(|r| r.name == name);
-        let status = status(proposal);
-        format!(
-            "{{\"name\": {}, \"says\": {}, \"status\": \"{status}\", \"cost\": {}, \"works\": {}, \"value\": {}, \"information\": {}, \"adoption\": {}, \"progress\": {}, \"index\": {}, \"startable\": {}, \"chain\": {}, \"requires\": {}}}",
-            quoted(name),
-            quoted(&proposal.intent),
-            number(proposal.cost),
-            number(proposal.works),
-            number(w.value),
-            number(w.information),
-            number(w.adoption),
-            number(w.progress),
-            rank.map_or("null".to_owned(), |r| number(r.index)),
-            rank.is_some_and(|r| r.waiting.is_empty()),
-            rank.map_or("[]".to_owned(), |r| texts(&mut r.chain.iter().copied())),
-            texts(&mut proposal.requires.iter().map(String::as_str)),
-        )
-    });
-    vec![format!(
-        "{{\"at\": {}, \"goal\": {goal}, \"claims\": {}, \"serves\": {}, \"proposals\": {}}}",
-        quoted(&iso(tree.at)),
-        list(claims),
-        list(serves.collect()),
-        list(proposals.collect())
-    )]
-}
-
-/// `context`, as one JSON object for a program.
-fn context_json(read: &Weighed, name: &str, untrusted: &[&str]) -> Result<Vec<String>, String> {
-    let object = match node(read, name)? {
-        Node::Claim(context) => claim_json(&context),
-        Node::Evidence(exhibit) => exhibit_json(&exhibit),
-        Node::Proposal(proposal, remarks, claims) => format!(
-            "{{\"proposal\": {}, \"says\": {}, \"status\": \"{}\", \"cost\": {}, \"works\": {}, \"tests\": {}, \"lifts\": {}, \"requires\": {}, \"remarks\": {}, \"claims\": {}}}",
-            quoted(name),
-            quoted(&proposal.intent),
-            status(proposal),
-            number(proposal.cost),
-            number(proposal.works),
-            list(proposal.tests.iter().map(bearing_json).collect()),
-            list(
-                proposal
-                    .lifts
-                    .iter()
-                    .map(|(claim, by)| format!("{{\"claim\": {}, \"by\": {}}}", quoted(claim), number(*by)))
-                    .collect()
-            ),
-            texts(&mut proposal.requires.iter().map(String::as_str)),
-            remarks_json(remarks),
-            list(claims.iter().map(|context| claim_json(context)).collect())
-        ),
-    };
-    Ok(vec![format!(
-        "{{\"at\": {}, \"untrusted\": {}, \"node\": {object}}}",
-        quoted(&iso(read.tree.at)),
-        texts(&mut untrusted.iter().copied())
-    )])
-}
-
-fn bearing_json(test: &Bearing) -> String {
-    format!(
-        "{{\"claim\": {}, \"held_if_claim\": {}, \"held_if_rival\": {}, \"adopt\": {}}}",
-        quoted(&test.claim),
-        number(test.held_if_claim),
-        number(test.held_if_rival),
-        test.adopt
-    )
-}
-
-fn written_json(written: &Written) -> String {
-    format!("{{\"by\": {}, \"at\": {}}}", quoted(&written.by), quoted(&iso(written.at)))
-}
-
-fn remarks_json(remarks: &[Remark]) -> String {
-    let remark = |remark: &Remark| {
-        let mark = match remark.mark {
-            Mark::Tuned => "tuned",
-            Mark::Indirect => "indirect",
-            Mark::Uninformative => "uninformative",
-            Mark::Withdrawn => "withdrawn",
-            Mark::Most => "most",
-            Mark::Closed => "closed",
-        };
-        format!(
-            "{{\"mark\": \"{mark}\", \"why\": {}, \"written\": {}}}",
-            quoted(&remark.why),
-            written_json(&remark.written)
-        )
-    };
-    list(remarks.iter().map(remark).collect())
-}
-
-fn concern_word(concern: Concern) -> &'static str {
-    match concern {
-        Concern::Asymmetric => "asymmetric",
-        Concern::Selective => "selective",
-    }
-}
-
-fn exhibit_json(exhibit: &Exhibit<'_>) -> String {
-    let e = exhibit.evidence;
-    let (kind, outcome) = kind_and_outcome(e);
-    let mut fields = vec![
-        format!("\"evidence\": {}", quoted(&e.id)),
-        format!("\"claim\": {}", quoted(exhibit.claim)),
-        format!("\"kind\": \"{kind}\", \"outcome\": \"{outcome}\""),
-        format!("\"cell\": {}", quoted(&e.cell)),
-        format!("\"concerns\": {}", texts(&mut e.concerns.iter().map(|c| concern_word(*c)))),
-        format!("\"written\": {}", written_json(&e.written)),
-    ];
-    if let Source::Reading(ratio) | Source::Paper(ratio, _) = &e.source {
-        fields.push(format!("\"ratio\": {}", quoted(ratio.label())));
-    }
-    if let Source::Paper(_, scope) = &e.source {
-        let scope = match scope {
-            Scope::Same => "same",
-            Scope::Near => "near",
-            Scope::Far => "far",
-        };
-        fields.push(format!("\"scope\": \"{scope}\""));
-    }
-    if let Source::Prediction(prediction) = &e.source {
-        fields.push(format!("\"rival\": {}", quoted(&prediction.rival)));
-        match prediction.forecast {
-            Forecast::Stated { held_if_claim, held_if_rival } => {
-                fields.push(format!("\"held_if_claim\": {}", number(held_if_claim)));
-                fields.push(format!("\"held_if_rival\": {}", number(held_if_rival)));
-            }
-            Forecast::Unstated(step) => fields.push(format!("\"ratio\": {}", quoted(step.label()))),
-        }
-        if let Outcome::Runs { held, failed } = prediction.outcome {
-            fields.push(format!("\"held\": {held}, \"failed\": {failed}"));
-        }
-        let read = prediction.read.iter().map(|(record, outcome)| {
-            format!("{{\"outcome\": \"{}\", \"written\": {}}}", outcome_word(*outcome), written_json(record))
-        });
-        fields.push(format!("\"read\": {}", list(read.collect())));
-    }
-    match exhibit.stands {
-        Stands::Read(step) => {
-            fields.push(format!("\"from\": {}, \"to\": {}", number(step.from), number(step.to)));
-        }
-        Stands::Open(test) => fields.push(format!("\"movement\": {}", number(test.movement))),
-        Stands::Aside => {}
-    }
-    let runs = exhibit.runs.iter().map(|(name, run)| {
-        format!(
-            "{{\"name\": {}, \"command\": {}, \"written\": {}}}",
-            quoted(name),
-            quoted(&run.command),
-            written_json(&run.written)
-        )
-    });
-    fields.push(format!("\"runs\": {}", list(runs.collect())));
-    fields.push(format!("\"remarks\": {}", remarks_json(exhibit.remarks)));
-    format!("{{{}}}", fields.join(", "))
-}
-
-fn claim_json(context: &Context<'_>) -> String {
-    let names = |names: &[&str]| texts(&mut names.iter().copied());
-    let above = context.above.iter().map(|above| {
-        let edge = match above.edge {
-            Edge::Serves(weight) => format!("\"serves\": {}", number(weight)),
-            Edge::Part(rule) => format!("\"part\": \"{}\"", rule_word(rule)),
-        };
-        format!("{{\"claim\": {}, {edge}, \"siblings\": {}}}", quoted(above.parent), names(&above.siblings))
-    });
-    let mut fields = vec![
-        format!("\"claim\": {}", quoted(context.name)),
-        format!("\"says\": {}", quoted(&context.claim.says)),
-        format!("\"written\": {}", written_json(&context.claim.written)),
-        format!("\"belief\": {}", interval(context.numbers.belief)),
-        format!("\"next_cell\": {}", interval(context.numbers.next)),
-        format!("\"confidence\": {}", quoted(&context.numbers.confidence.to_string())),
-        format!("\"usefulness\": {}", number(context.numbers.usefulness)),
-        format!("\"way_to_goal\": {}", context.up.as_deref().map_or("null".to_owned(), names)),
-        format!("\"above\": {}", list(above.collect())),
-        format!("\"beneath\": {}", names(&context.beneath)),
-    ];
-    match &context.claim.kind {
-        Kind::Leaf(leaf) => fields.push(format!(
-            "\"prior\": {{\"p\": {}, \"by\": {}, \"why\": {}}}",
-            number(leaf.prior.p),
-            quoted(&leaf.prior.by),
-            quoted(&leaf.prior.why)
-        )),
-        Kind::Parent(parent) => {
-            fields.push(format!("\"rule\": \"{}\"", rule_word(parent.rule)));
-            fields.push(format!("\"parts\": {}", texts(&mut parent.parts.iter().map(String::as_str))));
-        }
-    }
-    for (field, exhibits) in [("moved", &context.moved), ("idle", &context.idle), ("open", &context.open)] {
-        fields.push(format!("\"{field}\": {}", list(exhibits.iter().map(exhibit_json).collect())));
-    }
-    fields.push(format!("\"remarks\": {}", remarks_json(context.remarks)));
-    format!("{{{}}}", fields.join(", "))
-}
-
 /// The open proposals that can start, by index, then those that wait on others.
 fn plan_lines(read: &Weighed, discount: f64) -> Vec<String> {
     let mut lines = vec![format!(
@@ -1058,9 +707,9 @@ fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
         ("show", _) => Ok(show(read)),
         ("tests", claim) => tests(read, claim.as_deref()),
         ("moved", _) => Ok(moved(read)),
-        ("json", _) => Ok(json(read)),
+        ("json", _) => Ok(vec![json::reading(read, &names).to_string()]),
         ("plan", _) => Ok(plan_lines(read, discount)),
-        ("context", Some(name)) if as_json => context_json(read, name, &names),
+        ("context", Some(name)) if as_json => Ok(vec![json::node(read, name, &node(read, name)?, &names).to_string()]),
         ("context", Some(name)) => context(read, name),
         ("context", None) => Err("context needs the name of a claim, a piece of evidence or a proposal".to_owned()),
         ("why", Some(claim)) => why(read, claim),

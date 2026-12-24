@@ -87,7 +87,8 @@ an agent's results as claims and prints the reading that trusts every writer whe
 its dates with the belief after it.
 
 `dialectic json --store DIR` prints the same reading as one JSON object, for a program: each claim's statement,
-belief and next cell (low, high and point), confidence, usefulness, and its evidence with outcomes. A program reads
+belief and next cell (low, high and point), confidence, usefulness, and its evidence with outcomes and writers. In
+`dialectic context NAME --json` a claim, a piece of evidence and a proposal have the same fields as there. A program reads
 this, never the table that `show` lays out for a person.
 
 ## The page

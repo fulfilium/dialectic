@@ -735,7 +735,8 @@ goal, which is the weight of the edge times the usefulness of the parent. A clai
 search looks at each claim once. Each piece of evidence stands once: among those that moved the belief, those that did not,
 or the open tests, the most urgent first. A step says why it moved nothing (`belief::Effect`): its ratio is 1, a result of its
 unit has counted already, it stands in for a cell of a claim about most of its scope, or the belief had no further to go. The runs name the registrations they test, so the context also says who has taken a test.
-`dialectic context` prints this value, and the page of a claim shows it.
+`dialectic context` prints this value, and the page of a claim shows it. With `--json`, the evidence of a claim is one list,
+the earliest first, and each piece says what it did.
 
 *The picture of a belief.* A belief is a level line that steps at each piece of evidence (`picture::Picture`). Time runs to the
 instant of the reading. The height is the log-odds, because Bayes' rule adds log-odds: a ratio of 5 is a step of one height

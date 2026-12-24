@@ -126,8 +126,8 @@ impl<'a> Context<'a> {
     /// The context of the claim `name`, if there is one.
     pub fn of(read: &'a Weighed, name: &str) -> Option<Context<'a>> {
         let (name, claim) = read.tree.claims.get_key_value(name)?;
-        let mut evidence: Vec<Exhibit<'a>> = own(claim).iter().map(|e| exhibit(read, name, e)).collect();
-        evidence.sort_by(|a, b| (b.evidence.at, &b.evidence.id).cmp(&(a.evidence.at, &a.evidence.id)));
+        let mut evidence = Exhibit::under(read, name);
+        evidence.reverse();
         let (mut open, read_or_aside): (Vec<_>, Vec<_>) =
             evidence.into_iter().partition(|e| matches!(e.stands, Stands::Open(_)));
         let price = |e: &Exhibit<'_>| match e.stands {
@@ -158,6 +158,15 @@ impl<'a> Context<'a> {
 }
 
 impl<'a> Exhibit<'a> {
+    /// The evidence of the claim `name`, the earliest first, which is the order of the belief's course.
+    pub fn under(read: &'a Weighed, name: &str) -> Vec<Exhibit<'a>> {
+        let claim = read.tree.claims.get_key_value(name);
+        let exhibits = claim.into_iter().flat_map(|(name, claim)| own(claim).iter().map(|e| exhibit(read, name, e)));
+        let mut under: Vec<Exhibit<'a>> = exhibits.collect();
+        under.sort_by(|a, b| (a.evidence.at, &a.evidence.id).cmp(&(b.evidence.at, &b.evidence.id)));
+        under
+    }
+
     /// The piece of evidence `id`, if there is one.
     pub fn of(read: &'a Weighed, id: &str) -> Option<Exhibit<'a>> {
         read.tree.claims.iter().find_map(|(name, claim)| {
@@ -188,7 +197,8 @@ fn exhibit<'a>(read: &'a Weighed, claim: &'a str, evidence: &'a Evidence) -> Exh
     }
 }
 
-fn remarks<'a>(read: &'a Weighed, name: &str) -> &'a [Remark] {
+/// What later records say of the record `name`.
+pub fn remarks<'a>(read: &'a Weighed, name: &str) -> &'a [Remark] {
     read.tree.remarks.get(name).map_or(&[], Vec::as_slice)
 }
 
