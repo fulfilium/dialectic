@@ -13,12 +13,19 @@ const { page, scene } = await suite("journey")
 const scrolled = (): Promise<number> => page.evaluate(`Math.round(document.scrollingElement.scrollTop)`)
 const titled = (words: string): Promise<void> => page.waitFor(`document.querySelector("h1")?.textContent === ${JSON.stringify(words)}`)
 
-// Taps the row that leads to `hash`, where it stands under the thumb, and answers its first line.
-const tap = async (hash: string): Promise<string> => {
+// Set, and not dragged: how far a page runs on after a finger lifts depends on the machine's load.
+const scroll = async (to: number): Promise<void> => {
+  await page.evaluate(`scrollTo(0, ${to})`)
+  await page.scrollSettled()
+  assert.equal(await scrolled(), to, "the page is long enough to scroll there")
+}
+
+// Taps the link of this class that leads to `hash`, where it stands under the thumb, and answers its words.
+const tap = async (kind: "item-open" | "button", hash: string): Promise<string> => {
   const [x, y, words] = await page.evaluate<[number, number, string]>(`(() => {
-    const row = document.querySelector('.item-open[href="${hash}"]')
-    const { x, y, width, height } = row.getBoundingClientRect()
-    return [x + width / 2, y + height / 2, row.textContent]
+    const link = document.querySelector('.${kind}[href="${hash}"]')
+    const { x, y, width, height } = link.getBoundingClientRect()
+    return [x + width / 2, y + height / 2, link.textContent]
   })()`)
   assert.ok(y > 0 && y < 844, `${hash} is in sight`)
   await page.pointer("Down", [x, y], "Finger")
@@ -42,28 +49,27 @@ scene("a tap opens a claim at once, then its evidence, and the way back leads to
       if (before !== "" && title() !== before) { took.push(performance.now() - clicked); before = "" }
     }).observe(document.body, { childList: true, subtree: true, characterData: true })
   })()`)
-  // Set, and not dragged: how far a list runs on after a finger lifts depends on the machine's load.
-  await page.evaluate(`scrollTo(0, 360)`)
-  await page.scrollSettled()
-  const left = await scrolled()
-  assert.ok(left > 0, "the list is longer than the phone, and it scrolled")
+  await scroll(360)
 
-  const claim = await tap("#claim.trains_in_an_hour")
+  const claim = await tap("item-open", "#claim.most_towns")
   await titled(claim)
   await page.scrollSettled()
   assert.equal(await scrolled(), 0, "a claim opens at its top")
   const wide = (part: string): Promise<number> => page.evaluate(`document.querySelector(".chart ${part}").getBoundingClientRect().width`)
   assert.equal(await wide(".course"), await wide(".ends"), "the line of the belief spans its picture")
-  await tap("#evidence.strong")
-  await titled("strong, in simulated")
+  await scroll(500)
+  await tap("item-open", "#evidence.porto-log")
+  await titled("porto-log, in porto")
 
-  await page.evaluate(`history.back()`)
+  await tap("button", "#claim.most_towns")
   await titled(claim)
+  await page.scrollSettled()
+  assert.equal(await scrolled(), 500, "the page's own way back shows the claim where it was left")
   await page.evaluate(`history.back()`)
   await titled("Every claim")
   await page.scrollSettled()
-  assert.equal(await scrolled(), left, "the list stands where it was left")
+  assert.equal(await scrolled(), 360, "the browser's way back shows the list where it was left")
   assert.deepEqual(await page.evaluate(`held`), [], "nothing waits behind a line")
   const took = await page.evaluate<number[]>(`took`)
-  assert.ok(took.length === 2 && took.every(ms => ms < 1000), `the two taps took ${took} ms`)
+  assert.ok(took.length === 3 && took.every(ms => ms < 1000), `the three taps took ${took} ms`)
 })
