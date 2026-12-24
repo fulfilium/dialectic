@@ -13,6 +13,15 @@
     `OpenTest` has a `rival` in place of its `prediction`.
 - The page keeps its reading through an address that names no place. After such an address, `#` showed a blank page or
   the instant and the store of the address before it.
+- A row is a claim. `Weighed::latest` and `Weighed::tests` hold each claim once, with its steps or its open tests
+  (`rows::by_claim`), so `worth::OpenTest` has no `claim`.
+  - `dialectic tests` prints each claim once, with its most urgent open test and a column `more` for the others.
+    `dialectic tests CLAIM` prints every open test of a claim.
+  - `dialectic moved` prints the claims whose belief moved, the last first: from its prior, to where it stands, by how
+    many pieces of evidence.
+- The page titles a claim by its sentence, and a row says how sure we are, in the IPCC's word with its number. What else
+  it says is a sentence of the library's (`words`). A claim's page shows its name once, and copies it for a command.
+- A reader that closes the pipe, as `dialectic show | head` does, ends the command quietly.
 - `scripts/check.sh` runs the checks that CI runs, part by part, and CI runs them by it.
 
 - `dialectic most CLAIM --why TEXT WRITE` marks a claim tested directly as said of most of its scope. The new event

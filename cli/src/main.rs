@@ -7,8 +7,8 @@
 //!   object's name. A record that a reading of the store would refuse is not written.
 //! - `show` prints each claim's belief, likelihood word, generality to the next pool of cells, tested pools over the
 //!   pools of its scope, confidence and usefulness, then the goal as a Prodrome term and its value, then each lineage of
-//!   groups and each pool of cells that the reading counts as one unit of evidence; `tests` prints each open prediction with its price,
-//!   most urgent first; `score` prints the Brier score of each registrant's stated predictions, beside the base rate's;
+//!   groups and each pool of cells that the reading counts as one unit of evidence; `moved` prints the claims whose belief has moved, the last first; `tests` prints the
+//!   claims with an open prediction by the most urgent one of each, and `tests CLAIM` every open prediction on a claim; `score` prints the Brier score of each registrant's stated predictions, beside the base rate's;
 //!   `plan` prints the open proposals that can start, ranked by the Gittins index of their best chain, then those that
 //!   wait on others; `why CLAIM` prints how the belief in a claim came about; `json` prints the confirmed reading as one JSON object for a program (each claim's statement, numbers at full
 //!   precision, and its evidence with outcomes).
@@ -17,6 +17,7 @@
 //!   the two differ.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::{BufWriter, ErrorKind, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -30,11 +31,12 @@ use dialectic::record::{
     Concern, Correlation, Directness, Evidence, Informativeness, Kind, Leaf, Outcome, Reach, Rule, Scope, Source,
     Status, Tree, pool_of,
 };
+use dialectic::rows::Of;
 use dialectic::scale::{Likelihood, Step};
 use dialectic::schema::{Closing, On, Record, Verdict, event};
 use dialectic::score::{base_rate, brier, scored};
 use dialectic::store::{self, Trust};
-use dialectic::worth::goal;
+use dialectic::worth::{OpenTest, goal};
 use prodrome_data::event::Actor;
 use prodrome_fpl::fpl::{Instant, iso, mk_ref, parse_iso};
 
@@ -67,7 +69,8 @@ const USAGE: &str = "usage:
             [--works P] WRITE
   dialectic done PROPOSAL WRITE
   dialectic drop PROPOSAL --why TEXT WRITE
-  dialectic show|tests|score|json --store DIR [--at INSTANT] [--untrusted ACTOR...]
+  dialectic show|moved|score|json --store DIR [--at INSTANT] [--untrusted ACTOR...]
+  dialectic tests [CLAIM] --store DIR [--at INSTANT] [--untrusted ACTOR...]
   dialectic why CLAIM --store DIR [--at INSTANT] [--untrusted ACTOR...]
   dialectic plan --store DIR [--discount G] [--at INSTANT] [--untrusted ACTOR...]
 where WRITE is --store DIR --actor ACTOR [--at INSTANT]; P, D, W and DELTA are numbers in [0, 1] with at most three
@@ -653,19 +656,39 @@ fn plan_lines(read: &Weighed, discount: f64) -> Vec<String> {
     lines
 }
 
-fn tests(read: &Weighed) -> Vec<String> {
+/// The claims whose belief has moved, the one that moved last first, each with the way its evidence took it.
+fn moved(read: &Weighed) -> Vec<String> {
+    let head = format!("{:<6} {:<6} {:<7} {:<20} {:<12} claim", "from", "to", "pieces", "last", "evidence");
+    let rows = read.latest.iter().map(|of| {
+        let last = &of.first.evidence;
+        let (from, to, pieces) = (of.from(), of.to(), of.rows().count());
+        format!("{from:<6.3} {to:<6.3} {pieces:<7} {:<20} {:<12} {}", iso(last.at), last.id, of.claim)
+    });
+    std::iter::once(head).chain(rows).collect()
+}
+
+/// The claims with an open test, each with its most urgent one and how many more it has; of one claim, every open test.
+fn tests(read: &Weighed, claim: Option<&str>) -> Result<Vec<String>, String> {
     let mut lines = vec![format!(
-        "{:<6} {:<9} {:<11} {:<20} {:<12} {:<8} {:<8} rival",
-        "price", "movement", "usefulness", "claim", "prediction", "P(h|H)", "P(h|R)"
+        "{:<6} {:<9} {:<11} {:<20} {:<12} {:<5} {:<8} {:<8} rival",
+        "price", "movement", "usefulness", "claim", "prediction", "more", "P(h|H)", "P(h|R)"
     )];
-    for t in &read.tests {
+    let row = |name: &str, t: &OpenTest, more: String| {
         let (h, r) = t.held_if;
-        lines.push(format!(
-            "{:<6.3} {:<9.3} {:<11.3} {:<20} {:<12} {h:<8.2} {r:<8.2} {}",
-            t.price, t.movement, t.usefulness, t.claim, t.evidence.id, t.rival
-        ));
+        format!(
+            "{:<6.3} {:<9.3} {:<11.3} {name:<20} {:<12} {more:<5} {h:<8.2} {r:<8.2} {}",
+            t.price, t.movement, t.usefulness, t.evidence.id, t.rival
+        )
+    };
+    match claim {
+        None => lines.extend(read.tests.iter().map(|of| row(&of.claim, &of.first, of.rest.len().to_string()))),
+        Some(name) if read.claims.contains_key(name) => {
+            let own = read.tests.iter().filter(|of| of.claim == name).flat_map(Of::rows);
+            lines.extend(own.map(|t| row(name, t, "-".to_owned())));
+        }
+        Some(name) => return Err(format!("{name} is not a claim here")),
     }
-    for (name, claim) in &read.tree.claims {
+    for (name, claim) in read.tree.claims.iter().filter(|(name, _)| claim.is_none_or(|only| only == *name)) {
         let Kind::Leaf(leaf) = &claim.kind else { continue };
         for e in leaf
             .evidence
@@ -675,7 +698,7 @@ fn tests(read: &Weighed) -> Vec<String> {
             lines.push(format!("contested: {} on {name}: two outcomes were written apart, so it moves nothing", e.id));
         }
     }
-    lines
+    Ok(lines)
 }
 
 /// How the belief in a claim tested directly came about: its prior, then each piece of evidence with the belief after it.
@@ -734,7 +757,8 @@ fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
     let subject = args.positional.first().cloned();
     let render = |read: &Weighed| match (command, &subject) {
         ("show", _) => Ok(show(read)),
-        ("tests", _) => Ok(tests(read)),
+        ("tests", claim) => tests(read, claim.as_deref()),
+        ("moved", _) => Ok(moved(read)),
         ("json", _) => Ok(json(read)),
         ("plan", _) => Ok(plan_lines(read, discount)),
         ("why", Some(claim)) => why(read, claim),
@@ -748,7 +772,7 @@ fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
         .into_iter()
         .map(|a| Actor::new(a).map_err(|e| e.to_string()))
         .collect::<Result<Vec<_>, _>>()?;
-    args.done(usize::from(command == "why"))?;
+    args.done(usize::from(matches!(command, "why" | "tests")))?;
     let dag = store::open(&dir).dag().map_err(|e| e.to_string())?;
     let trust = Trust::except(untrusted);
     let weighed = |trust: &Trust| tree(&dag, at, trust).map(Weighed::of).map_err(|e| e.0);
@@ -778,6 +802,14 @@ fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
     Ok(lines)
 }
 
+fn print(lines: &[String]) -> std::io::Result<()> {
+    let mut out = BufWriter::new(std::io::stdout().lock());
+    for line in lines {
+        writeln!(out, "{line}")?;
+    }
+    out.flush()
+}
+
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
     let Some((command, rest)) = words.split_first() else {
@@ -791,16 +823,19 @@ fn main() -> ExitCode {
             }
             _ => Err(USAGE.to_owned()),
         },
-        "show" | "tests" | "score" | "json" | "plan" | "why" => read(command, args),
+        "show" | "moved" | "tests" | "score" | "json" | "plan" | "why" => read(command, args),
         _ => write(command, args).map(|name| vec![name]),
     });
     match result {
-        Ok(lines) => {
-            for line in lines {
-                println!("{line}");
+        Ok(lines) => match print(&lines) {
+            Ok(()) => ExitCode::SUCCESS,
+            // The reader, such as `head`, has seen enough.
+            Err(e) if e.kind() == ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("dialectic {command}: {e}");
+                ExitCode::FAILURE
             }
-            ExitCode::SUCCESS
-        }
+        },
         Err(e) => {
             eprintln!("dialectic {command}: {e}");
             ExitCode::FAILURE

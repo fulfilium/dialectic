@@ -12,6 +12,7 @@ use dialectic::record::{
     Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Outcome, Prediction, Prior, Reach, Rule,
     Scope, Source, Tree, Tuning,
 };
+use dialectic::rows::{Of, by_claim};
 use dialectic::scale::{LABELS, Likelihood, Step};
 use dialectic::schema::{On, Record, Verdict, event};
 use dialectic::score::scored;
@@ -1452,6 +1453,27 @@ fn an_adopted_method_is_worth_its_usefulness_times_the_chance_it_works_and_shows
     assert!(side > leaf, "at equal usefulness the likelier method is worth more to adopt: {side} against {leaf}");
 }
 
+/// A list told by claim: each claim stands once, in the order of the claims' first rows in the list, and holds exactly
+/// its own rows in their order (docs/design.typ, "A row is a claim"). Told again, it is the same.
+#[test]
+fn a_list_told_by_claim_keeps_every_row_and_the_order_of_the_first() {
+    let mut rng = Xorshift(0x2545f4914f6cdd1d);
+    for _ in 0..200 {
+        let list: Vec<(String, usize)> = (0..rng.below(20)).map(|k| (format!("claim-{}", rng.below(6)), k)).collect();
+        let told = by_claim(list.clone());
+        assert!(told.is_sorted_by(|a, b| a.first < b.first), "{told:?}");
+        for of in &told {
+            let own: Vec<usize> = list.iter().filter(|(claim, _)| *claim == of.claim).map(|(_, k)| *k).collect();
+            assert_eq!(of.rows().copied().collect::<Vec<_>>(), own, "{}", of.claim);
+        }
+        let mut rows: Vec<usize> = told.iter().flat_map(Of::rows).copied().collect();
+        rows.sort_unstable();
+        assert_eq!(rows, (0..list.len()).collect::<Vec<_>>(), "no row is lost and none stands twice");
+        let again = by_claim(told.iter().flat_map(|of| of.rows().map(|row| (of.claim.clone(), *row))));
+        assert_eq!(again, told);
+    }
+}
+
 /// The numbers and orders of a reading are the ones their definitions give, over a store of the size a project reaches:
 /// a claim's usefulness is the goal with the claim held at 1 less the goal with it at 0, plus the weighted usefulness of
 /// what it serves, at most 1 (docs/design.typ, "Goal edges"). Here each is found afresh from the tree, for one claim at a
@@ -1494,10 +1516,15 @@ fn a_reading_holds_the_numbers_their_definitions_give() {
     );
     assert_eq!(read.by_usefulness.len(), read.claims.len());
     assert!(
-        read.latest.is_sorted_by_key(|(_, m)| std::cmp::Reverse((m.evidence.at, &m.evidence.id))),
-        "the latest first"
+        read.latest.iter().map(|of| &of.first).is_sorted_by_key(|m| std::cmp::Reverse((m.evidence.at, &m.evidence.id))),
+        "the claim that moved last first"
     );
-    assert!(read.tests.is_sorted_by(|a, b| a.price <= b.price), "the most urgent first");
+    assert!(read.tests.is_sorted_by(|a, b| a.first.price <= b.first.price), "the most urgent first");
+    for of in &read.latest {
+        assert_eq!(Some(of.to()), read.claims[&of.claim].belief.point, "{}: its steps end at its belief", of.claim);
+        let Kind::Leaf(leaf) = &read.tree.claims[&of.claim].kind else { panic!("only evidence moves a belief") };
+        assert!((of.from() - leaf.prior.p).abs() < 1e-12, "{}: its steps begin at its prior", of.claim);
+    }
 
     // Each order holds everything it orders: the steps that moved a belief, and the predictions that nobody has read.
     let leaves = || {
@@ -1511,9 +1538,15 @@ fn a_reading_holds_the_numbers_their_definitions_give() {
         ids
     };
     let moved = leaves().flat_map(course).filter(|step| step.from != step.to).map(|step| step.evidence.id);
-    assert_eq!(sorted(read.latest.iter().map(|(_, m)| m.evidence.id.clone()).collect()), sorted(moved.collect()));
+    assert_eq!(
+        sorted(read.latest.iter().flat_map(Of::rows).map(|m| m.evidence.id.clone()).collect()),
+        sorted(moved.collect())
+    );
     let open = |e: &&Evidence| matches!(&e.source, Source::Prediction(p) if p.outcome == Outcome::Open);
     let unread = leaves().flat_map(|leaf| leaf.evidence.iter().filter(open)).map(|e| e.id.clone());
-    assert_eq!(sorted(read.tests.iter().map(|t| t.evidence.id.clone()).collect()), sorted(unread.collect()));
+    assert_eq!(
+        sorted(read.tests.iter().flat_map(Of::rows).map(|t| t.evidence.id.clone()).collect()),
+        sorted(unread.collect())
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

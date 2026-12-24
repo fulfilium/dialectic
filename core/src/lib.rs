@@ -50,11 +50,13 @@ pub mod grade;
 pub mod plan;
 pub mod reading;
 pub mod record;
+pub mod rows;
 pub mod scale;
 pub mod schema;
 pub mod score;
 pub mod store;
 pub mod weighed;
+pub mod words;
 pub mod worth;
 
 /// Prints a term in Prodrome's grammar, as a store holds it.

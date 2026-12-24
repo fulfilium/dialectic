@@ -31,13 +31,15 @@ pub struct Location {
     hash: String,
 }
 
-/// What happens: an answer comes, or the address moves. Nothing is typed or pressed, because every press is a link.
+/// What happens: an answer comes, the address moves, or a claim's name is copied. Every other press is a link.
 #[derive(Debug, Clone)]
 pub enum Msg {
     /// The host's answer to an ask of the store's reading.
     Answered(Ask, Answer<Text>),
     /// The fragment the address holds now.
     Moved(String),
+    /// This text goes to the clipboard.
+    Copied(String),
 }
 
 type Slot = prosopon::Slot<Never, Ask>;

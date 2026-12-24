@@ -131,8 +131,6 @@ pub fn price(usefulness: f64, movement: f64, at: Instant) -> f64 {
 /// A registered prediction that nobody has read, with what reading it is worth.
 #[derive(Clone, Debug)]
 pub struct OpenTest {
-    /// The claim it tests.
-    pub claim: String,
     /// Its record.
     pub evidence: Evidence,
     /// The rival it was registered against.
@@ -147,8 +145,8 @@ pub struct OpenTest {
     pub price: f64,
 }
 
-/// The open tests, the most urgent first. A test whose rival would meet its line too moves nothing.
-pub(crate) fn open_tests(tree: &Tree, usefulness: &BTreeMap<&str, f64>) -> Vec<OpenTest> {
+/// The open tests, the most urgent first, each with the name of its claim. A test whose rival would meet its line too moves nothing.
+pub(crate) fn open_tests(tree: &Tree, usefulness: &BTreeMap<&str, f64>) -> Vec<(String, OpenTest)> {
     let mut all = Vec::new();
     for (claim, c) in &tree.claims {
         let Kind::Leaf(leaf) = &c.kind else { continue };
@@ -164,17 +162,17 @@ pub(crate) fn open_tests(tree: &Tree, usefulness: &BTreeMap<&str, f64>) -> Vec<O
                 Informativeness::Informative => moved(leaf, held_if_claim, held_if_rival, evidence.steps()),
                 Informativeness::Uninformative => 0.0,
             };
-            all.push(OpenTest {
-                claim: claim.clone(),
+            let test = OpenTest {
                 evidence: evidence.clone(),
                 rival: prediction.rival.clone(),
                 held_if: (held_if_claim, held_if_rival),
                 usefulness,
                 movement,
                 price: price(usefulness, movement, tree.at),
-            });
+            };
+            all.push((claim.clone(), test));
         }
     }
-    all.sort_by(|a, b| a.price.total_cmp(&b.price));
+    all.sort_by(|(_, a), (_, b)| a.price.total_cmp(&b.price));
     all
 }

@@ -77,8 +77,9 @@ The energy claim started at 0.3. Dialectic raises it to 0.632 on a registered pr
 another climate, and leaves it where it was on a second prediction that the rival would also pass. Its generality is lower
 than its belief, because only one of its three climates was tested. A parent's next cell is its rule over its parts'
 next cells, so a parent stated generally is not established by a part that held in one place. In the `cells` column, the first number counts the
-tested cells and the second the cells of the claim's scope; cells declared one pool count once in both. `dialectic tests` lists the open predictions, most
-urgent first, and `dialectic score` prints each registrant's Brier score beside the base rate's. Each reading takes
+tested cells and the second the cells of the claim's scope; cells declared one pool count once in both. `dialectic tests` lists the claims with an open prediction,
+each with its most urgent one, and `dialectic tests CLAIM` every open prediction on a claim. `dialectic moved` lists the claims
+whose belief moved, the last first, from the prior of each to where it stands. `dialectic score` prints each registrant's Brier score beside the base rate's. Each reading takes
 `--at`, so `show --at 2026-09-11` says what was believed before the study was cited, and `--untrusted assistant` reads
 an agent's results as claims and prints the reading that trusts every writer where the two differ.
 
@@ -96,11 +97,14 @@ this, never the table that `show` lays out for a person.
 `nix run ./page` serves it with the worked example's store. Its address says what is read, so a link shows everyone the
 same page:
 
-- `#`, `#claims` and `#claim.NAME` are its three views.
+- `#`, `#claims` and `#claim.NAME` are its three views. A claim is titled by its sentence, and its own page shows the name
+  that a command takes and copies it.
 - After a `?`, `store=` names another store (a URL, or `gh:owner/repo@rev/dir` for one on GitHub), `at=` an instant, and
   `without=` a writer whose results are read as claims only.
 
-`nix run ./page#carry -- STORE OUT` writes the page with the store inside it, for a host that serves a few files.
+`nix run ./page#carry -- STORE OUT` writes the page with the store inside it. Use it for a host that
+serves a few files, and for a store of many objects: a store beside the page is one request for each object, and a page
+that carries its store makes none.
 
 `AGENTS.md` holds the seven rules that keep the page small.
 

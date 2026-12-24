@@ -15,6 +15,7 @@ use crate::bounds::{Interval, beliefs, next_cells};
 use crate::grade::confidence;
 use crate::plan::{Worth, worth};
 use crate::record::{Kind, Tree};
+use crate::rows::{Of, by_claim};
 use crate::scale::Confidence;
 use crate::worth::{OpenTest, goal_value, open_tests, usefulness};
 
@@ -28,11 +29,11 @@ pub struct Weighed {
     pub claims: BTreeMap<String, Numbers>,
     /// The claims' names, the most useful first and those equally useful by name.
     pub by_usefulness: Vec<String>,
-    /// What moved a belief, the latest first, each with the name of its claim. Evidence that moved none, such as a
-    /// second result in one pool, is left out.
-    pub latest: Vec<(String, Moved)>,
-    /// The open tests, the most urgent first.
-    pub tests: Vec<OpenTest>,
+    /// The claims whose belief has moved, the one that moved last first, each with its steps, the latest first. Evidence
+    /// that moved none, such as a second result in one pool, is left out.
+    pub latest: Vec<Of<Moved>>,
+    /// The claims with an open test, by the most urgent test of each, which stands first among the claim's own.
+    pub tests: Vec<Of<OpenTest>>,
     /// What each proposal is worth by itself, by name.
     pub worths: BTreeMap<String, Worth>,
     /// The goal with its value at the claims' expected deliveries, if one is written.
@@ -82,7 +83,8 @@ impl Weighed {
         let mut latest: Vec<(String, Moved)> =
             steps.filter(|(_, step)| step.from != step.to).map(|(name, step)| (name.clone(), step.clone())).collect();
         latest.sort_by(|(_, a), (_, b)| (b.evidence.at, &b.evidence.id).cmp(&(a.evidence.at, &a.evidence.id)));
-        let tests = open_tests(&tree, &useful);
+        let latest = by_claim(latest);
+        let tests = by_claim(open_tests(&tree, &useful));
         let worths = tree.proposals.iter().map(|(name, p)| (name.clone(), worth(&tree, &useful, p))).collect();
         let goal = tree.goal.as_ref().map(|goal| (goal.clone(), goal_value(&tree, goal, &known, None)));
         Weighed { claims, by_usefulness, latest, tests, worths, goal, tree }
