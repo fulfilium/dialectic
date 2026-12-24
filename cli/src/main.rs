@@ -944,7 +944,7 @@ fn context(read: &Weighed, name: &str) -> Result<Vec<String>, String> {
             let remarks = indented(remarks.iter().map(|r| words::remark(r, seen)).collect());
             let claims = claims
                 .iter()
-                .flat_map(|of| [vec!["what surrounds that claim:".to_owned()], claim_lines(read, of)].concat())
+                .flat_map(|of| [vec![format!("what surrounds {}:", of.name)], claim_lines(read, of)].concat())
                 .collect();
             [head, requires, remarks, claims].concat()
         }

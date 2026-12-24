@@ -605,7 +605,7 @@ It costs 4 hours, and its writer expects it to succeed 9 times in 10.
 It would test one_number: if that is true, the test should hold 9 times in 10, and if not, 3 times in 10.
 It would test attic: if that is true, the test should hold 9 times in 10, and if not, 5 times in 10.
   It was closed. [Written by engineer on 22 October]
-what surrounds that claim:
+what surrounds attic:
 attic: The attic is insulated as planned
 About as likely as not, 0.60. Our confidence in the evidence is very low. Its chance of holding somewhere new is 0.60. It is worth 0.21 to the goal.
 It leads to the goal by these claims.
@@ -616,7 +616,7 @@ beside it, for few_real_days:
   one_number: The house's heat loss is one number, so a week of readings fits it (About as likely as not, 0.50)
 reasons:
   It began at 0.60, set by lead. [The builder's receipt says so]
-what surrounds that claim:
+what surrounds one_number:
 one_number: The house's heat loss is one number, so a week of readings fits it
 About as likely as not, 0.50. Our confidence in the evidence is very low. Its chance of holding somewhere new is 0.50. It is worth 0.42 to the goal.
 It leads to the goal by these claims.
