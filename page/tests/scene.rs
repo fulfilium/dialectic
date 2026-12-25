@@ -115,6 +115,7 @@ fn golden() -> Vec<(String, f64)> {
 fn the_page_says_what_the_command_line_prints() {
     let mut browser = Browser::open("");
     let home = browser.page();
+    assert_eq!(browser.host.news().expect("news"), r#"{"type":"None"}"#, "a store just read is not news");
     for words in [
         "The goal",
         "The learned controller uses less energy",
@@ -133,7 +134,7 @@ fn the_page_says_what_the_command_line_prints() {
     let asked = browser.asked;
 
     browser.go("#claims");
-    let (claims, facts) = (browser.links(), browser.all("item-facts"));
+    let (claims, facts) = (browser.links(), browser.all("fact"));
     assert_eq!(claims.len(), 11);
     let golden = golden();
     assert_eq!(golden.len(), 10, "one claim of the eleven is composed, and its belief is an interval");
@@ -168,7 +169,7 @@ fn the_page_says_what_the_command_line_prints() {
         "its way to the goal, and what stands beside it"
     );
     browser.go("#claim.worth_it");
-    assert!(browser.all("facts")[0].ends_with("As things stand, it adds next to nothing to the goal."));
+    assert!(browser.all("standing")[0].ends_with("As things stand, it adds next to nothing to the goal."));
 
     // The same objects read at another instant, and without a writer: the numbers of the example's earlier tables.
     browser.go("#claim.saves_energy?at=2026-09-11T00:00:00");

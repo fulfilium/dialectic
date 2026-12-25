@@ -36,6 +36,7 @@ const tap = async (kind: "item-open" | "button", hash: string): Promise<string> 
 scene("a tap opens a claim at once, then its evidence, and the way back leads to the list", async () => {
   await page.navigate(`${address}#claims`)
   await titled("Every claim")
+  assert.equal(await page.evaluate(`document.querySelector(".toast.standing")`), null, "a store just read is not news")
   // From here on: each "N updates" that stands on the page, also one that goes again, and how long after each click the
   // page has another title.
   await page.evaluate(`(() => {
@@ -55,7 +56,7 @@ scene("a tap opens a claim at once, then its evidence, and the way back leads to
   await titled(claim)
   await page.scrollSettled()
   assert.equal(await scrolled(), 0, "a claim opens at its top")
-  const wide = (part: string): Promise<number> => page.evaluate(`document.querySelector(".chart ${part}").getBoundingClientRect().width`)
+  const wide = (part: string): Promise<number> => page.evaluate(`document.querySelector(".steps ${part}").getBoundingClientRect().width`)
   assert.equal(await wide(".course"), await wide(".ends"), "the line of the belief spans its picture")
   await scroll(500)
   await tap("item-open", "#evidence.porto-log")
@@ -72,4 +73,21 @@ scene("a tap opens a claim at once, then its evidence, and the way back leads to
   assert.deepEqual(await page.evaluate(`held`), [], "nothing waits behind a line")
   const took = await page.evaluate<number[]>(`took`)
   assert.ok(took.length === 3 && took.every(ms => ms < 1000), `the three taps took ${took} ms`)
+})
+
+scene("the way back past another claim leads to the first page as it was left", async () => {
+  await page.navigate(`${address}#`)
+  await titled("What we believe")
+  await scroll(200)
+  const first = await tap("item-open", "#claim.saves_energy")
+  await titled(first)
+  await page.evaluate(`document.querySelector('.item-open[href="#claim.few_real_days"]').scrollIntoView({ block: "center" })`)
+  await page.scrollSettled()
+  const second = await tap("item-open", "#claim.few_real_days")
+  await titled(second)
+  await page.scrollSettled()
+  await tap("button", "#")
+  await titled("What we believe")
+  await page.scrollSettled()
+  assert.equal(await scrolled(), 200, "the first page stands where it was left")
 })

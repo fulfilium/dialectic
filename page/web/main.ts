@@ -31,6 +31,20 @@ await init({ module_or_path: new URL("./page_bg.wasm", import.meta.url) }).catch
   throw e
 })
 
+// The way back may lead further than the place before this one, as from a claim that was opened out of another. The browser
+// goes to where that place stands in its history, so it is as the person left it. Prosopon does this for the place just
+// before (docs/what-was-missing.md, "A way back past the place before").
+const place = (url: string | null): string => (url ?? "").replace(/#$/, "")
+addEventListener("click", e => {
+  const way = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a.back") : null
+  if (way === null || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+  const earlier = navigation.entries().slice(0, navigation.currentEntry?.index ?? 0)
+  const left = earlier.reverse().find(entry => entry.sameDocument && place(entry.url) === place(way.href))
+  if (left === undefined) return
+  e.preventDefault()
+  navigation.traverseTo(left.key)
+})
+
 plain.mount({
   page: "dialectic",
   flags: () => JSON.stringify({ base, hash: location.hash }),
