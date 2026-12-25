@@ -43,6 +43,7 @@
     leads to a page that was open before, also past other claims. The page needs Chrome 105, Safari 26.2 or Firefox 147, or a later one.
   - The page has the colours, fonts and distances of Prosopon's new look, and a claim's sentence has the whole width under the way back.
   - Prosopon is at `c8c5faa`, and Prodrome at `204835c` in both workspaces.
+  - The page's paragraphs have Prosopon's look, so a claim's "Likely, 0.90" is not bold and the line that says as of when is not small.
   - Prosopon's `pageOf` builds the page, which is served with `serve.mjs`, `tokens.css` and `components.css` beside it.
 - A reader that closes the pipe, as `dialectic show | head` does, ends the command quietly.
 - `scripts/check.sh` runs the checks that CI runs, part by part, and CI runs them by it.
