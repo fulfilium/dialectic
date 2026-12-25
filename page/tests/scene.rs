@@ -79,7 +79,9 @@ impl Browser {
         let mut ids = Vec::new();
         self.dom.ids(ROOT, &mut ids);
         let to = |id: u32| match &self.dom.nodes[&id] {
-            Shape::Element { attrs, .. } if attrs.get("class").is_some_and(|c| c.contains("item-open")) => {
+            Shape::Element { attrs, .. }
+                if attrs.get("class").is_some_and(|c| c.split(' ').any(|word| word == "prosopon-item-open")) =>
+            {
                 attrs.get("href").cloned()
             }
             _ => None,
@@ -134,7 +136,7 @@ fn the_page_says_what_the_command_line_prints() {
     let asked = browser.asked;
 
     browser.go("#claims");
-    let (claims, facts) = (browser.links(), browser.all("fact"));
+    let (claims, facts) = (browser.links(), browser.all("prosopon-fact"));
     assert_eq!(claims.len(), 11);
     let golden = golden();
     assert_eq!(golden.len(), 10, "one claim of the eleven is composed, and its belief is an interval");
@@ -169,16 +171,16 @@ fn the_page_says_what_the_command_line_prints() {
         "its way to the goal, and what stands beside it"
     );
     browser.go("#claim.worth_it");
-    assert!(browser.all("standing")[0].ends_with("As things stand, it adds next to nothing to the goal."));
+    assert!(browser.all("prosopon-sentence")[1].ends_with("As things stand, it adds next to nothing to the goal."));
 
     // The same objects read at another instant, and without a writer: the numbers of the example's earlier tables.
     browser.go("#claim.saves_energy?at=2026-09-11T00:00:00");
-    assert_eq!(browser.all("sure")[0], "About as likely as not, 0.46");
+    assert_eq!(browser.all("prosopon-sentence")[0], "About as likely as not, 0.46");
     assert!(browser.page().contains("The savings come from a lower set point"), "the rival stands beside the claim");
     browser.go("#claim.trains_in_an_hour?at=2026-09-21T00:00:00");
-    assert_eq!(browser.all("sure")[0], "Likely, 0.77");
+    assert_eq!(browser.all("prosopon-sentence")[0], "Likely, 0.77");
     browser.go("#claim.trains_in_an_hour?at=2026-09-21T00:00:00&without=assistant");
-    assert_eq!(browser.all("sure")[0], "About as likely as not, 0.40");
+    assert_eq!(browser.all("prosopon-sentence")[0], "About as likely as not, 0.40");
     assert_eq!(browser.asked, asked, "another reading of one store fetches nothing");
 
     for (hash, words) in [
@@ -187,7 +189,8 @@ fn the_page_says_what_the_command_line_prints() {
         ("#evidence.none", "This store holds no evidence none"),
     ] {
         browser.go(hash);
-        assert!(browser.all("refused")[0].starts_with(words), "{hash}: {:?}", browser.all("refused"));
+        let said = browser.all("prosopon-sentence");
+        assert!(said[0].starts_with(words), "{hash}: {said:?}");
     }
 }
 

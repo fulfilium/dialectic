@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use components::{Back, Go, Share, Steps, Title, item, label};
+use components::{Back, Go, Share, Steps, Title, item, label, sentence};
 use dialectic::Weighed;
 use dialectic::belief::rivals;
 use dialectic::context::{Context, Exhibit};
@@ -11,7 +11,7 @@ use dialectic::record::Kind;
 use dialectic::words;
 use prodrome_fpl::fpl::Instant;
 use viewtree::gap::Mark;
-use viewtree::kit::{disclosure, para};
+use viewtree::kit::disclosure;
 use viewtree::{Node, view};
 
 use crate::Msg;
@@ -26,9 +26,9 @@ pub fn page(model: &Model) -> Node<Msg> {
     let only = |words| components::page("Dialectic", Back::Nowhere, words);
     let (place, read, left_out) = match (&model.place, &model.load) {
         (Err(words), _) | (_, Load::Failed(words) | Load::Held(_, _, Err(words))) => {
-            return only(para("refused", words.as_str()));
+            return only(sentence(words.as_str()));
         }
-        (_, Load::Reading(_)) => return only(para("reading", "Reading the store")),
+        (_, Load::Reading(_)) => return only(sentence("Reading the store")),
         (Ok(place), Load::Held(_, left_out, Ok(read))) => (place, read, *left_out),
     };
     let title = |sight: &Sight| match sight {
@@ -85,11 +85,11 @@ fn index(place: &Place, read: &Weighed) -> Parts {
 /// sentence is the page's title.
 fn claim(place: &Place, read: &Weighed, name: &str) -> Parts {
     let Some(context) = Context::of(read, name) else {
-        return vec![Some(para("refused", format!("This store holds no claim {name} at this instant.")))];
+        return vec![Some(sentence(format!("This store holds no claim {name} at this instant.")))];
     };
     let (tree, numbers, seen) = (&read.tree, context.numbers, read.tree.at);
-    let sure = para("sure", words::sure(numbers.belief));
-    let standing = para("standing", words::standing(numbers, tree.goal.as_ref()));
+    let sure = sentence(words::sure(numbers.belief));
+    let standing = sentence(words::standing(numbers, tree.goal.as_ref()));
     let rows = |names: &[&str]| names.iter().map(|name| row(place, read, name)).collect::<Vec<_>>();
     let purpose = tree.goal.as_ref().map(|_| label(words::purpose(&context)));
     let aside = context.aside().map(|above| {
@@ -134,7 +134,7 @@ fn claim(place: &Place, read: &Weighed, name: &str) -> Parts {
         list("What was said of it", said(context.remarks.iter().map(|r| words::remark(r, seen)))),
         Some(pile(vec![named.draw(Mark::Quiet)])),
     ];
-    let head = Some(view! { Div [sure, standing] });
+    let head = Some(components::column([("sure", sure), ("standing", standing)]));
     [vec![head], why, vec![tests, goal, list("It also bears on", aside.collect())], beside.collect(), around].concat()
 }
 
@@ -153,10 +153,10 @@ fn line(picture: &Picture) -> Node<Msg> {
 /// One piece of evidence: what it did, the claim it bears on, and what the store says of it in the order it happened.
 fn evidence(place: &Place, read: &Weighed, id: &str) -> Parts {
     let Some(exhibit) = Exhibit::of(read, id) else {
-        return vec![Some(para("refused", format!("This store holds no evidence {id} at this instant.")))];
+        return vec![Some(sentence(format!("This store holds no evidence {id} at this instant.")))];
     };
     vec![
-        Some(para("sure", words::did(&exhibit, read.tree.at))),
+        Some(sentence(words::did(&exhibit, read.tree.at))),
         list("What it bears on", vec![row(place, read, exhibit.claim)]),
         list("What was written", said(words::told(&exhibit, read.tree.at).into_iter())),
     ]
@@ -173,7 +173,7 @@ fn foot(place: &Place, read: &Weighed, left_out: usize) -> Node<Msg> {
         actors => format!(", not trusting {}", actors.join(", ")),
     };
     let missing = if left_out == 0 { String::new() } else { format!(". {left_out} objects could not be read") };
-    para("foot", format!("{}{without}{missing}", words::as_of(read.tree.at)))
+    sentence(format!("{}{without}{missing}", words::as_of(read.tree.at)))
 }
 
 /// Rows under a heading, and nothing where there are none.
@@ -195,7 +195,7 @@ fn fold(number: String, rows: Vec<Node<Msg>>) -> Option<Node<Msg>> {
 
 /// Rows, each known by where it stands: the page of one address holds the same ones until it is left.
 fn pile(rows: Vec<Node<Msg>>) -> Node<Msg> {
-    components::rows(rows.into_iter().enumerate().map(|(n, row)| (n.to_string(), row)))
+    components::rows(rows.into_iter().enumerate().map(|(n, row)| (n.to_string(), row))).into()
 }
 
 /// A claim in a list, linked to its page.

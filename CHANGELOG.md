@@ -42,7 +42,7 @@
   - A claim opens at its top. The browser's way back shows a place where it was left, and so does the page's own when it
     leads to a page that was open before, also past other claims. The page needs Chrome 105, Safari 26.2 or Firefox 147, or a later one.
   - The page has the colours, fonts and distances of Prosopon's new look, and a claim's sentence has the whole width under the way back.
-  - Prosopon is at `7e4bc25`, and Prodrome at `ce1755b` in both workspaces.
+  - Prosopon is at `c8c5faa`, and Prodrome at `204835c` in both workspaces.
   - Prosopon's `pageOf` builds the page, which is served with `serve.mjs`, `tokens.css` and `components.css` beside it.
 - A reader that closes the pipe, as `dialectic show | head` does, ends the command quietly.
 - `scripts/check.sh` runs the checks that CI runs, part by part, and CI runs them by it.
