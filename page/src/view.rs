@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use components::{Back, Go, Share, Steps, Title, item, label, sentence};
+use components::{Back, Go, Share, Steps, Telling, Title, item, label, sentence};
 use dialectic::Weighed;
 use dialectic::belief::rivals;
 use dialectic::context::{Context, Exhibit};
@@ -26,9 +26,9 @@ pub fn page(model: &Model) -> Node<Msg> {
     let only = |words| components::page("Dialectic", Back::Nowhere, words);
     let (place, read, left_out) = match (&model.place, &model.load) {
         (Err(words), _) | (_, Load::Failed(words) | Load::Held(_, _, Err(words))) => {
-            return only(sentence(words.as_str()));
+            return only(sentence(Telling::Read, words.as_str()));
         }
-        (_, Load::Reading(_)) => return only(sentence("Reading the store")),
+        (_, Load::Reading(_)) => return only(sentence(Telling::Read, "Reading the store")),
         (Ok(place), Load::Held(_, left_out, Ok(read))) => (place, read, *left_out),
     };
     let title = |sight: &Sight| match sight {
@@ -85,11 +85,11 @@ fn index(place: &Place, read: &Weighed) -> Parts {
 /// sentence is the page's title.
 fn claim(place: &Place, read: &Weighed, name: &str) -> Parts {
     let Some(context) = Context::of(read, name) else {
-        return vec![Some(sentence(format!("This store holds no claim {name} at this instant.")))];
+        return vec![Some(sentence(Telling::Read, format!("This store holds no claim {name} at this instant.")))];
     };
     let (tree, numbers, seen) = (&read.tree, context.numbers, read.tree.at);
-    let sure = sentence(words::sure(numbers.belief));
-    let standing = sentence(words::standing(numbers, tree.goal.as_ref()));
+    let sure = sentence(Telling::Read, words::sure(numbers.belief));
+    let standing = sentence(Telling::Read, words::standing(numbers, tree.goal.as_ref()));
     let rows = |names: &[&str]| names.iter().map(|name| row(place, read, name)).collect::<Vec<_>>();
     let purpose = tree.goal.as_ref().map(|_| label(words::purpose(&context)));
     let aside = context.aside().map(|above| {
@@ -153,10 +153,10 @@ fn line(picture: &Picture) -> Node<Msg> {
 /// One piece of evidence: what it did, the claim it bears on, and what the store says of it in the order it happened.
 fn evidence(place: &Place, read: &Weighed, id: &str) -> Parts {
     let Some(exhibit) = Exhibit::of(read, id) else {
-        return vec![Some(sentence(format!("This store holds no evidence {id} at this instant.")))];
+        return vec![Some(sentence(Telling::Read, format!("This store holds no evidence {id} at this instant.")))];
     };
     vec![
-        Some(sentence(words::did(&exhibit, read.tree.at))),
+        Some(sentence(Telling::Read, words::did(&exhibit, read.tree.at))),
         list("What it bears on", vec![row(place, read, exhibit.claim)]),
         list("What was written", said(words::told(&exhibit, read.tree.at).into_iter())),
     ]
@@ -173,7 +173,7 @@ fn foot(place: &Place, read: &Weighed, left_out: usize) -> Node<Msg> {
         actors => format!(", not trusting {}", actors.join(", ")),
     };
     let missing = if left_out == 0 { String::new() } else { format!(". {left_out} objects could not be read") };
-    sentence(format!("{}{without}{missing}", words::as_of(read.tree.at)))
+    sentence(Telling::Note, format!("{}{without}{missing}", words::as_of(read.tree.at)))
 }
 
 /// Rows under a heading, and nothing where there are none.

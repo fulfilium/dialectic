@@ -19,10 +19,10 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 dialectic = { path = "../core" }
-viewtree = { git = "https://github.com/fulfilium/prosopon", rev = "c8c5faa776d6bf5602d32d4fbc1533b5a8a90b18", features = ["host"] }
-prosopon = { git = "https://github.com/fulfilium/prosopon", rev = "c8c5faa776d6bf5602d32d4fbc1533b5a8a90b18" }
-components = { git = "https://github.com/fulfilium/prosopon", rev = "c8c5faa776d6bf5602d32d4fbc1533b5a8a90b18" }
-prosopon-store = { git = "https://github.com/fulfilium/prosopon", rev = "c8c5faa776d6bf5602d32d4fbc1533b5a8a90b18" }
+viewtree = { git = "https://github.com/fulfilium/prosopon", rev = "c79eddecf2a15aa577d7bd39ae21326b76b12151", features = ["host"] }
+prosopon = { git = "https://github.com/fulfilium/prosopon", rev = "c79eddecf2a15aa577d7bd39ae21326b76b12151" }
+components = { git = "https://github.com/fulfilium/prosopon", rev = "c79eddecf2a15aa577d7bd39ae21326b76b12151" }
+prosopon-store = { git = "https://github.com/fulfilium/prosopon", rev = "c79eddecf2a15aa577d7bd39ae21326b76b12151" }
 prodrome-data = { git = "https://github.com/fulfilium/prodrome", rev = "204835c29139afb3cd29beeb871690ad62fd21b8" }
 prodrome-fpl = { git = "https://github.com/fulfilium/prodrome", rev = "204835c29139afb3cd29beeb871690ad62fd21b8" }
 prodrome-json = { git = "https://github.com/fulfilium/prodrome", rev = "204835c29139afb3cd29beeb871690ad62fd21b8" }
