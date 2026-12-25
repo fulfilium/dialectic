@@ -8,12 +8,12 @@ mod model;
 mod place;
 mod view;
 
-use prodrome_json::{At, FromJson, Refused};
+use prodrome_json::FromJson;
 use prosopon::{Never, Reply};
 use prosopon_store::list::Row;
 use prosopon_store::{Ask, Effect};
 use viewtree::host::Hosted;
-use viewtree::{Answer, Beside, Frontier, Handle, Node, Program, ReadAt, Text};
+use viewtree::{Answer, Beside, Handle, Node, Program, Text};
 
 pub use model::Model;
 pub use place::{Place, Reader, Sight};
@@ -39,31 +39,14 @@ pub enum Msg {
 type Slot = prosopon::Slot<Never, Ask>;
 type Wire = prosopon::Input<Never, Handle, Handle, Handle, Beside>;
 
-/// A message from outside, which here is the person's own: they opened the page or moved its address, and it hears nothing
-/// but the address and the files it asked for then. As anybody else's, the rows of a store just read would be news, and
-/// a line over them would say how many are new.
-pub struct Own<T>(T);
-
-impl<T: FromJson> FromJson for Own<T> {
-    fn read(at: At<'_>) -> Result<Self, Refused> {
-        T::read(at).map(Own)
-    }
-}
-
-impl<T> Frontier for Own<T> {
-    fn at(&self) -> ReadAt {
-        ReadAt::Own
-    }
-}
-
 /// An input is an answer or a move of the address: the page keeps nothing on the device.
 fn heard(input: prosopon::Input<Never, Never, Ask, Never>) -> Option<Msg> {
-    use prosopon::Input::{Added, Answered, Context, Heard, Held, Kept, Lost, Moved, Opened};
+    use prosopon::Input::{Answered, Changed, Context, Heard, Held, Kept, Lost, Moved, Opened};
     match input {
         Answered { ask, answer } => Some(Msg::Answered(ask, answer)),
         Moved { hash } => Some(Msg::Moved(hash)),
         Kept { .. } => None,
-        Context(ask) | Held { ask, .. } | Added { ask, .. } | Heard { ask, .. } | Opened { ask } | Lost { ask } => {
+        Context(ask) | Held { ask, .. } | Changed { ask, .. } | Heard { ask, .. } | Opened { ask } | Lost { ask } => {
             match ask {}
         }
     }
@@ -99,13 +82,13 @@ impl Hosted for Page {
         prosopon::told(effect, ask)
     }
 
-    type Input = Own<Wire>;
-    fn input(Own(input): Self::Input, ask: impl FnOnce(Handle) -> Option<Slot>) -> Option<Msg> {
+    type Input = Wire;
+    fn input(input: Self::Input, ask: impl FnOnce(Handle) -> Option<Slot>) -> Option<Msg> {
         input.resolve(ask).and_then(|i| heard(i.bare()))
     }
 
-    type Reply = Own<Reply<Handle, Handle>>;
-    fn reply(Own(reply): Self::Reply, text: Vec<u8>, ask: impl FnOnce(Handle) -> Option<Slot>) -> Option<Msg> {
+    type Reply = Reply<Handle, Handle>;
+    fn reply(reply: Self::Reply, text: Vec<u8>, ask: impl FnOnce(Handle) -> Option<Slot>) -> Option<Msg> {
         reply.resolve(ask).and_then(|r| heard(r.with(text)))
     }
 }
