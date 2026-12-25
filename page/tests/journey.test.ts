@@ -21,7 +21,7 @@ const scroll = async (to: number): Promise<void> => {
 }
 
 // Taps the link of this class that leads to `hash`, where it stands under the thumb, and answers its words.
-const tap = async (kind: "item-open" | "button", hash: string): Promise<string> => {
+const tap = async (kind: "prosopon-item-open" | "prosopon-button", hash: string): Promise<string> => {
   const [x, y, words] = await page.evaluate<[number, number, string]>(`(() => {
     const link = document.querySelector('.${kind}[href="${hash}"]')
     const { x, y, width, height } = link.getBoundingClientRect()
@@ -36,7 +36,7 @@ const tap = async (kind: "item-open" | "button", hash: string): Promise<string> 
 scene("a tap opens a claim at once, then its evidence, and the way back leads to the list", async () => {
   await page.navigate(`${address}#claims`)
   await titled("Every claim")
-  assert.equal(await page.evaluate(`document.querySelector(".toast.standing")`), null, "a store just read is not news")
+  assert.equal(await page.evaluate(`document.querySelector(".prosopon-toast.prosopon-standing")`), null, "a store just read is not news")
   // From here on: each "N updates" that stands on the page, also one that goes again, and how long after each click the
   // page has another title.
   await page.evaluate(`(() => {
@@ -46,23 +46,23 @@ scene("a tap opens a claim at once, then its evidence, and the way back leads to
     const title = () => document.querySelector("h1").textContent
     addEventListener("click", () => { clicked = performance.now(); before = title() }, true)
     new MutationObserver(() => {
-      document.querySelectorAll(".toast.standing").forEach(line => held.push(line.textContent))
+      document.querySelectorAll(".prosopon-toast.prosopon-standing").forEach(line => held.push(line.textContent))
       if (before !== "" && title() !== before) { took.push(performance.now() - clicked); before = "" }
     }).observe(document.body, { childList: true, subtree: true, characterData: true })
   })()`)
   await scroll(360)
 
-  const claim = await tap("item-open", "#claim.most_towns")
+  const claim = await tap("prosopon-item-open", "#claim.most_towns")
   await titled(claim)
   await page.scrollSettled()
   assert.equal(await scrolled(), 0, "a claim opens at its top")
-  const wide = (part: string): Promise<number> => page.evaluate(`document.querySelector(".steps ${part}").getBoundingClientRect().width`)
-  assert.equal(await wide(".course"), await wide(".ends"), "the line of the belief spans its picture")
+  const wide = (part: string): Promise<number> => page.evaluate(`document.querySelector(".prosopon-steps ${part}").getBoundingClientRect().width`)
+  assert.equal(await wide(".prosopon-course"), await wide(".prosopon-ends"), "the line of the belief spans its picture")
   await scroll(500)
-  await tap("item-open", "#evidence.porto-log")
+  await tap("prosopon-item-open", "#evidence.porto-log")
   await titled("porto-log, in porto")
 
-  await tap("button", "#claim.most_towns")
+  await tap("prosopon-button", "#claim.most_towns")
   await titled(claim)
   await page.scrollSettled()
   assert.equal(await scrolled(), 500, "the page's own way back shows the claim where it was left")
@@ -79,14 +79,14 @@ scene("the way back past another claim leads to the first page as it was left", 
   await page.navigate(`${address}#`)
   await titled("What we believe")
   await scroll(200)
-  const first = await tap("item-open", "#claim.saves_energy")
+  const first = await tap("prosopon-item-open", "#claim.saves_energy")
   await titled(first)
-  await page.evaluate(`document.querySelector('.item-open[href="#claim.few_real_days"]').scrollIntoView({ block: "center" })`)
+  await page.evaluate(`document.querySelector('.prosopon-item-open[href="#claim.few_real_days"]').scrollIntoView({ block: "center" })`)
   await page.scrollSettled()
-  const second = await tap("item-open", "#claim.few_real_days")
+  const second = await tap("prosopon-item-open", "#claim.few_real_days")
   await titled(second)
   await page.scrollSettled()
-  await tap("button", "#")
+  await tap("prosopon-button", "#")
   await titled("What we believe")
   await page.scrollSettled()
   assert.equal(await scrolled(), 200, "the first page stands where it was left")
