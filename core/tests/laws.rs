@@ -199,13 +199,14 @@ fn the_likelihood_words_partition_the_unit_interval() {
     }
 }
 
-/// In the picture of a belief the seven words fill the height without a gap, and a ratio is a step of one height wherever
-/// the belief stands.
+/// In the picture of a belief each of the seven words has a tenth of the height, which its name needs, the first begins at
+/// the foot, and a ratio is a step of one height wherever the belief stands.
 #[test]
 fn a_ratio_is_one_height_in_the_picture() {
     let bands = picture::words();
-    assert_eq!((bands[0].1, bands[6].2), (0.0, 1.0));
-    assert!(bands.windows(2).all(|pair| pair[0].2 == pair[1].1 && pair[0].1 < pair[0].2), "{bands:?}");
+    assert_eq!(bands[0].1, 0.0);
+    let ends = bands[1..].iter().map(|(_, end)| *end).chain([1.0]);
+    assert!(bands.iter().zip(ends).all(|((_, begin), end)| end - begin >= 0.1), "{bands:?}");
     let rise = |p: f64| picture::height(posterior(p, 5f64.ln())) - picture::height(p);
     for k in 1..=95 {
         let p = k as f64 / 100.0;

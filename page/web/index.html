@@ -9,27 +9,10 @@
 <style>
 /* Where things stand. Colours, sizes and the look of the parts are Prosopon's. */
 #root { overflow-wrap: anywhere; }
-.shell section { margin-block: var(--s-section); }
-h2 { margin: 0 0 var(--s-with); font: var(--t-heading); color: var(--heading); }
-section ul { margin: 0; padding: 0; list-style: none; }
-section li:not(.item) { padding-block: var(--s-with); border-bottom: 1px solid var(--rule); }
 summary { padding-block: var(--s-apart); cursor: pointer; }
-.facts, .foot { color: var(--note); }
-.foot { margin-top: var(--s-section); font: var(--t-note); }
-/* The picture of a belief. `--p` is a share of its width or height, from 0 to 1 (src/chart.rs). */
-.chart { display: grid; grid-template-columns: 8.5rem 1fr; column-gap: var(--s-with); margin-block: var(--s-apart); }
-.scale { grid-area: 1 / 1 / 2 / 3; display: flex; flex-direction: column; height: 16rem; }
-.word { flex: var(--p) 0 0; display: flex; align-items: center; min-height: 0; border-top: 1px solid var(--rule); font: var(--t-note); color: var(--note); }
-.word:last-child { border-bottom: 1px solid var(--rule); }
-.word.now { color: var(--ink); font-weight: 600; }
-.course { grid-area: 1 / 2; display: flex; }
-.stretch { flex: var(--p) 1 4px; position: relative; } /* so that pieces of one hour stand apart */
-.from, .level { position: absolute; bottom: calc(var(--p) * 100%); left: 0; }
-.level { right: 0; border-bottom: 2px solid var(--act); }
-.from { height: 100%; }
-.rise { position: absolute; bottom: 0; height: calc(var(--p) * 100% + 2px); border-left: 2px solid var(--act); }
-.ends > :last-child { text-align: end; } .ends { grid-column: 2; display: flex; justify-content: space-between; column-gap: var(--s-with); font: var(--t-note); color: var(--note); }
-.sure { margin-block: var(--s-apart) var(--s-near); font: var(--t-strong); }
+.standing, .foot { margin: 0; color: var(--note); }
+.foot { font: var(--t-note); }
+.sure { margin: 0 0 var(--s-near); font: var(--t-strong); }
 </style>
 <div id="root"></div>
 <script type="module" src="./main.js"></script>

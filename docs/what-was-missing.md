@@ -5,6 +5,7 @@ An entry goes when its library has the shape and dialectic has taken it.
 
 ## Prosopon
 
-- **A line that steps.** The catalogue has no chart. Wanted: a line over time that is level between events and steps at
-  each, with named bands of the scale at its side, a label at both ends, and a sentence for a reader who does not see
-  it. `page/src/chart.rs` and the rules under `.chart` in `page/web/index.html` stand in for it, and they go when it lands.
+- **A way back past the place before.** `sources.address` shows a place where it was left only when a press leads to the
+  place just before. From a claim that was opened out of another, the way back leads further, and the place opens at its
+  top. Wanted: the way back of `components::page` goes to the nearest earlier entry of its place in the browser's history.
+  The `click` listener in `page/web/main.ts` stands in for it, and it goes when Prosopon does this.

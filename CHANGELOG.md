@@ -34,15 +34,15 @@
   what it did to the belief, a proposal's tests and lifts, and the writers not trusted. Every field it had keeps its name
   and its meaning. The evidence of a claim stands the earliest first, where it stood in the order of the names. A measure
   that is whole, such as a cost, is written `1.0`, and the fields stand in the order of their names.
-- A claim's page draws its belief over time, beside the seven words (`picture`), and each piece of evidence has a page,
+- A claim's page draws its belief over time, beside the seven words (`picture`), with Prosopon's `steps`, and each piece of evidence has a page,
   `#evidence.NAME`: what was predicted, what was run, what came out, who wrote each and when.
 - A press on the page shows its place at once. Before, a tap on a claim in the list did nothing until "Show" was pressed on
   a line that said "2 updates". `page/tests/journey.test.ts` goes from the list to a claim, to its evidence and back in a
   browser, and `scripts/check.sh page` runs it.
   - A claim opens at its top. The browser's way back shows a place where it was left, and so does the page's own when it
-    leads to the page just before. The page needs Chrome 105, Safari 26.2 or Firefox 147, or a later one.
+    leads to a page that was open before, also past other claims. The page needs Chrome 105, Safari 26.2 or Firefox 147, or a later one.
   - The page has the colours, fonts and distances of Prosopon's new look, and a claim's sentence has the whole width under the way back.
-  - Prosopon is at `57035c2`, and Prodrome at `861b2f4` in both workspaces.
+  - Prosopon is at `7e4bc25`, and Prodrome at `ce1755b` in both workspaces.
   - Prosopon's `pageOf` builds the page, which is served with `serve.mjs`, `tokens.css` and `components.css` beside it.
 - A reader that closes the pipe, as `dialectic show | head` does, ends the command quietly.
 - `scripts/check.sh` runs the checks that CI runs, part by part, and CI runs them by it.
