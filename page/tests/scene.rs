@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use dialectic_page::{Page, Place};
 use serde_json::{Value, json};
+use viewtree::News;
 use viewtree::dom::{Dom, Shape};
 use viewtree::host::Host;
 use viewtree::patch::{self, ROOT};
@@ -117,7 +118,7 @@ fn golden() -> Vec<(String, f64)> {
 fn the_page_says_what_the_command_line_prints() {
     let mut browser = Browser::open("");
     let home = browser.page();
-    assert_eq!(browser.host.news().expect("news"), r#"{"type":"None"}"#, "a store just read is not news");
+    assert_eq!(browser.host.news(), News::None, "a store just read is not news");
     for words in [
         "The goal",
         "The learned controller uses less energy",

@@ -17,10 +17,10 @@ dialectic = { path = "core" }
 # crate: a crate from git and the same crate from crates.io are two crates to the compiler, and so are a tag and the
 # commit it names. The page takes Prosopon, which names the commit. crates.io holds 0.12.0 and may lag.
 # The terms of FPL and their evaluator: a goal and a price are Prodrome terms, and dialectic computes no power mean.
-prodrome-term = { git = "https://github.com/fulfilium/prodrome", rev = "204835c29139afb3cd29beeb871690ad62fd21b8" }
-prodrome-fpl = { git = "https://github.com/fulfilium/prodrome", rev = "204835c29139afb3cd29beeb871690ad62fd21b8" }
+prodrome-term = { git = "https://github.com/fulfilium/prodrome", rev = "6f27a6253fee71ec09f7661527ec51a4ea56e3f8" }
+prodrome-fpl = { git = "https://github.com/fulfilium/prodrome", rev = "6f27a6253fee71ec09f7661527ec51a4ea56e3f8" }
 # The store: its events, a schema declared as text, the DAG and its readings, and the store on disk.
-prodrome-data = { git = "https://github.com/fulfilium/prodrome", rev = "204835c29139afb3cd29beeb871690ad62fd21b8" }
-prodrome-declared = { git = "https://github.com/fulfilium/prodrome", rev = "204835c29139afb3cd29beeb871690ad62fd21b8" }
-prodrome-dag = { git = "https://github.com/fulfilium/prodrome", rev = "204835c29139afb3cd29beeb871690ad62fd21b8" }
-prodrome-store = { git = "https://github.com/fulfilium/prodrome", rev = "204835c29139afb3cd29beeb871690ad62fd21b8" }
+prodrome-data = { git = "https://github.com/fulfilium/prodrome", rev = "6f27a6253fee71ec09f7661527ec51a4ea56e3f8" }
+prodrome-declared = { git = "https://github.com/fulfilium/prodrome", rev = "6f27a6253fee71ec09f7661527ec51a4ea56e3f8" }
+prodrome-dag = { git = "https://github.com/fulfilium/prodrome", rev = "6f27a6253fee71ec09f7661527ec51a4ea56e3f8" }
+prodrome-store = { git = "https://github.com/fulfilium/prodrome", rev = "6f27a6253fee71ec09f7661527ec51a4ea56e3f8" }
