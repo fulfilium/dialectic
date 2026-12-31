@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict"
 
-import { serveSite, stands, suite } from "../harness/harness"
+import { serveSite, suite } from "../harness/harness"
 
 const site = process.env["DIALECTIC_PAGE"]
 if (site === undefined) throw new Error("DIALECTIC_PAGE names the built page")
@@ -20,10 +20,11 @@ const scroll = async (to: number): Promise<void> => {
   assert.equal(await scrolled(), to, "the page is long enough to scroll there")
 }
 
-// Taps the link of this class that leads to `hash`, where it stands under the thumb, and answers its words. The page takes
-// no press on what has only just come under the thumb, so the tap waits as long as that, as a person who reads first does.
+// The page drops a press on what has moved or come in the last half second. A tap that follows such a change waits as long.
+const newHere = (): Promise<void> => new Promise((done) => setTimeout(done, 500))
+
+// Taps the link of this class that leads to `hash`, where it stands under the thumb, and answers its words.
 const tap = async (kind: "prosopon-item-open" | "prosopon-button", hash: string): Promise<string> => {
-  await stands()
   const [x, y, words] = await page.evaluate<[number, number, string]>(`(() => {
     const link = document.querySelector('.${kind}[href="${hash}"]')
     const { x, y, width, height } = link.getBoundingClientRect()
@@ -52,8 +53,9 @@ scene("a tap opens a claim at once, then its evidence, and the way back leads to
       if (before !== "" && title() !== before) { took.push(performance.now() - clicked); before = "" }
     }).observe(document.body, { childList: true, subtree: true, characterData: true })
   })()`)
-  await scroll(360)
-
+  // The first tap comes as soon as the link is there, so the list is scrolled without waiting for it to settle.
+  await page.evaluate(`scrollTo(0, 360)`)
+  assert.equal(await scrolled(), 360, "the page is long enough to scroll there")
   const claim = await tap("prosopon-item-open", "#claim.most_towns")
   await titled(claim)
   await page.scrollSettled()
@@ -61,6 +63,7 @@ scene("a tap opens a claim at once, then its evidence, and the way back leads to
   const wide = (part: string): Promise<number> => page.evaluate(`document.querySelector(".prosopon-steps ${part}").getBoundingClientRect().width`)
   assert.equal(await wide(".prosopon-course"), await wide(".prosopon-ends"), "the line of the belief spans its picture")
   await scroll(500)
+  await newHere()
   await tap("prosopon-item-open", "#evidence.porto-log")
   await titled("porto-log, in porto")
 
@@ -81,10 +84,12 @@ scene("the way back past another claim leads to the first page as it was left", 
   await page.navigate(`${address}#`)
   await titled("What we believe")
   await scroll(200)
+  await newHere()
   const first = await tap("prosopon-item-open", "#claim.saves_energy")
   await titled(first)
   await page.evaluate(`document.querySelector('.prosopon-item-open[href="#claim.few_real_days"]').scrollIntoView({ block: "center" })`)
   await page.scrollSettled()
+  await newHere()
   const second = await tap("prosopon-item-open", "#claim.few_real_days")
   await titled(second)
   await page.scrollSettled()
