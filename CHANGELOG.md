@@ -42,9 +42,10 @@
   - A claim opens at its top. The browser's way back shows a place where it was left, and so does the page's own when it
     leads to a page that was open before, also past other claims. The page needs Chrome 105, Safari 26.2 or Firefox 147, or a later one.
   - The page has the colours, fonts and distances of Prosopon's new look, and a claim's sentence has the whole width under the way back.
-  - Prosopon is at `2ccf125`, and Prodrome at `6f27a62` in both workspaces. A store that holds two histories reads as before, and
-    a write to it is refused as before. The page's action colour is a clearer blue, and the page takes no press in the first half
-    second after something came under the finger, so that a press does not land on what was not yet there to read.
+  - Prosopon is at `30f9e28`, and Prodrome at `6f27a62` in both workspaces. A store that holds two histories reads as before, and
+    a write to it is refused as before. The page's action colour is a clearer blue. A press counts as soon as the page first
+    shows its links. Later, the page takes no press for half a second on what has just moved or come, also after a way back,
+    so that a press does not land on what was not yet there to read.
   - The page's paragraphs have Prosopon's look, so a claim's "Likely, 0.90" is not bold. The line that says as of when is a
     note about the reading, in the small type.
   - Prosopon's `pageOf` builds the page, which is served with `serve.mjs`, `tokens.css` and `components.css` beside it.
