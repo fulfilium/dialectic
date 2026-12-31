@@ -104,8 +104,10 @@
               FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts.minimal ]; };
             } ''
             export HOME="$PWD" PROSOPON_E2E_SHOTS="$PWD/shots"
-            mkdir e2e
+            mkdir -p e2e src/prosopon
             cp -r ${prosopon}/web/harness ${prosopon}/web/tsconfig.json .
+            # What the harness takes from the framework: how long a thing stands before a press on it is taken.
+            cp ${prosopon}/web/src/prosopon/{stay,control}.ts src/prosopon/
             cp ${./tests/journey.test.ts} e2e/journey.test.ts
             tsc -p .
             esbuild e2e/journey.test.ts --bundle --platform=node --format=esm --target=es2022 --outfile=journey.mjs
