@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict"
 
-import { serveSite, suite } from "../harness/harness"
+import { serveSite, stands, suite } from "../harness/harness"
 
 const site = process.env["DIALECTIC_PAGE"]
 if (site === undefined) throw new Error("DIALECTIC_PAGE names the built page")
@@ -20,8 +20,10 @@ const scroll = async (to: number): Promise<void> => {
   assert.equal(await scrolled(), to, "the page is long enough to scroll there")
 }
 
-// Taps the link of this class that leads to `hash`, where it stands under the thumb, and answers its words.
+// Taps the link of this class that leads to `hash`, where it stands under the thumb, and answers its words. The page takes
+// no press on what has only just come under the thumb, so the tap waits as long as that, as a person who reads first does.
 const tap = async (kind: "prosopon-item-open" | "prosopon-button", hash: string): Promise<string> => {
+  await stands()
   const [x, y, words] = await page.evaluate<[number, number, string]>(`(() => {
     const link = document.querySelector('.${kind}[href="${hash}"]')
     const { x, y, width, height } = link.getBoundingClientRect()
