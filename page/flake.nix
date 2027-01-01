@@ -4,7 +4,7 @@
   # Prosopon by commit: its source, its generated contract and its toolchain come from this input, and its crates from the
   # same commit in Cargo.toml. Bump the two together.
   inputs = {
-    prosopon.url = "github:fulfilium/prosopon/30f9e2856c64d73d7a9b2b23f287233b7e0ca7e3";
+    prosopon.url = "github:fulfilium/prosopon/e8749c725a44a4010745fa50076e4c3574f0b19e";
     nixpkgs.follows = "prosopon/nixpkgs";
     flake-utils.follows = "prosopon/flake-utils";
     crane.follows = "prosopon/crane";
