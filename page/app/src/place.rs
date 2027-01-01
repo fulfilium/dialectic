@@ -30,25 +30,39 @@ pub struct Reader {
 
 impl Reader {
     /// The reading that an address says after its `?`, whether or not the rest of it names a place: the first window of a
-    /// desktop reads the store its address names. One that does not read is the plain reading.
+    /// desktop reads the store its address names. Each part that reads is kept and each other part is left out, so that a
+    /// part that does not read never puts the store beside the page in the place of the one the address names.
     pub fn of(address: &str) -> Reader {
-        let query = address.split('~').next().and_then(|head| head.split_once('?'));
-        query.and_then(|(_, query)| Reader::read(query)).unwrap_or_default()
+        let head = address.split('~').next().unwrap_or(address);
+        let query = head.split_once('?').map_or("", |(_, query)| query);
+        let mut reader = Reader::default();
+        for part in query.split('&') {
+            // A part that does not read leaves the reading as it was.
+            let _ = reader.take(part);
+        }
+        reader
     }
 
+    /// The reading of a query whose every part reads.
     fn read(query: &str) -> Option<Reader> {
         let mut reader = Reader::default();
         for part in query.split('&').filter(|part| !part.is_empty()) {
-            let (key, value) = part.split_once('=')?;
-            let value = unescaped(value)?;
-            match key {
-                "store" => reader.store = Some(value),
-                "at" => reader.at = Some(parse_iso(&value).ok()?),
-                "without" => _ = reader.without.insert(value),
-                _ => return None,
-            }
+            reader.take(part)?;
         }
         Some(reader)
+    }
+
+    /// Takes in one part of a query, and `None` where it does not read.
+    fn take(&mut self, part: &str) -> Option<()> {
+        let (key, value) = part.split_once('=')?;
+        let value = unescaped(value)?;
+        match key {
+            "store" => self.store = Some(value),
+            "at" => self.at = Some(parse_iso(&value).ok()?),
+            "without" => _ = self.without.insert(value),
+            _ => return None,
+        }
+        Some(())
     }
 
     fn query(&self) -> String {

@@ -69,7 +69,11 @@ export const desktop = async <L>(of: {
       root: body,
       make: flags => new Page(flags),
       flags: () => JSON.stringify(flags()),
-      surroundings: { input: () => ({ type: "Context", ...around() }), hear: [place.hear, hear] },
+      // A page out of view is not told: the host tells it when it comes back (`place.hear`), and it reads then.
+      surroundings: {
+        input: () => ({ type: "Context", ...around() }),
+        hear: [place.hear, hear].map(source => (moved: () => void) => source(() => void (place.shown() === "Drawn" && moved()))),
+      },
       box,
       ...rest,
     })

@@ -249,6 +249,11 @@ fn an_address_is_read_as_it_is_written() {
         assert!(Page::parse(address).is_none(), "{address}");
     }
     assert_eq!(Reader::of("/claims?store=gh:owner/repo").store.as_deref(), Some("gh:owner/repo"));
+    // An instant that does not read leaves the named store, and not the one beside the page.
+    let address = "/claim.warm?store=gh:owner/repo&at=yesterday";
+    let desk = Desk::new(address);
+    let first = desk.stage.desktop().focused();
+    assert_eq!((first.print().as_str(), first.reader.at), ("/?store=gh:owner/repo", None), "{address}");
     let mut desk = open("/claim.attic", (412, 870));
     for nowhere in ["/nowhere", "/?at=yesterday"] {
         assert_eq!(

@@ -12,6 +12,9 @@
   #bar { background: var(--sheet); border-top: 1px solid var(--rule); }
   .unloaded { padding: var(--s-apart); }
   .unloaded a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--act); }
+  /* A page on its way out of view has no place for a moment, and the browser would measure its whole content to size
+     it. A list of hundreds of rows takes tens of milliseconds for that. */
+  .prosopon-tiled > .prosopon-tile:not([style*="left"]) { display: none; }
   /* The fold's line is as high as a thumb needs. Every other look is Prosopon's. */
   summary { padding-block: var(--s-apart); cursor: pointer; }
 </style>

@@ -1,4 +1,4 @@
-// Writes the built page PAGE into the new directory OUT with the store STORE inside its HTML, where `web/main.ts` reads it.
+// Writes the built page PAGE into the new directory OUT with the store STORE inside its HTML, where `app/web/stores.ts` reads it.
 //
 //   node carry.mjs PAGE STORE OUT
 
