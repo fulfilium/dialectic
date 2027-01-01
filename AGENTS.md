@@ -97,7 +97,8 @@ hold it whole. A change that needs one of them bent is a change of the rule, and
 5. **Parts come from Prosopon's catalogue.** The page draws no part of its own and says no colour or size that is not a
    token. A part that is missing is proposed there.
 6. **No project in it.** It opens any dialectic store, and its example is the heat pump. What one project shows beside its
-   claims (papers, machines, a plan) is an application of that project, which links here.
+   claims (papers, machines, a plan) is an application of that project, which links here or takes this application
+   onto its desktop.
 7. **It stays small.** What is not about this page moves into the library or into Prosopon.
 
 ## Writing
