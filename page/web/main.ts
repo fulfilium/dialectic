@@ -1,6 +1,6 @@
-// The page: the claims alone on a desktop of windows (`app/web/desktop.ts`), over the desk of `page/src`.
+// The page: the claims alone on a desktop of windows (`prosopon/desktop.ts`), over the desk of `page/src`.
 
-import { address, desktop } from "./desktop"
+import desktop from "../prosopon/desktop"
 import { stores } from "./stores"
 import init, { DialecticBar, DialecticDesk, DialecticPage, DialecticStore, running_kept } from "./page.js"
 
@@ -9,14 +9,11 @@ await init({ module_or_path: new URL("./page_bg.wasm", import.meta.url) }).catch
   throw e
 })
 
-const desk = new DialecticDesk(address(location.hash))
-await desktop<null>({
-  desk,
-  running_kept,
+await desktop.mount<null, DialecticDesk>({
+  Door: DialecticDesk,
   Bar: DialecticBar,
-  stores: stores({ desk, Store: DialecticStore }),
-  program: (_, page) => {
-    const told = (): object => JSON.parse(desk.around(page))
-    return { Page: DialecticPage, flags: told, around: told }
-  },
+  running_kept,
+  fragments: desktop.fragments.path,
+  wants: stores(DialecticStore),
+  page: () => ({ Page: DialecticPage }),
 })

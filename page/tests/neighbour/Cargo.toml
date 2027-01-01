@@ -12,11 +12,11 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 dialectic-app = { path = "../../app" }
-viewtree = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e", features = ["host"] }
-prosopon = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e" }
-components = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e" }
-tiles = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e" }
-tileshost = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e" }
+viewtree = { git = "https://github.com/fulfilium/prosopon", rev = "49211497d54b98855e742aaf7243b2919a0adcdc", features = ["host"] }
+prosopon = { git = "https://github.com/fulfilium/prosopon", rev = "49211497d54b98855e742aaf7243b2919a0adcdc" }
+components = { git = "https://github.com/fulfilium/prosopon", rev = "49211497d54b98855e742aaf7243b2919a0adcdc" }
+tiles = { git = "https://github.com/fulfilium/prosopon", rev = "49211497d54b98855e742aaf7243b2919a0adcdc" }
+tileshost = { git = "https://github.com/fulfilium/prosopon", rev = "49211497d54b98855e742aaf7243b2919a0adcdc" }
 prodrome-json = { git = "https://github.com/fulfilium/prodrome", rev = "6f27a6253fee71ec09f7661527ec51a4ea56e3f8" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -20,9 +20,10 @@ members = ["app", "tests/neighbour"]
 
 [dependencies]
 dialectic-app = { path = "app" }
-viewtree = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e", features = ["host"] }
-tiles = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e" }
-tileshost = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e" }
+prosopon = { git = "https://github.com/fulfilium/prosopon", rev = "49211497d54b98855e742aaf7243b2919a0adcdc" }
+viewtree = { git = "https://github.com/fulfilium/prosopon", rev = "49211497d54b98855e742aaf7243b2919a0adcdc", features = ["host"] }
+tiles = { git = "https://github.com/fulfilium/prosopon", rev = "49211497d54b98855e742aaf7243b2919a0adcdc" }
+tileshost = { git = "https://github.com/fulfilium/prosopon", rev = "49211497d54b98855e742aaf7243b2919a0adcdc" }
 
 [dev-dependencies]
 serde_json = "1"

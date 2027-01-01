@@ -4,7 +4,7 @@
   # Prosopon by commit: its source, its generated contract and its toolchain come from this input, and its crates from the
   # same commit in Cargo.toml. Bump the two together.
   inputs = {
-    prosopon.url = "github:fulfilium/prosopon/e8749c725a44a4010745fa50076e4c3574f0b19e";
+    prosopon.url = "github:fulfilium/prosopon/49211497d54b98855e742aaf7243b2919a0adcdc";
     nixpkgs.follows = "prosopon/nixpkgs";
     flake-utils.follows = "prosopon/flake-utils";
     crane.follows = "prosopon/crane";
@@ -57,8 +57,8 @@
           '';
         });
 
-        # A program's page as Prosopon builds one: its own files from `web`, the desktop's glue from `app/web`, and the worked
-        # example as the store beside it.
+        # A program's page as Prosopon builds one: its own files from `web`, the fetching of a store from `app/web`, and the
+        # worked example as the store beside it.
         pageOf = { name, web, wasm, module }: prosopon.lib.${system}.pageOf {
           inherit name module wasm;
           src = pkgs.runCommand "${name}-web" { } "mkdir $out; cp ${web}/* ${./app/web}/* $out/";

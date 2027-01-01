@@ -6,17 +6,14 @@
 //! fetches a store. A program puts the application beside its own with `tileshost::Applications`.
 #![forbid(unsafe_code)]
 
-mod bar;
 mod claims;
-pub mod door;
 mod fetch;
 mod place;
 mod sheet;
 mod shown;
 
-pub use bar::{Bar, Does};
 pub use claims::{Came, Claims, Fetched};
-pub use fetch::Fetch;
+pub use fetch::{Fetch, wanted};
 pub use place::{Kind, Page, Reader, Sight};
 pub use sheet::{Band, Belief, End, Level, Part, Row, Sheet, To};
 pub use shown::Shown;

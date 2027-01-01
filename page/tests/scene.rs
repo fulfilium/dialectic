@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use dialectic_app::{Came, Fetched, Page, Part, Reader, Row, Shown, To};
 use dialectic_page::Desk;
 use serde_json::Value;
-use tiles::Address;
-use tileshost::{Followed, Front, Press};
+use tiles::{Address, Px, Size};
+use tileshost::{Beside, Desk as _, Followed, Front, HomeStands, Press};
 use viewtree::dom::{Dom, Shape};
 use viewtree::host::Host;
 use viewtree::patch::{self, ROOT};
@@ -29,11 +29,11 @@ fn fetched() -> Fetched {
 
 /// The desktop of a document opened at `address`, in a window of this size, with the store read.
 fn open(address: &str, (w, h): (u32, u32)) -> Desk {
-    let mut desk = Desk::new(address);
-    desk.room(w, h);
+    let mut desk = Desk::open(None, address);
+    desk.stage.room(Size { w: Px(w), h: Px(h) }, HomeStands::Nowhere);
     desk.stage.arrives(address, None, Front::Windows);
     assert_eq!(desk.wanted(), [None], "{address}: the store beside the page");
-    desk.fetched(fetched());
+    desk.posted(fetched());
     desk
 }
 
@@ -44,7 +44,7 @@ struct Drawn {
 
 impl Drawn {
     fn of(desk: &Desk, address: &str) -> Drawn {
-        let flags = serde_json::to_string(&desk.around(address).expect(address)).expect("JSON");
+        let flags = serde_json::to_string(&desk.told(&Page::parse(address).expect(address))).expect("JSON");
         let (_, first) = Host::<Shown>::start(&flags).expect("flags");
         let mut dom = Dom::default();
         dom.apply(&patch::decode(&first).expect("patches read back"));
@@ -121,7 +121,7 @@ fn the_page_says_what_the_command_line_prints() {
     );
     assert!(home.contains("0.30 to 0.90 by 3 results, last 25 September"), "{home}");
 
-    let sheet = desk.around("/").expect("the list");
+    let sheet = desk.told(&Page::parse("/").expect("the list"));
     let every = sheet.parts.iter().find_map(|part| match part {
         Part::Every { rows, .. } => Some(rows),
         _ => None,
@@ -215,7 +215,7 @@ fn a_claim_named_by_a_claim_opens_beside_it() {
     let Followed::Leads { press, .. } = desk.stage.followed(&from, "/claim.attic") else { panic!("no link") };
     desk.stage.pressed(&press).expect("a window opens");
     assert_eq!(desk.stage.drawing().windows.len(), 2);
-    let marked = desk.around("/").expect("the list").parts.iter().any(|part| match part {
+    let marked = desk.told(&Page::parse("/").expect("the list")).parts.iter().any(|part| match part {
         Part::Every { rows, .. } => {
             rows.iter().any(|row| matches!(row, Row::Item { to: To::Open { href }, .. } if href == "#/claim.attic"))
         }
@@ -223,7 +223,7 @@ fn a_claim_named_by_a_claim_opens_beside_it() {
     });
     assert!(marked);
     // ↓ turns the claim to the next one that is not open.
-    let turns = serde_json::to_value(desk.standing().turn).expect("JSON");
+    let turns = serde_json::to_value(Beside::of(&desk).line.turn).expect("JSON");
     assert_eq!(turns["type"], "Among", "{turns}");
     let next: Press = serde_json::from_value(turns["next"].clone()).expect("a claim after it");
     desk.stage.pressed(&next).expect("it turns");
@@ -251,7 +251,7 @@ fn an_address_is_read_as_it_is_written() {
     assert_eq!(Reader::of("/claims?store=gh:owner/repo").store.as_deref(), Some("gh:owner/repo"));
     // An instant that does not read leaves the named store, and not the one beside the page.
     let address = "/claim.warm?store=gh:owner/repo&at=yesterday";
-    let desk = Desk::new(address);
+    let desk = Desk::open(None, address);
     let first = desk.stage.desktop().focused();
     assert_eq!((first.print().as_str(), first.reader.at), ("/?store=gh:owner/repo", None), "{address}");
     let mut desk = open("/claim.attic", (412, 870));
