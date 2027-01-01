@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The page is an application on a desktop of windows: the claims are a list, and a claim opens in a window beside it, as
+  far as the screen has room. "Every claim" is the end of the first page.
+- `page/app` is the application as a crate, `dialectic-app`, which another program puts on its desktop beside its own.
+- The address of a claim is `#claim.NAME` as before. A piece of evidence is now `#claim.NAME/evidence.ID`, and
+  `#evidence.ID` opens the first page. So does `#claims`, which the first page now holds. An address that names no place
+  opens the first page of the store it names, and says nothing about why.
+- The page takes Prosopon e8749c7.
 - The page and `dialectic context` say of an open test that it moves the belief, "up or down, by 0.34 on average", in place of
   "by about 0.34". The number is the mean of the rise and the fall, each weighted by its chance.
 - The numbers and orders of one reading are one value. `Weighed::of(tree)` computes each claim's belief, next cell,

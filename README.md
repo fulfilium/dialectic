@@ -94,20 +94,30 @@ this, never the table that `show` lays out for a person.
 ## The page
 
 `page/` shows a store in a browser: what we believe, why, and what to test next. It is a
-[Prosopon](https://github.com/fulfilium/prosopon) application, and every number on it is one the library computes.
+[Prosopon](https://github.com/fulfilium/prosopon) application on a desktop of windows: the list of claims, a claim in a
+window beside it, and a claim's evidence beside that, as far as the screen has room. Every number on it is one the library
+computes.
 `nix run ./page` serves it with the worked example's store. It needs Chrome 105, Safari 26.2 or Firefox 147, or a later one.
 
-![Two pages on a phone. The first, "What we believe", lists the goal's three claims with how sure we are of each, then the claims whose belief moved last. The second is the page of one claim: "Likely, 0.90", its belief drawn as a line that steps from 0.30 to 0.90, and the evidence behind each step.](docs/the-page.png)
+![Two pages on a phone. The first, "What we believe", lists the goal's three claims with how sure we are of each, then the claims whose belief moved last, and a line at the bottom. The second is one claim in its window: "Likely, 0.90", its belief drawn as a line that steps from 0.30 to 0.90, and the evidence behind it. The claim's names stand over it, and the line at the bottom goes up and turns to the next claim.](docs/the-page.png)
 
-Its address says what is read, so a link shows everyone the same page:
+Its address says what is read and which windows are open, so a link shows everyone the same page:
 
-- `#`, `#claims`, `#claim.NAME` and `#evidence.NAME` are its four views. A claim is titled by its sentence, and its
-  own page shows the name that a command takes and copies it.
-- On `#`, each claim of the goal leads to the claims that bear on it, and those to the ones that bear on them. `#claims`
-  lists every claim, the most useful first, and folds nothing, so the browser's own search finds a claim by its words. The
-  claims that add nothing to the goal stand at its end.
+- `#` is the list of claims: the goal, what moved last, the tests to run next, and every claim, the most useful first. The
+  last list folds nothing, so the browser's own search finds a claim by its words. The claims that add nothing to the goal
+  stand at its end.
+- `#claim.NAME` is a claim, and `#claim.NAME/evidence.ID` a piece of its evidence. A claim is titled by its sentence, and
+  its own page shows the name that a command takes and copies it. The windows follow after a `~`.
 - After a `?`, `store=` names another store (a URL, or `gh:owner/repo@rev/dir` for one on GitHub), `at=` an instant, and
   `without=` a writer whose results are read as claims only.
+
+### The claims beside your own pages
+
+`page/app` is the application without a page: the crate `dialectic-app`. Another Prosopon program puts it on its desktop
+beside its own pages with `#[derive(tileshost::Applications)]`, and a link of its own text opens a claim in a window of its
+own. `page/tests/neighbour` is such a program, invented, and the shortest account of what one writes: a case in the enum
+and the desk's calls of `dialectic_app::Claims` in Rust (`src/lib.rs`), and `web/main.ts`. It takes the browser code of a
+desktop from `page/app/web`.
 
 `nix run ./page#carry -- STORE OUT` writes the page with the store inside it. Use it for a host that
 serves a few files, and for a store of many objects: a store beside the page is one request for each object, and a page
