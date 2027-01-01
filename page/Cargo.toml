@@ -16,19 +16,18 @@ crate-type = ["cdylib", "rlib"]
 # A workspace of its own (AGENTS.md). Prosopon is taken by commit, one for every crate and for `flake.nix`, and it names the
 # commit of Prodrome that `../Cargo.toml` takes: two commits of Prodrome would be two copies of its types. Bump them together.
 [workspace]
+members = ["app", "tests/neighbour"]
 
 [dependencies]
-dialectic = { path = "../core" }
+dialectic-app = { path = "app" }
 viewtree = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e", features = ["host"] }
-prosopon = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e" }
-components = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e" }
-prosopon-store = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e" }
-prodrome-data = { git = "https://github.com/fulfilium/prodrome", rev = "6f27a6253fee71ec09f7661527ec51a4ea56e3f8" }
-prodrome-fpl = { git = "https://github.com/fulfilium/prodrome", rev = "6f27a6253fee71ec09f7661527ec51a4ea56e3f8" }
-prodrome-json = { git = "https://github.com/fulfilium/prodrome", rev = "6f27a6253fee71ec09f7661527ec51a4ea56e3f8" }
+tiles = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e" }
+tileshost = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e" }
 
 [dev-dependencies]
 serde_json = "1"
+dialectic = { path = "../core" }
+prodrome-data = { git = "https://github.com/fulfilium/prodrome", rev = "6f27a6253fee71ec09f7661527ec51a4ea56e3f8" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "=0.2.127"

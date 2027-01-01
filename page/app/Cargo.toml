@@ -1,0 +1,28 @@
+[package]
+name = "dialectic-app"
+description = "The claims of a dialectic store as an application on a desktop of windows"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/fulfilium/dialectic"
+rust-version = "1.97"
+publish = false
+
+# It holds no page of its own: `../` is the application alone on a desktop, and `../tests/neighbour` another program
+# that puts it beside its own. Prosopon and Prodrome are taken as `../Cargo.toml` says.
+[dependencies]
+dialectic = { path = "../../core" }
+viewtree = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e", features = ["host"] }
+prosopon = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e" }
+components = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e" }
+prosopon-store = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e" }
+tiles = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e" }
+tileshost = { git = "https://github.com/fulfilium/prosopon", rev = "e8749c725a44a4010745fa50076e4c3574f0b19e" }
+prodrome-data = { git = "https://github.com/fulfilium/prodrome", rev = "6f27a6253fee71ec09f7661527ec51a4ea56e3f8" }
+prodrome-fpl = { git = "https://github.com/fulfilium/prodrome", rev = "6f27a6253fee71ec09f7661527ec51a4ea56e3f8" }
+prodrome-json = { git = "https://github.com/fulfilium/prodrome", rev = "6f27a6253fee71ec09f7661527ec51a4ea56e3f8" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.127"

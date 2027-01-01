@@ -173,7 +173,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "dialectic-page"
+name = "dialectic-app"
 version = "0.1.0"
 dependencies = [
  "components",
@@ -183,7 +183,24 @@ dependencies = [
  "prodrome-json",
  "prosopon",
  "prosopon-store",
+ "serde",
  "serde_json",
+ "tiles",
+ "tileshost",
+ "viewtree",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "dialectic-page"
+version = "0.1.0"
+dependencies = [
+ "dialectic",
+ "dialectic-app",
+ "prodrome-data",
+ "serde_json",
+ "tiles",
+ "tileshost",
  "viewtree",
  "wasm-bindgen",
 ]
@@ -408,6 +425,22 @@ name = "memchr"
 version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
+
+[[package]]
+name = "neighbour"
+version = "0.1.0"
+dependencies = [
+ "components",
+ "dialectic-app",
+ "prodrome-json",
+ "prosopon",
+ "serde",
+ "serde_json",
+ "tiles",
+ "tileshost",
+ "viewtree",
+ "wasm-bindgen",
+]
 
 [[package]]
 name = "num-traits"
@@ -912,6 +945,40 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "tiles"
+version = "0.0.0"
+source = "git+https://github.com/fulfilium/prosopon?rev=e8749c725a44a4010745fa50076e4c3574f0b19e#e8749c725a44a4010745fa50076e4c3574f0b19e"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "tiles-derive"
+version = "0.0.0"
+source = "git+https://github.com/fulfilium/prosopon?rev=e8749c725a44a4010745fa50076e4c3574f0b19e#e8749c725a44a4010745fa50076e4c3574f0b19e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "tileshost"
+version = "0.0.0"
+source = "git+https://github.com/fulfilium/prosopon?rev=e8749c725a44a4010745fa50076e4c3574f0b19e#e8749c725a44a4010745fa50076e4c3574f0b19e"
+dependencies = [
+ "components",
+ "prodrome-json",
+ "serde",
+ "tiles",
+ "tiles-derive",
+ "ts-rs",
+ "viewtree",
 ]
 
 [[package]]

@@ -13,6 +13,6 @@ mkdirSync(out)
 for (const name of ["main.js", "page.js", "page_bg.wasm", "tokens.css", "components.css"]) copyFileSync(`${page}/${name}`, `${out}/${name}`)
 // A `<` in a record would end the element, so each is written as JSON's escape of it.
 const carried = `<script type="application/json" id="carried">${JSON.stringify(files).replaceAll("<", "\\u003c")}</script>`
-const root = '<div id="root"></div>'
-writeFileSync(`${out}/index.html`, readFileSync(`${page}/index.html`, "utf8").replace(root, () => `${root}\n${carried}`))
+const script = '<script type="module"'
+writeFileSync(`${out}/index.html`, readFileSync(`${page}/index.html`, "utf8").replace(script, () => `${carried}\n${script}`))
 console.log(`${names.length} objects carried in ${out}/index.html`)

@@ -31,6 +31,7 @@
               ./Cargo.toml
               ./Cargo.lock
               ./rustfmt.toml
+              ./app
               ./src
               ./tests
               ./web
@@ -44,25 +45,57 @@
           preBuild = "cd page";
         };
 
-        wasm = craneLib.mkCargoDerivation (common // {
-          pname = "dialectic-page-wasm";
+        # A program's module for the browser, of the crate `crate`, whose module is `module`.
+        wasmOf = { crate, module }: craneLib.mkCargoDerivation (common // {
+          pname = "${crate}-wasm";
           nativeBuildInputs = [ pkgs.lld pkgs.wasm-bindgen-cli_0_2_127 pkgs.binaryen ];
-          buildPhaseCargoCommand = "cargo build --locked --profile wasm-release --target wasm32-unknown-unknown --lib";
+          buildPhaseCargoCommand = "cargo build --locked -p ${crate} --profile wasm-release --target wasm32-unknown-unknown --lib";
           installPhaseCommand = ''
-            wasm-bindgen --target web --out-dir "$out/web" --out-name page target/wasm32-unknown-unknown/wasm-release/dialectic_page.wasm
+            wasm-bindgen --target web --out-dir "$out/web" --out-name ${module} target/wasm32-unknown-unknown/wasm-release/${lib.replaceStrings [ "-" ] [ "_" ] crate}.wasm
             wasm-opt -Oz --enable-bulk-memory --enable-bulk-memory-opt --enable-sign-ext --enable-nontrapping-float-to-int \
-              --enable-mutable-globals --enable-multivalue --enable-reference-types -o "$out/web/page_bg.wasm" "$out/web/page_bg.wasm"
+              --enable-mutable-globals --enable-multivalue --enable-reference-types -o "$out/web/${module}_bg.wasm" "$out/web/${module}_bg.wasm"
           '';
         });
 
-        # The page as Prosopon builds one, with the worked example as the store beside it.
-        page = prosopon.lib.${system}.pageOf {
-          name = "dialectic";
-          src = ./web;
-          module = "page";
-          inherit wasm;
+        # A program's page as Prosopon builds one: its own files from `web`, the desktop's glue from `app/web`, and the worked
+        # example as the store beside it.
+        pageOf = { name, web, wasm, module }: prosopon.lib.${system}.pageOf {
+          inherit name module wasm;
+          src = pkgs.runCommand "${name}-web" { } "mkdir $out; cp ${web}/* ${./app/web}/* $out/";
           assets = lib.fileset.toSource { root = ./example; fileset = ./example/store; };
         };
+
+        page = pageOf {
+          name = "dialectic";
+          web = ./web;
+          module = "page";
+          wasm = wasmOf { crate = "dialectic-page"; module = "page"; };
+        };
+
+        # Another program, which puts the claims beside a text of its own (`tests/neighbour`).
+        neighbour = pageOf {
+          name = "neighbour";
+          web = ./tests/neighbour/web;
+          module = "notes";
+          wasm = wasmOf { crate = "neighbour"; module = "notes"; };
+        };
+
+        # A journey through built pages in a browser of a phone's size and of a screen's.
+        journeyOf = name: pages: test: pkgs.runCommand "dialectic-${name}"
+          ({
+            nativeBuildInputs = [ pkgs.esbuild pkgs.typescript pkgs.nodejs_24 pkgs.chromium ];
+            FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts.minimal ]; };
+          } // pages)
+          ''
+            export HOME="$PWD" PROSOPON_E2E_SHOTS="$PWD/shots"
+            mkdir e2e
+            cp -r ${prosopon}/web/harness ${prosopon}/web/tsconfig.json .
+            cp ${test} e2e/journey.test.ts
+            tsc -p .
+            esbuild e2e/journey.test.ts --bundle --platform=node --format=esm --target=es2022 --outfile=journey.mjs
+            node --test journey.mjs
+            mkdir -p $out && cp -r shots/. $out/ 2>/dev/null || true
+          '';
       in
       {
         packages.default = page;
@@ -90,28 +123,16 @@
             pname = "dialectic-page-scene";
             nativeBuildInputs = [ pkgs.rustfmt pkgs.clippy ];
             buildPhaseCargoCommand = ''
-              cargo fmt --check
-              cargo clippy --locked --all-targets -- -D warnings
-              cargo test --locked
+              cargo fmt --check -p dialectic-page -p dialectic-app -p neighbour
+              cargo clippy --locked --workspace --all-targets -- -D warnings
+              RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps
+              cargo test --locked --workspace
             '';
             installPhaseCommand = "touch $out";
           });
         } // lib.optionalAttrs pkgs.stdenv.isLinux {
-          journey = pkgs.runCommand "dialectic-page-journey"
-            {
-              nativeBuildInputs = [ pkgs.esbuild pkgs.typescript pkgs.nodejs_24 pkgs.chromium ];
-              DIALECTIC_PAGE = page;
-              FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts.minimal ]; };
-            } ''
-            export HOME="$PWD" PROSOPON_E2E_SHOTS="$PWD/shots"
-            mkdir e2e
-            cp -r ${prosopon}/web/harness ${prosopon}/web/tsconfig.json .
-            cp ${./tests/journey.test.ts} e2e/journey.test.ts
-            tsc -p .
-            esbuild e2e/journey.test.ts --bundle --platform=node --format=esm --target=es2022 --outfile=journey.mjs
-            node --test journey.mjs
-            touch $out
-          '';
+          journey = journeyOf "page-journey" { DIALECTIC_PAGE = page; } ./tests/journey.test.ts;
+          neighbour = journeyOf "neighbour-journey" { NEIGHBOUR_PAGE = neighbour; } ./tests/neighbour/journey.test.ts;
         };
       }
     );

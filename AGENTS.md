@@ -5,13 +5,14 @@ each claim's belief by Bayes' rule against named rivals, its confidence by GRADE
 price of a test as terms of Fulfillment Priority Logic (FPL) read by Prodrome's evaluator. The design is
 `docs/design.typ`; read it before changing what a number means or what a record holds. The code is Rust: the library
 `core/` (crate `dialectic`), the command line `cli/`, and the page `page/`, a workspace of its own so that the command
-line does not build a page framework. The library says what a number means, the command line writes and prints, and the
+line does not build a page framework. In it, `page/app/` is the application (crate `dialectic-app`), `page/` is that
+application alone on a desktop of windows, and `page/tests/neighbour/` is a program that puts it beside its own. The library says what a number means, the command line writes and prints, and the
 page shows.
 
 ## Before you push
 
 - Merge `origin/main`, then run `scripts/check.sh`, which runs what CI runs: `nix flake check`, and `nix flake check
-  ./page` for the page's format, lint and scene test, its build for the browser, and, on Linux, its journey in one. `scripts/check.sh page` runs one part.
+  ./page` for the page's format, lints, docs and tests, its build for the browser, and, on Linux, its journeys in one. `scripts/check.sh page` runs one part.
 - `nix flake check` runs `cargo fmt --check`, `cargo clippy --all-targets -D warnings`, `cargo doc` with
   warnings denied, `cargo test`, `nixpkgs-fmt --check flake.nix`, and compiles the design note.
 - Inside `nix develop`, the same commands run one by one: `cargo fmt --all`, `cargo clippy --workspace --all-targets
