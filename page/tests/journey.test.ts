@@ -15,6 +15,10 @@ const { page, scene } = await suite("journey")
 const focused = (words: string): Promise<void> =>
   page.waitFor(`document.querySelector(".prosopon-names [aria-current]")?.textContent === ${JSON.stringify(words)}`)
 
+// The page whose title is `title`. Its window has its name a moment before the page is drawn in it.
+const drawn = (title: string): Promise<void> =>
+  page.waitFor(`[...document.querySelectorAll("h1")].some(h => h.textContent === ${JSON.stringify(title)})`)
+
 // What scrolls the page whose title is `title`: its tile where windows share the screen, else the document.
 const scroller = (title: string): string =>
   `(() => {
@@ -49,6 +53,7 @@ const KEPT = "The learned controller uses less energy than the stock thermostat 
 scene("a tap opens a claim in its window, then its evidence, and the way up and the way back lead to the list", async () => {
   await page.navigate(`${address}`)
   await focused(LIST)
+  await drawn(LIST)
   await page.evaluate(`${scroller(LIST)}.scrollTop = 200`)
   await tap(link("#claim.most_towns"))
   await focused(CLAIM)
@@ -60,6 +65,7 @@ scene("a tap opens a claim in its window, then its evidence, and the way up and 
   await focused(CLAIM)
   await page.evaluate(`history.back()`)
   await focused(LIST)
+  await drawn(LIST)
   assert.ok(await page.evaluate<number>(`${scroller(LIST)}.scrollTop`) > 0, "the list is where it was left")
 })
 

@@ -116,8 +116,8 @@ Its address says what is read and which windows are open, so a link shows everyo
 `page/app` is the application without a page: the crate `dialectic-app`. Another Prosopon program puts it on its desktop
 beside its own pages with `#[derive(tileshost::Applications)]`, and a link of its own text opens a claim in a window of its
 own. `page/tests/neighbour` is such a program, invented, and the shortest account of what one writes: a case in the enum
-and the desk's calls of `dialectic_app::Claims` in Rust (`src/lib.rs`), and `web/main.ts`. It takes the browser code of a
-desktop from `page/app/web`.
+and a `tileshost::Desk` that calls `dialectic_app::Claims` in Rust (`src/lib.rs`), and `web/main.ts`. The desktop in the
+browser is Prosopon's (`desktop.mount`), and the fetching of a store is `page/app/web/stores.ts`.
 
 `nix run ./page#carry -- STORE OUT` writes the page with the store inside it. Use it for a host that
 serves a few files, and for a store of many objects: a store beside the page is one request for each object, and a page

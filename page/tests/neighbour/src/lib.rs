@@ -5,9 +5,10 @@
 mod text;
 
 use dialectic_app::{Claims, Fetched, Sheet};
+use prosopon::Never;
 use serde::Serialize;
 use tiles::{Address, Application, Home, Px, Shape, Share, Size};
-use tileshost::{Applications, Dressed, Rules, Stage, Standing};
+use tileshost::{Applications, Dressed, Rules, Stage, Step};
 
 pub use text::{Around, Named, Text};
 
@@ -93,41 +94,16 @@ pub struct Desk {
 }
 
 impl Desk {
-    /// The desktop of a document: the notebook alone, until the host says where it arrives.
-    pub fn new(_address: &str) -> Desk {
-        Desk { stage: Stage::restored(None, &Screen::from(Notebook), RULES), claims: Claims::default() }
-    }
-
-    fn open(&self) -> Vec<Screen> {
+    fn open_pages(&self) -> Vec<Screen> {
         self.stage.drawing().open.iter().filter_map(|name| Screen::parse(&name.page)).collect()
     }
 
     fn claim_pages(&self) -> Vec<dialectic_app::Page> {
-        let pages = self.open().into_iter().filter_map(|page| match page {
+        let pages = self.open_pages().into_iter().filter_map(|page| match page {
             Screen::Dialectic(page) => Some(page),
             Screen::Notes(_) => None,
         });
         pages.collect()
-    }
-
-    fn called(&self, page: &Screen) -> String {
-        match page {
-            Screen::Notes(_) => "Field notes".to_owned(),
-            Screen::Dialectic(page) => self.claims.name(page),
-        }
-    }
-
-    /// What the page at `address` is called over its window.
-    pub fn name(&self, address: &str) -> String {
-        Screen::parse(address).map_or_else(|| "Not there".to_owned(), |page| self.called(&page))
-    }
-
-    /// What the page at `address` is told.
-    pub fn around(&self, address: &str) -> Option<Told> {
-        Some(match Screen::parse(address)? {
-            Screen::Notes(_) => Told::Notes(self.notes()),
-            Screen::Dialectic(page) => Told::Dialectic(self.claims.sheet(&page, &self.claim_pages())),
-        })
     }
 
     fn notes(&self) -> Around {
@@ -146,25 +122,60 @@ impl Desk {
         }
     }
 
-    /// Where the page in focus stands.
-    pub fn standing(&self) -> Standing {
-        let things = |list: &Screen| match list {
-            Screen::Notes(_) => Vec::new(),
-            Screen::Dialectic(list) => self.claims.things(list).into_iter().map(Screen::from).collect(),
-        };
-        self.stage.standing(things, |page| self.called(page))
-    }
-
     /// The stores to fetch: those of the claims that stand in a window, and of the claim the text names.
     pub fn wanted(&mut self) -> Vec<Option<String>> {
         let mut pages = self.claim_pages();
         pages.push(dialectic_app::Page::claim(NAMED));
         self.claims.wanted(&pages)
     }
+}
 
-    /// Takes in what a fetch gave.
-    pub fn fetched(&mut self, fetched: Fetched) {
+impl tileshost::Desk for Desk {
+    type Page = Screen;
+    type Told = Told;
+    type Act = Never;
+    type Posted = Fetched;
+
+    /// The desktop of a document: the notebook alone, until the host says where it arrives.
+    fn open(_: Option<&str>, _: &str) -> Desk {
+        Desk { stage: Stage::restored(None, &Screen::from(Notebook), RULES), claims: Claims::default() }
+    }
+
+    fn stage(&self) -> &Stage<Screen> {
+        &self.stage
+    }
+
+    fn stage_mut(&mut self) -> &mut Stage<Screen> {
+        &mut self.stage
+    }
+
+    fn name(&self, page: &Screen) -> String {
+        match page {
+            Screen::Notes(_) => "Field notes".to_owned(),
+            Screen::Dialectic(page) => self.claims.name(page),
+        }
+    }
+
+    fn told(&self, page: &Screen) -> Told {
+        match page {
+            Screen::Notes(_) => Told::Notes(self.notes()),
+            Screen::Dialectic(page) => Told::Dialectic(self.claims.sheet(page, &self.claim_pages())),
+        }
+    }
+
+    fn does(&mut self, act: Never) -> Option<Step> {
+        match act {}
+    }
+
+    fn posted(&mut self, fetched: Fetched) {
         self.claims.fetched(fetched);
+    }
+
+    fn things(&self, list: &Screen) -> Vec<Screen> {
+        match list {
+            Screen::Notes(_) => Vec::new(),
+            Screen::Dialectic(list) => self.claims.things(list).into_iter().map(Screen::from).collect(),
+        }
     }
 }
 
@@ -175,7 +186,14 @@ mod browser {
     viewtree::export_element!(NotesPage = Text);
     viewtree::export_element!(ClaimsPage = dialectic_app::Shown);
     viewtree::export_element!(ClaimsStore = dialectic_app::Fetch);
-    viewtree::export_element!(BarPage = dialectic_app::Bar);
+    viewtree::export_element!(BarPage = tileshost::Bar<prosopon::Never>);
+    tileshost::door!(NotesDesk = Desk);
 
-    dialectic_app::door!(NotesDesk, Desk, |_| tileshost::HomeStands::Nowhere);
+    #[wasm_bindgen::prelude::wasm_bindgen]
+    impl NotesDesk {
+        /// The flags of a `Fetch` for each store that is wanted and not yet asked for, as a list.
+        pub fn wanted(&mut self, base: &str) -> String {
+            dialectic_app::wanted(base, self.0.desk_mut().wanted())
+        }
+    }
 }

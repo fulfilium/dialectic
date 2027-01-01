@@ -12,8 +12,14 @@ mod browser {
 
     viewtree::export_element!(DialecticPage = dialectic_app::Shown);
     viewtree::export_element!(DialecticStore = dialectic_app::Fetch);
-    viewtree::export_element!(DialecticBar = dialectic_app::Bar);
+    viewtree::export_element!(DialecticBar = tileshost::Bar<prosopon::Never>);
+    tileshost::door!(DialecticDesk = Desk);
 
-    // One application alone has no Home, wherever the style sheet would place one.
-    dialectic_app::door!(DialecticDesk, Desk, |_| tileshost::HomeStands::Nowhere);
+    #[wasm_bindgen::prelude::wasm_bindgen]
+    impl DialecticDesk {
+        /// The flags of a `Fetch` for each store that is wanted and not yet asked for, as a list.
+        pub fn wanted(&mut self, base: &str) -> String {
+            dialectic_app::wanted(base, self.0.desk_mut().wanted())
+        }
+    }
 }

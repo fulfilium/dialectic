@@ -7,6 +7,7 @@ use prosopon_store::address::{Address, Served, Stores};
 use prosopon_store::fetch::Reading;
 use prosopon_store::list::Outcome;
 use prosopon_store::{Ask, bounds};
+use serde::Serialize;
 use viewtree::host::Hosted;
 use viewtree::{Answer, Beside, Handle, Node, Program, Text, view};
 
@@ -16,12 +17,19 @@ use crate::claims::{Came, Fetched};
 pub struct Fetch;
 
 /// What it is told when it starts.
-#[derive(Debug, Clone, FromJson)]
+#[derive(Debug, Clone, Serialize, FromJson)]
 pub struct Wanted {
     /// The directory the page is served from, whose `store/` an address that names no store means.
     base: String,
     /// The store's address, or none for the one beside the page.
     store: Option<String>,
+}
+
+/// The flags of a [`Fetch`] for each of `stores`, as a JSON list, for a page served from the directory `base`.
+#[must_use]
+pub fn wanted(base: &str, stores: Vec<Option<String>>) -> String {
+    let flags: Vec<Wanted> = stores.into_iter().map(|store| Wanted { base: base.to_owned(), store }).collect();
+    serde_json::to_string(&flags).expect("strings are JSON")
 }
 
 /// A question this program asks the host.

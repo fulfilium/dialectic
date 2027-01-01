@@ -8,7 +8,13 @@
 - The address of a claim is `#claim.NAME` as before. A piece of evidence is now `#claim.NAME/evidence.ID`, and
   `#evidence.ID` opens the first page. So does `#claims`, which the first page now holds. An address that names no place
   opens the first page of the store it names, and says nothing about why.
-- The page takes Prosopon e8749c7.
+- The page takes Prosopon 4921149, whose desktop of windows it uses in place of its own.
+  - A later address that names another store no longer loads the document again. A window's name is written again when
+    its store is read.
+  - The address `#/claim.NAME`, with a `/`, opens the claim, as `#claim.NAME` does.
+  - `dialectic-app` no longer has `door!`, `Bar` and `Does`: a program's desk implements `tileshost::Desk`, exports
+    itself with `tileshost::door!` and shows `tileshost::Bar`. It exports `wanted(base)` beside, by
+    `dialectic_app::wanted`.
 - The page and `dialectic context` say of an open test that it moves the belief, "up or down, by 0.34 on average", in place of
   "by about 0.34". The number is the mean of the rise and the fall, each weighted by its chance.
 - The numbers and orders of one reading are one value. `Weighed::of(tree)` computes each claim's belief, next cell,

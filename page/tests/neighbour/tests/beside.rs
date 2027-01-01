@@ -3,12 +3,12 @@
 
 use neighbour::{Desk, NAMED, Notebook, Screen};
 use tiles::{Address, Px, Size};
-use tileshost::{Followed, HomeStands};
+use tileshost::{Desk as _, Followed, HomeStands};
 
 #[test]
 fn a_belief_named_in_a_text_opens_beside_it() {
     for (w, h) in [(412, 820), (1440, 850)] {
-        let mut desk = Desk::new("/");
+        let mut desk = Desk::open(None, "/");
         desk.stage.room(Size { w: Px(w), h: Px(h) }, HomeStands::Nowhere);
         let text = desk.stage.arrives("/", None, tileshost::Front::Windows);
         let notes = Screen::from(Notebook).print();
