@@ -1,11 +1,17 @@
 # Findings and results
 
-This note designs two things that dialectic lacks. A **result** is a run that ended, well or not, with the numbers measured
-on what it made. A **finding** is a short page that tells somebody what we found. They are one design, because the picture of
-a finding is a view of results.
+This note designs three things that dialectic lacks, and each has one word:
+
+- A **result** is what came out: a run that ended, well or not, with the numbers measured on what it made.
+- A **finding** is one thing that we learned from results: one statement that rests on at least one claim, with the picture
+  that shows it.
+- A **micropaper** is a short story that tells somebody what we found: a question, findings in an order that makes sense,
+  the words that join them, and what we do not know yet.
+
+They are one design, because the picture of a finding is a view of results, and a micropaper is made of findings.
 
 They come in two steps. The first is the end of a run, the measurements, their commands and the list of the runs that are
-going. The second is views and findings, with their page. Each section says which step it belongs to, where that matters. The
+going. The second is views, findings and micropapers, with their page. Each section says which step it belongs to, where that matters. The
 command that moves old files (`dialectic take`) comes after both.
 
 ## What each thing means
@@ -18,7 +24,8 @@ the reader trusts. Everything below is a function of that set, so the order in w
 | The end of a run | A partial function from runs to `{lost < well < failed}`. Its value is the greatest end that `S` holds for the run. A run outside its domain is going. |
 | A measurement | A fact "this quantity, on this thing, came out as this number in this unit for this run". The measurements that stand are those that no other measurement in `S` replaces. Among them, a run, a quantity and a thing have at most one number. |
 | A view | A function from `S` to a drawing. It reads the measurements that it names, what has replaced them, and their runs, and nothing else. |
-| A finding | A choice of claims and views from `S`, with words between them. It asserts nothing of its own: what it says is true as far as its claims are believed. |
+| A finding | A statement, the claims of `S` that it rests on, and one picture. It asserts nothing of its own: what it says is true as far as its claims are believed. |
+| A micropaper | A question, then findings of `S` with words between them. The words assert nothing. Its claims are those of its findings. |
 
 **The ends are a chain, ordered by what was seen.** `lost` says that nobody saw the run end. `well` says that somebody saw it
 end as it should. `failed` says that somebody found what broke. So ends join by taking the greatest: `end(S ∪ T) =
@@ -33,10 +40,11 @@ name only what existed before it, and corrections cannot loop.
 
 - *Is it one existing idea with another name?* The end of a run is a register that only climbs, as the phase of a prediction
   is. A correction is Prodrome's superseding write. A finding looks like a claim, but it has no belief of its own, so it is a
-  view with words and not a third kind of claim. What is new is the measurement: dialectic had no number with a unit.
+  view with a sentence and not a third kind of claim. A micropaper is a list of findings and words.
+  What is new is the measurement: dialectic had no number with a unit.
 - *Does it compose with itself?* Two stores join, and so do their ends and measurements, by the equation above. A finding does
   not contain findings. A larger finding rests on a claim composed of others (`compose`), which already says how the parts
-  bear on the whole.
+  bear on the whole. A later micropaper builds on an earlier one by naming the same findings.
 - *Is a list of steps with a walker in two places hiding a language?* A drawing could become one: the command line and the page
   would each walk a view. So one function in the library turns a view into a `Drawing`, and the page and the command line only
   print that value.
@@ -84,7 +92,7 @@ $ dialectic context RUN
 `--replaces NAME` finds the measurement of that name that stands on the run, and the record names its object. `runs` lists the
 runs that are going, the longest first, because of two runs that nobody ended the older one is the likelier to be dead.
 
-### The second step: views and findings
+### The second step: views, findings and micropapers
 
 ```rust
 enum View {
@@ -103,36 +111,53 @@ struct Film { sha256: Hash, bytes: NonZeroU64, wide: NonZeroU16, high: NonZeroU1
 enum Picture { View(View), Film { run: String, film: Film } }
 
 struct Finding {
-    title: Said,
-    says: Said,                 // the finding, in a sentence or two
-    asks: Said,                 // the question it answers
-    picture: Picture,
+    says: Said,                 // the statement, in a sentence or two
     claims: NonEmpty<String>,   // by their names in the store, each once
-    parts: Vec<Part>,
-    builds_on: Vec<Said>,       // the work of others, as a reader would look it up
+    picture: Picture,
+    written: Written,
 }
-struct Part { heading: Said, words: Said, pictures: Vec<Picture> }
+/// A section that only tells: how it was done, what comes next. It rests on no claim.
+struct Telling { heading: Said, words: Said, pictures: Vec<Picture>, written: Written }
+
+struct Micropaper {
+    title: Said,
+    asks: Said,                              // the question it answers
+    opening: Vec<Telling>,                   // what stands before the first finding
+    findings: NonEmpty<(Finding, Vec<Telling>)>, // each with what is told after it
+    builds_on: Vec<Said>,                    // the work of others, as a reader would look it up
+    written: Written,
+}
 ```
 
-*The name.* The records and the commands call it a finding, because a `Paper` in the schema is a paper by somebody else. A
-reader of the page sees it as a micropaper. The work that a finding builds on
-is a line of text. A `Paper` is evidence on one claim with a ratio, and most of what a page cites is not.
+*A finding and a telling section are two types.* With one type and a list of claims that may be empty, a writer who forgets
+the claim writes a statement that rests on nothing, and no check can tell it from a section that only tells. With two types
+that value cannot be written. What remains is a telling section whose words state something. Words are a person's, and
+nothing stops that.
 
-*What it is stored as.* The declared types hold no record inside a record. So each view, each part, each film and the finding
-is an event, and one names another by its object:
+*The claims of a micropaper* are the claims of its findings. Nobody writes them a second time. A micropaper has at least one
+finding, so the type of the reading has no value for one without.
+
+*The names.* A `Paper` in the schema is a paper by somebody else, so ours is a micropaper, in the code, the commands and on
+the page. The work that a micropaper builds on is a line of text. A `Paper` is evidence on one claim with a ratio, and most of
+what a page cites is not.
+
+*What it is stored as.* The declared types hold no record inside a record. So each view, film, finding, telling section and
+micropaper is an event, and one names another by its object:
 
 | Event | Of | What it holds |
 |---|---|---|
-| `Quoted` | a finding | `before`, the object of a measurement, `after` |
-| `Charted` | a finding | a list of labels and a list of the objects of measurements, of one length |
+| `Quoted` | a finding's name | `before`, the object of a measurement, `after` |
+| `Charted` | a finding's name | a list of labels and a list of the objects of measurements, of one length |
 | `Filmed` | a run | `sha256`, `bytes`, `wide`, `high`, `shows` |
-| `Explained` | a finding | `heading`, `words`, the objects of its views and films |
-| `Found` | a finding | `title`, `finds`, `asks`, the object of its picture, its claims, the objects of its parts, what it builds on |
+| `Found` | a finding | `finds`, its claims, the object of its picture |
+| `Explained` | a micropaper | `heading`, `words`, the objects of its views and films |
+| `Micropaper` | a micropaper | `title`, `asks`, the objects of its findings and telling sections in order, what it builds on |
 
-Views and parts belong to the finding's name, and a film to its run, as a measurement does. A later version of a finding is
-another `Found` under the same name, written by somebody who has seen the earlier one, and it takes its place. Two written
-apart are a conflict, as for a claim. A film is a result, so a reader who does not trust its writer does not see it. A
-view, a part and a finding are statements, and bind whoever wrote them.
+A micropaper names a finding by its object, as a finding names a view. So two micropapers can hold one finding, which is one
+object, and a finding that is written again does not change a story that named the earlier one. A later version of a
+micropaper is another `Micropaper` under the same name, written by somebody who has seen the earlier one, and it takes its
+place. Two written apart are a conflict, as for a claim. A film is a result, so a reader who does not trust its writer does
+not see it. A view, a finding, a telling section and a micropaper are statements, and bind whoever wrote them.
 
 *Why these forms.* A number in a sentence replaces the numbers that people type into pages by hand. Bars compare runs. Each
 form is an ordinary function of its measurements. An event that was written stays for ever, so a form is in the schema only
@@ -142,25 +167,36 @@ event when the part is there.
 *One function.* `finding::draw` turns a picture and a reading's runs into a `Drawing`. The page and `dialectic context` only
 print that value.
 
-*A measurement that a view names and that was corrected* is drawn with the number that stands, and the finding then counts as
-touched by newer evidence. A view's checks read the measurements as they were written, which never change, so a correction
-cannot make an accepted view unreadable. If a correction leaves the bars in two units, or one below 0, the drawing gives the
-numbers without bars and says why.
+*A measurement that a view names and that was corrected* is drawn with the number that stands, and the section that shows it
+then counts as touched by newer evidence. A view's checks read the measurements as they were written, which never change, so a
+correction cannot make an accepted view unreadable. If a correction leaves the bars in two units, or one below 0, the drawing
+gives the numbers without bars and says why.
 
 *A reading that lacks a number.* A view can name a measurement that a reading does not hold: one dated after the instant, or
 one by a writer whom the reader does not trust. The drawing then says that the picture names what is not read here, and the
-rest of the finding stands.
+rest of the micropaper stands.
 
-The commands. Each prints the name of the object that it wrote, and a later command names a view or a part by it:
+The commands. Each prints the name of the object that it wrote, and a later command names that object:
 
 ```console
 $ dialectic film RUN FILE --size WIDExHIGH --shows TEXT
 $ dialectic number FINDING --of RUN --name TEXT [--on TEXT] --before TEXT --after TEXT
 $ dialectic bars FINDING --name TEXT [--on TEXT] --bar LABEL=RUN...
-$ dialectic part FINDING --heading TEXT --words TEXT [--picture OBJECT...]
-$ dialectic finding FINDING --title TEXT --says TEXT --asks TEXT --picture OBJECT --claim CLAIM... [--part OBJECT...] [--builds-on TEXT...]
-$ dialectic context FINDING
+$ dialectic finding FINDING --says TEXT --claim CLAIM... --picture OBJECT
+$ dialectic part MICROPAPER --heading TEXT --words TEXT [--picture OBJECT...]
+$ dialectic micropaper MICROPAPER --title TEXT --asks TEXT --section OBJECT... [--builds-on TEXT...]
+$ dialectic context MICROPAPER
 ```
+
+*One story with two findings.* The worked example (`examples/heat_pump.console`) has this micropaper. Each finding rests on
+its own claim, so a reader sees which of them each picture shows:
+
+| In order | What it is | Says | Rests on | Picture |
+|---|---|---|---|---|
+| 1 | finding `less_energy` | It used 0.86 of the thermostat's energy on seven mild test days. | `saves_energy` | bars |
+| 2 | telling | How we compared | | a number |
+| 3 | finding `warm_at_night` | In the real house the room stayed in the comfort band through the night. | `keeps_warm` | a film |
+| 4 | telling | What we do not know yet | | |
 
 ### What is derived and never stored
 
@@ -170,10 +206,12 @@ $ dialectic context FINDING
 | how strongly a claim is believed | its prior and its evidence, as today |
 | which runs are going | launched, and no end read |
 | which measurements stand | no other measurement names them in `replaces` |
-| when a finding was last touched | the latest date among the evidence that has come out on its claims and on their parts (an open or a withdrawn test is none), and the corrections of what its views name |
+| the claims of a micropaper | the claims of its findings |
+| when a finding was last touched | the latest date among the evidence that has come out on its claims and on their parts (an open or a withdrawn test is none), and the corrections of what its picture names |
 | whether a finding is older than its evidence | that date is after the finding's own |
 | what a claim under a finding was believed when it was written | a reading of the same store at the finding's own instant |
 | whether that belief has moved | the two beliefs do not read the same in words and two decimals |
+| how many findings of a micropaper that touches | a count of those with a belief that has moved |
 
 ## The laws
 
@@ -187,7 +225,7 @@ Each law is a test. The first step holds the first four, and the second step the
 5. A view depends only on the records it names: its drawing from `S` equals its drawing from the measurements it names, what
    replaced them, and their runs.
 6. Records added in another order give the same page.
-7. A finding that names a claim the store lacks cannot be written.
+7. A finding with no claim, or with one that the store lacks, cannot be written, and neither can a micropaper with no finding.
 
 ## What the types do not stop
 
@@ -205,8 +243,8 @@ Nothing stops the following, and we accept it:
 - *A wrong number or a misspelt quantity.* A correction may change any of the four fields.
 - *A number on the wrong run.* A correction stays with its run, so the wrong run keeps a number that is not its own until
   somebody replaces it with the right one.
-- *Words that disagree with the numbers.* The words before and after a number, and a finding's own sentences, are a
-  person's. Only the numbers come from the store.
+- *Words that disagree with the numbers.* The words before and after a number, and the sentences of a finding and of a
+  micropaper, are a person's. Only the numbers come from the store.
 - *A film that is not what its record says.* The page checks no bytes, so a file at `things/SHA256` that holds something else
   is played. A person checks it with `sha256sum`.
 - *Progress written as measurements.* A measurement on a run that is going is allowed, because some runs last for months and
@@ -314,8 +352,8 @@ Everything has one place, and each opens as a window of the desktop that the pag
 
 | Address | What it is | Up from it |
 |---|---|---|
-| `#` | the findings, then the claims and tests, then the runs that are going | |
-| `#finding.NAME` | one finding | `#` |
+| `#` | the micropapers, then the claims and tests, then the runs that are going | |
+| `#micropaper.NAME` | one micropaper | `#` |
 | `#run.NAME` | one result | `#` |
 | `#claim.NAME` | one claim | `#` |
 | `#claim.NAME/evidence.ID` | one prediction or other evidence | its claim |
@@ -325,24 +363,22 @@ Everything has one place, and each opens as a window of the desktop that the pag
 ```text
  What we found                      The controller saves a seventh
  ─────────────────────────────      ─────────────────────────────
- The controller saves a seventh     It used 0.86 of the thermostat's
- Likely, 0.90 · 12 November     ›   energy at equal comfort.
+ The controller saves a seventh     Can a learned controller use
+ Likely, 0.90; Likely, 0.57 ·  ›    less energy, and keep the home
+ 12 November                        as warm?
 
- An hour of training is enough      Can a learned controller use
- Newer evidence than its words  ›   less energy?
-
- The goal                           thermostat ██████████████ 1
- ...                                learned    ████████████   0.86
-                                    learned, 2 █████████████  0.91  ›
-
- Runs that are going                It rests on
- hour-2, since 9 November       ›   The learned controller uses ... ›
+ The goal                           It used 0.86 of the
+ ...                                thermostat's energy ...
+                                    thermostat ██████████████ 1
+ Runs that are going                learned    ████████████   0.86  ›
+ hour-2, since 8 November       ›   It rests on
+                                    The learned controller uses ... ›
 ```
 
-**At 1280** the list stands at the left, and the finding beside it with twice the share. A press on a bar opens the run in a
-third window, or over the finding where the screen has no room. Prosopon's desktop decides this, as it does for a claim.
+**At 1280** the list stands at the left, and the micropaper beside it with twice the share. A press on a bar opens the run in a
+third window, or over the micropaper where the screen has no room. Prosopon's desktop decides this, as it does for a claim.
 
-The first page is called "What we found" where the store holds a finding, and "What we believe" where it holds none.
+The first page is called "What we found" where the store holds a micropaper, and "What we believe" where it holds none.
 
 **The way back from a picture** takes three presses:
 
@@ -355,11 +391,15 @@ The first page is called "What we found" where the store holds a finding, and "W
 
 | Of | State | What it says |
 |---|---|---|
-| the first page | with findings | "What we found": each finding with the belief in its claims and its date, then the claims and tests, then the runs that are going |
+| the first page | with micropapers | "What we found": each micropaper with the belief in its claims and its date, then the claims and tests, then the runs that are going |
 | | with none | "What we believe": the claims and tests, then the runs that are going |
-| a finding | as written | what we found, the question, the picture, the claims with their beliefs, the parts, who wrote it and when |
+| a micropaper | as written | the question, then each finding and telling section in order, and who wrote it and when |
+| | beliefs under findings have moved | at the top and in the list, how many of its findings that touches |
+| a finding | as written | its statement, its picture, and the claims it rests on with their beliefs |
+| | a belief under it has moved | beside its words, that they may say too much, with the belief when they were written and the belief now |
 | | older than its evidence | also "Newer evidence than its words", with the date of that evidence |
-| | a belief under it has moved | beside its words, that they may say too much, with the belief when they were written and the belief now; in the list, that the belief has moved |
+| a telling section | as written | its heading, its words and its pictures |
+| | a number it shows was corrected | also "Newer evidence than its words", with the date of the correction |
 | a picture | drawn | the numbers, the bars or the film |
 | | not here | of a film: what it shows, its size, its run and its SHA-256 |
 | | not read | that it names a number or a film that this reading does not hold |
@@ -370,17 +410,17 @@ The first page is called "What we found" where the store holds a finding, and "W
 | a claim's open test | tested by no run | what it said, and how far it should move the belief |
 | | tested by runs | also how many test it and how they stand, each going run by its name |
 
-A finding has the beliefs of its claims, each in the IPCC's words as on every other page. It has no number of its own, because
-a number for several claims needs a parent claim.
+A finding has the beliefs of its claims, each in the IPCC's words as on every other page. Neither a finding nor a micropaper has
+a number of its own, because a number for several claims needs a parent claim.
 
 *What is reused.* Prosopon's `components` has a bar in a row (`item` with `measured`), a film (`film`), a link in a sentence,
-titles, sentences and lists. `tiles` and `tileshost` have the windows and the addresses. `viewtree` draws them. The words of a part are plain
-paragraphs. `typeset` can draw Typst in the page, at the cost of several megabytes, and we take it when a finding needs
+titles, sentences and lists. `tiles` and `tileshost` have the windows and the addresses. `viewtree` draws them. The words of a section are plain
+paragraphs. `typeset` can draw Typst in the page, at the cost of several megabytes, and we take it when a micropaper needs
 mathematics. The catalogue has no curve over anything but time, and no picture from a file. We ask Prosopon for them
 (`docs/what-was-missing.md`).
 
-*The example* is the heat pump with a dozen runs, two going and one lost, three measurements each, and one finding. A journey
-in a browser presses the finding's bar and reaches the claim in three presses.
+*The example* is the heat pump with a dozen runs, two going and one lost, three measurements each, and one micropaper with two
+findings. A journey in a browser presses a finding's bar and reaches its claim in three presses.
 
 ## What we chose
 
@@ -389,5 +429,5 @@ in a browser presses the finding's bar and reaches the claim in three presses.
 - A correction needs no reason. The number it replaces stays on the page under it, with its writer and its date.
 - Two numbers for one quantity are refused. Two measurements of one thing that are both meant to stand differ in what they were
   measured on, and say so.
-- A finding names claims by name and measurements by object. A claim's belief is meant to move, and a measurement is not.
+- A finding names claims by name and measurements by object, and a micropaper names findings by object. A claim's belief is meant to move, and a measurement is not.
 - No second store, no server, no language for papers or charts, and no change to what a claim, a prediction or an outcome means.
