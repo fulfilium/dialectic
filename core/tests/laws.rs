@@ -1631,6 +1631,30 @@ fn what_is_new_is_the_difference_of_two_readings() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A record that arrives after a person looked is new, whatever its date: what they saw is the records below the heads of
+/// the store as it was read, and not an instant.
+#[test]
+fn a_record_with_an_early_date_that_arrives_late_is_new() {
+    let (dir, s) = scratch("late");
+    append(&s, "warm", "2026-09-01T09:00:00", "lead", &claim()).expect("a claim");
+    append(&s, "r", "2026-09-01T09:00:00", "lead", &launched()).expect("a launch");
+    let of = object(&s, "r", "2026-09-02T09:00:00", &energy(1.0, "house 3", vec![]));
+    append(&s, "b", "2026-09-05T09:00:00", "lead", &observed("cold", "others", "1/2")).expect("a reading");
+    let looked = s.dag().expect("the history").tips();
+    let view = object(&s, "f", "2026-09-03T09:00:00", &chart(&[("learned", of)]));
+    let finding = object(&s, "f", "2026-09-03T09:00:00", &found(view, &["warm"]));
+    append(&s, "m", "2026-09-03T09:00:00", "lead", &story(&[finding])).expect("a micropaper");
+    append(&s, "a", "2026-09-04T09:00:00", "lead", &observed("mild", "runs", "5")).expect("a reading");
+    let dag = s.dag().expect("the history");
+    let of = |dag: &store::History| Weighed::of(read(dag, None).expect("a tree"));
+    let news = |heads| News::of(Some(&of(&store::below(&dag, heads))), &of(&dag));
+    let late = news(looked);
+    assert_eq!(late.micropapers, ["m"]);
+    assert_eq!(late.moved.iter().map(|change| change.claim.as_str()).collect::<Vec<_>>(), ["warm"]);
+    assert!(news(dag.tips()).is_empty(), "the store below all of its heads is the store");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A finding with no claim the store holds cannot be written, and neither can a micropaper with no finding.
 #[test]
 fn a_finding_rests_on_claims_that_the_store_holds() {

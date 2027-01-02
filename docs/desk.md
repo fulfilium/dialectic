@@ -23,7 +23,7 @@ A *fold* is a function of what a reading of the store holds. Most of the desk is
 | a micropaper, its question, its findings and their pictures | `Micropaper`, `Finding`, `View` | a fold |
 | the words under a finding's statement | a section that only tells, after the finding | nothing: it is there |
 | what a belief was when the words were written | a reading at the finding's instant (`Tree::believed`) | a fold |
-| what is new since a person looked | the difference of two readings (`news`) | a fold of the store and of one instant |
+| what is new since a person looked | the difference of two readings (`news`) | a fold of the store and of the records that were seen |
 | a belief, its line, and what it rests on | `Numbers`, `picture`, `context` | a fold |
 | a belief after a yes and after a no | the reading with the outcome put in (`belief::after`) | a fold |
 | an experiment that runs or is read | `Run` with its state, and the predictions it tests | a fold, step 2 |
@@ -38,14 +38,31 @@ A *fold* is a function of what a reading of the store holds. Most of the desk is
 
 ### What is new
 
-"New" means since the person pressed "I have seen these". A press keeps the instant that the store was read at, and not
-the hour of the press, so nothing that was written in between is lost. The device keeps these looks as a set that only
-grows, and the latest of them counts. Two tabs join their sets by union, in any order. Opening a page marks nothing.
+"New" means since the person pressed "I have seen these". What they have seen is a set of records, and not a time. A store has
+several writers, and a record keeps the date of its writing, so one that is written at 10:00 on one machine can arrive at
+12:00, after the person looked. A press therefore keeps the heads of the store as it was read, which are the records that no
+other rests on. The person has seen those and everything they rest on, and a record that arrives later is new, whatever its
+date. Opening a page marks nothing.
 
-What is new is then the difference of two readings of one store: the micropapers written after the look, and the claims
-whose belief a page writes as another number. A person who never looked sees everything, with each belief against the
-number that it was stated with. There is no button that takes a look back, because a set that only grows cannot shrink.
-After a press the latest micropapers stay on the first page.
+What is new is then the difference of two readings (`news`): the store as it is, and the part of it that the person has seen
+(`store::below`). It holds the micropapers that the earlier reading does not hold as they are, and the claims whose belief a
+page writes as another number. The day after "Since" is the date of the last record that they had seen. A person who never
+looked sees everything, with each belief against the number that it was stated with.
+
+A press can be taken back, with "Show them as new again", because one slip while scrolling would hide what is new for good.
+The device keeps one set that only grows (`dialectic_app::Looks`), of two kinds of element:
+
+- a *press*: the presses that counted when it was made, and the heads of the store that they do not hold. So a press costs
+  only what is new since the one before it, and it holds all that they hold.
+- a *take-back*: the names of presses, each the SHA-256 of what the press says.
+
+What counts is the presses that no take-back names. Two tabs join their sets by union, and the order changes nothing, also
+when one took back a press that the other has not heard of. A press that was made over one that was taken back still
+counts, because the person said it later. The button stands under "Nothing new", and takes back the last press alone.
+
+On a store of 18,660 objects the first page takes 0.28 seconds after a press and 0.13 before one, once for each time the
+page is opened, and the first press keeps 208 kB. A reading of a past instant (`at=`) says what of it is new and takes no
+press, because it does not show all that the store holds.
 
 ### Where a belief has fallen
 

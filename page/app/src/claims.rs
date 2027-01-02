@@ -2,20 +2,20 @@
 //! is a function of this and the page.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use components::{Application, Count, Listed, Panel};
+use components::{Application, Count, Panel};
 use dialectic::Weighed;
 use dialectic::context::Exhibit;
 use dialectic::news::News;
 use dialectic::store::{History, Trust, history};
 use dialectic::words;
 use prodrome_data::event::{Actor, Hash};
-use prodrome_fpl::fpl::{Instant, iso, parse_iso};
-use prodrome_json::{At, FromJson, Refused};
+use prodrome_fpl::fpl::Instant;
 use serde::{Deserialize, Serialize};
 
+use crate::looks::Looks;
 use crate::place::{Page, Reader, Sight};
 
 /// What comes to a program from its pages and from the browser.
@@ -26,49 +26,19 @@ pub enum Posted {
     Fetched(Fetched),
     /// The person pressed "I have seen these".
     Seen {
-        /// What they had seen.
-        look: Look,
+        /// The store whose records they have seen, all that this page holds of it.
+        store: Option<String>,
+    },
+    /// The person pressed "Show them as new again".
+    TakenBack {
+        /// The store.
+        store: Option<String>,
     },
     /// What another tab of this browser has kept.
     Kept {
         /// Its looks.
-        looks: BTreeSet<Look>,
+        looks: Looks,
     },
-}
-
-/// One press of "I have seen these": the person has seen all that this store says up to this instant, which is the one it
-/// was read at, and not the hour of the press.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, FromJson)]
-pub struct Look {
-    /// The store's address, or none for the one beside the page.
-    pub store: Option<String>,
-    /// The instant.
-    pub at: Until,
-}
-
-/// An instant up to which everything was seen, written as a store writes one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(into = "String", try_from = "String")]
-pub struct Until(pub Instant);
-
-impl From<Until> for String {
-    fn from(Until(at): Until) -> String {
-        iso(at)
-    }
-}
-
-impl TryFrom<String> for Until {
-    type Error = String;
-
-    fn try_from(written: String) -> Result<Until, String> {
-        parse_iso(&written).map(Until).map_err(|e| e.to_string())
-    }
-}
-
-impl FromJson for Until {
-    fn read(at: At<'_>) -> Result<Until, Refused> {
-        Until::try_from(at.str()?.to_owned()).map_err(|e| Refused::message(&e))
-    }
 }
 
 /// What a store's fetch gave, which [`crate::Fetch`] posts to its program.
@@ -112,19 +82,23 @@ pub(crate) enum Read {
     Held(Rc<Weighed>, usize),
 }
 
+/// What a held store says, or why it cannot be read.
+type Reading = Result<Rc<Weighed>, String>;
+
 /// The stores that pages name.
 #[derive(Default)]
 pub struct Claims {
     stores: BTreeMap<Option<String>, Store>,
     /// What each reading of a held store says, which is worked out once: a store does not change once it is fetched.
-    read: RefCell<BTreeMap<Reader, Result<Rc<Weighed>, String>>>,
-    /// What the person has said they saw. It only grows, so two tabs or two devices that each hold some of it agree once
-    /// each has the other's.
-    looks: BTreeSet<Look>,
+    read: RefCell<BTreeMap<Reader, Reading>>,
+    /// What the person has said they saw.
+    looks: Looks,
+    /// What each reading of a held store said as the person had seen it, or none where they have seen nothing.
+    seen: RefCell<BTreeMap<Reader, Option<Reading>>>,
 }
 
 impl Claims {
-    /// No store yet, and the looks that [`Claims::kept`] gave this device before. What does not read is no look.
+    /// No store yet, and the looks that [`Claims::kept`] gave this device before. What does not read is none.
     pub fn open(kept: Option<&str>) -> Claims {
         let looks = kept.and_then(|kept| serde_json::from_str(kept).ok()).unwrap_or_default();
         Claims { looks, ..Claims::default() }
@@ -132,32 +106,38 @@ impl Claims {
 
     /// What the device keeps.
     pub fn kept(&self) -> String {
-        serde_json::to_string(&self.looks).expect("looks are texts")
+        serde_json::to_string(&self.looks).expect("texts and numbers are JSON")
     }
 
     /// Takes in what was posted.
     pub fn posted(&mut self, posted: Posted) {
+        self.seen.borrow_mut().clear();
         match posted {
             Posted::Fetched(fetched) => self.fetched(fetched),
-            Posted::Seen { look } => self.looks.extend([look]),
-            Posted::Kept { looks } => self.looks.extend(looks),
+            Posted::Seen { store } => {
+                if let Some(Store::Held(history, _)) = self.stores.get(&store) {
+                    self.looks.see(&store, history);
+                }
+            }
+            Posted::TakenBack { store } => self.looks.take_back(&store),
+            Posted::Kept { looks } => self.looks.join(looks),
         }
     }
 
-    /// The latest instant up to which the person has seen what `store` says.
-    fn looked(&self, store: &Option<String>) -> Option<Instant> {
-        self.looks.iter().filter(|look| look.store == *store).map(|look| look.at.0).max()
-    }
-
-    /// What a reading says that it did not say when the person looked last, and when that was.
+    /// What `now`, which `reader` reads, says that it did not say as the person had seen it, and the date of the last record
+    /// that they had seen.
     pub(crate) fn news(&self, reader: &Reader, now: &Weighed) -> Result<(Option<Instant>, News), String> {
-        let Some(looked) = self.looked(&reader.store) else { return Ok((None, News::of(None, now))) };
-        // A reading of the past holds nothing that was written after it, so a later look has seen it all.
-        let at = looked.min(now.tree.at);
-        match self.read(&Reader { at: Some(at), ..reader.clone() }) {
-            Read::Held(then, _) => Ok((Some(at), News::of(Some(&then), now))),
-            Read::Failed(words) => Err(words),
-            Read::Coming => unreachable!("`now` is a reading of this store"),
+        let Some(Store::Held(history, _)) = self.stores.get(&reader.store) else {
+            unreachable!("`now` is a reading of this store")
+        };
+        let mut seen = self.seen.borrow_mut();
+        let then = seen
+            .entry(reader.clone())
+            .or_insert_with(|| self.looks.seen(&reader.store, history).map(|seen| weighed(&seen, reader)));
+        match then {
+            None => Ok((None, News::of(None, now))),
+            Some(Ok(then)) => Ok((Some(then.tree.at), News::of(Some(then), now))),
+            Some(Err(words)) => Err(words.clone()),
         }
     }
 
@@ -255,40 +235,34 @@ impl Claims {
         }
     }
 
-    /// The names of the bar at the bottom, for a desktop of this application alone: the first page, and each list that
-    /// holds something.
+    /// The applications of a desktop that holds this one alone: the first page, and each list that holds something. The
+    /// micropapers have the count of those that are new, and nothing else here waits for the person.
     pub fn applications(&self, reader: &Reader) -> Vec<Application> {
         let today = Page::today(reader.clone());
-        let lists = [Sight::Micropapers, Sight::Beliefs].map(|sight| today.to(sight));
-        let lists = lists.iter().filter_map(|list| {
-            let things = self.things(list);
-            let count = things.len();
-            let few = things.iter().take(FEW_AT_HOME).map(|page| Listed { name: self.name(page), href: page.href() });
-            let few = few.collect();
-            (count > 0).then(|| Application {
-                name: self.name(list),
-                href: list.href(),
-                panel: Panel::Things {
-                    count: Count { shown: count.to_string(), said: format!("{count} in all") },
-                    things: few,
+        let new = match self.read(reader) {
+            Read::Held(read, _) => self.news(reader, &read).map_or(0, |(_, news)| news.micropapers.len()),
+            Read::Coming | Read::Failed(_) => 0,
+        };
+        let lists = [(Sight::Micropapers, new), (Sight::Beliefs, 0)].map(|(sight, new)| (today.to(sight), new));
+        let lists = lists.iter().filter(|(list, _)| !self.things(list).is_empty()).map(|(list, new)| Application {
+            name: self.name(list),
+            href: list.href(),
+            // The bar names an application only where its panel can hold things. This one holds none.
+            panel: Panel::Things {
+                count: match new {
+                    0 => Count { shown: String::new(), said: String::new() },
+                    new => Count { shown: new.to_string(), said: format!("{new} new") },
                 },
-            })
+                things: Vec::new(),
+            },
         });
         let first = Application { name: self.name(&today), href: today.href(), panel: Panel::None };
         std::iter::once(first).chain(lists).collect()
     }
-
-    /// The look that a person has who saw all of `read`.
-    pub(crate) fn look(reader: &Reader, read: &Weighed) -> Look {
-        Look { store: reader.store.clone(), at: Until(read.tree.at) }
-    }
 }
 
-/// How many of its things a list shows at home.
-const FEW_AT_HOME: usize = 3;
-
 /// The history as `reader` reads it.
-fn weighed(history: &History, reader: &Reader) -> Result<Rc<Weighed>, String> {
+fn weighed(history: &History, reader: &Reader) -> Reading {
     let untrusted = reader.without.iter().map(|a| Actor::new(a.clone()).map_err(|e| e.to_string()));
     let trust = Trust::except(untrusted.collect::<Result<Vec<_>, _>>()?);
     dialectic::reading::tree(history, reader.at, &trust).map(|tree| Rc::new(Weighed::of(tree))).map_err(|e| e.0)

@@ -3,8 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
+use components::Panel;
 use dialectic::words::TOO_MUCH;
-use dialectic_app::{Came, Fetched, Found, Look, Page, Part, Posted, Reader, Row, Shown, To, Until};
+use dialectic_app::{Came, Fetched, Found, Page, Part, Posted, Reader, Row, Shown, To};
 use dialectic_page::Desk;
 use serde_json::Value;
 use tiles::{Address, Px, Size};
@@ -19,13 +20,28 @@ fn here(path: &str) -> PathBuf {
 
 /// What a fetch of the example store gives.
 fn fetched() -> Posted {
+    arrived(|_| true)
+}
+
+/// What a fetch gives where only the objects whose text `came` takes have arrived.
+fn arrived(came: impl Fn(&str) -> bool) -> Posted {
     let objects = std::fs::read_dir(here("example/store/objects")).expect("the store");
     let objects = objects.map(|entry| {
         let path = entry.expect("an entry").path();
         let name = path.file_stem().and_then(|name| name.to_str()).expect("a name").to_owned();
         (name, std::fs::read_to_string(&path).expect("an object"))
     });
-    Posted::Fetched(Fetched { store: None, came: Came::Objects { objects: objects.collect(), missing: 0 } })
+    let objects = objects.filter(|(_, text)| came(text)).collect();
+    Posted::Fetched(Fetched { store: None, came: Came::Objects { objects, missing: 0 } })
+}
+
+/// The example before the last three days of it: two micropapers and what the towns reported have not arrived.
+fn earlier() -> Posted {
+    arrived(|text| {
+        !["less_energy", "warm_at_night", "controller_saves", "towns_", "still_quiet", "-log", "Most("]
+            .iter()
+            .any(|new| text.contains(new))
+    })
 }
 
 /// The desktop of a document opened at `address`, in a window of this size, with the store read.
@@ -114,6 +130,7 @@ fn rows<'a>(parts: &'a [Part]) -> Vec<&'a Row> {
         | Part::Note { .. }
         | Part::Belief { .. }
         | Part::Seen { .. }
+        | Part::TakeBack { .. }
         | Part::Named { .. }
         | Part::Quoted { .. }
         | Part::Film { .. } => Vec::new(),
@@ -121,10 +138,22 @@ fn rows<'a>(parts: &'a [Part]) -> Vec<&'a Row> {
     parts.iter().flat_map(of).collect()
 }
 
-fn seen(desk: &mut Desk, at: &str) {
-    let at = Until::try_from(at.to_owned()).expect("an instant");
-    desk.posted(Posted::Seen { look: Look { store: None, at } });
+/// The micropapers that the first page names, in its order.
+fn papers(desk: &Desk) -> Vec<String> {
+    let sheet = desk.told(&Page::parse("/").expect("the first page"));
+    let told = rows(&sheet.parts).into_iter().filter_map(|row| match &row.to {
+        To::Page { href } => href.strip_prefix("#/micropapers/").map(str::to_owned),
+        To::Nowhere | To::Open { .. } => None,
+    });
+    told.collect()
 }
+
+fn title(desk: &Desk) -> String {
+    desk.told(&Page::parse("/").expect("the first page")).title
+}
+
+const SEEN: Posted = Posted::Seen { store: None };
+const TAKEN_BACK: Posted = Posted::TakenBack { store: None };
 
 #[test]
 fn the_page_says_what_the_command_line_prints() {
@@ -176,40 +205,109 @@ fn the_page_says_what_the_command_line_prints() {
     }
 }
 
-/// The first page is the difference of two readings: what came after the last look, and only that. A look at an older
-/// instant that comes later, from another tab, changes nothing.
+/// The first page is the difference of two readings: what the person had not seen, and only that.
 #[test]
 fn today_says_what_is_new_since_the_person_looked() {
-    let papers = |desk: &Desk| -> Vec<String> {
-        let sheet = desk.told(&Page::parse("/").expect("the first page"));
-        let told = rows(&sheet.parts).into_iter().filter_map(|row| match &row.to {
-            To::Page { href } => href.strip_prefix("#/micropapers/").map(str::to_owned),
-            To::Nowhere | To::Open { .. } => None,
-        });
-        told.collect()
-    };
-    let title = |desk: &Desk| desk.told(&Page::parse("/").expect("the first page")).title;
     let mut desk = open("/", (390, 844));
     assert_eq!(title(&desk), "New to you");
     assert_eq!(papers(&desk), ["controller_saves", "towns_agree", "an_hour_is_enough"]);
-    seen(&mut desk, "2026-11-08T00:00:00");
+    desk.posted(earlier());
+    desk.posted(SEEN);
+    assert_eq!(title(&desk), "Nothing new");
+    desk.posted(fetched());
     assert_eq!(papers(&desk), ["controller_saves", "towns_agree"]);
     let sheet = desk.told(&Page::parse("/").expect("the first page"));
-    let moved: Vec<&Row> =
-        rows(&sheet.parts).into_iter().filter(|row| row.facts.contains(&"It was 50%".to_owned())).collect();
-    assert_eq!(moved.len(), 1, "the one claim that moved since, with what it was");
+    let was = "It was 50%".to_owned();
+    let moved = rows(&sheet.parts).into_iter().filter(|row| row.facts.contains(&was)).count();
+    assert_eq!(moved, 1, "the one claim that moved since, with what it was");
 
-    let Some(Part::Seen { look }) = sheet.parts.iter().find(|part| matches!(part, Part::Seen { .. })) else {
-        panic!("a page with news takes a look")
+    let waits = |desk: &Desk| -> Vec<String> {
+        let applications = desk.applications().into_iter();
+        let counts = applications.filter_map(|application| match application.panel {
+            Panel::Things { count, things } if things.is_empty() => Some(count.shown),
+            Panel::Things { .. } | Panel::None => None,
+        });
+        counts.collect()
     };
-    desk.posted(Posted::Seen { look: look.clone() });
-    assert_eq!(title(&desk), "Nothing new");
-    let older = Look { store: None, at: Until::try_from("2026-09-01T09:00:00".to_owned()).expect("an instant") };
-    desk.posted(Posted::Kept { looks: [older].into() });
-    assert_eq!(title(&desk), "Nothing new", "a set of looks only grows");
+    assert_eq!(waits(&desk), ["2", ""], "two micropapers wait, and no belief does");
+    desk.posted(SEEN);
+    let sheet = desk.told(&Page::parse("/").expect("the first page"));
+    assert_eq!(sheet.title, "Nothing new");
+    assert_eq!(waits(&desk), ["", ""]);
+    assert!(matches!(sheet.parts[0], Part::TakeBack { .. }), "the way back is the first thing under the title");
     let mut again = Desk::open(desk.kept().as_deref(), "/");
     again.posted(fetched());
     assert_eq!(title(&again), "Nothing new", "the device keeps the looks");
+    desk.posted(TAKEN_BACK);
+    assert_eq!(papers(&desk), ["controller_saves", "towns_agree"], "what the last press hid, and no more");
+    desk.posted(SEEN);
+    assert_eq!(title(&desk), "Nothing new", "a press after a take-back is another press");
+}
+
+/// A micropaper of September that arrives after the person looked in November is new.
+#[test]
+fn a_record_that_arrives_late_is_new() {
+    let mut desk = open("/", (390, 844));
+    desk.posted(arrived(|text| !text.contains("name='an_hour")));
+    desk.posted(SEEN);
+    desk.posted(fetched());
+    assert_eq!(papers(&desk), ["an_hour_is_enough"]);
+}
+
+/// Two tabs that join their looks, in either order, say the same, whatever one of them took back before it heard of the
+/// other's.
+#[test]
+fn looks_join_in_any_order() {
+    let tab = |kept: Option<&str>, store: Posted, said: &[Posted]| {
+        let mut desk = Desk::open(kept, "/");
+        desk.posted(store);
+        for posted in said {
+            desk.posted(posted.clone());
+        }
+        desk.posted(fetched());
+        desk
+    };
+    let first = tab(None, earlier(), &[SEEN]).kept().expect("the looks");
+    let first = Some(first.as_str());
+    let all = ["controller_saves", "towns_agree", "an_hour_is_enough"];
+    let two = &all[..2];
+    for (case, one, other, new) in [
+        (
+            "one took back what the other has",
+            tab(first, fetched(), &[TAKEN_BACK]),
+            tab(first, fetched(), &[]),
+            &all[..],
+        ),
+        ("the other pressed again over it", tab(first, fetched(), &[TAKEN_BACK]), tab(first, fetched(), &[SEEN]), &[]),
+        (
+            "each pressed, and one took its own back",
+            tab(first, fetched(), &[SEEN, TAKEN_BACK]),
+            tab(first, earlier(), &[]),
+            two,
+        ),
+        (
+            "a press that the other never had",
+            tab(None, earlier(), &[SEEN, TAKEN_BACK]),
+            tab(None, fetched(), &[]),
+            &all[..],
+        ),
+        ("apart, one pressed less", tab(None, earlier(), &[SEEN]), tab(None, fetched(), &[SEEN]), &[]),
+    ] {
+        let join = |into: &Desk, from: &Desk| {
+            let mut joined = tab(into.kept().as_deref(), fetched(), &[]);
+            let looks = serde_json::from_str(&from.kept().expect("the looks")).expect("looks");
+            joined.posted(Posted::Kept { looks });
+            joined
+        };
+        let (here, there) = (join(&one, &other), join(&other, &one));
+        assert_eq!(here.kept(), there.kept(), "{case}");
+        let news = |desk: &Desk| if title(desk) == "Nothing new" { Vec::new() } else { papers(desk) };
+        assert_eq!(
+            (news(&here), news(&there)),
+            (new.to_vec().iter().map(|n| n.to_string()).collect(), news(&here)),
+            "{case}"
+        );
+    }
 }
 
 /// Where a belief has fallen since the words were written, the sign stands at that finding and at no other, and the top

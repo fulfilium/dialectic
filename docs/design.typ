@@ -756,8 +756,9 @@ open test of one claim.
 have counted already shows that it changes nothing, and a marked one shows its discounted step. A law test writes each outcome
 and compares.
 
-*What is new* to a reader is the difference of two readings, one of them at the instant of their last look (`news::News`).
-`docs/desk.md` says how the page keeps that instant.
+*What is new* to a reader is the difference of two readings (`news::News`): the store, and the part of it below the heads that
+it had when they looked (`store::below`). It is not the store at an instant, because a record can arrive after one of a later
+date. A law test adds a record with an early date after the look. `docs/desk.md` says how the page keeps the heads.
 
 *A node's context.* Whoever takes up a claim needs to know what it is for, what else would settle the same question,
 what is known, and why each thing was written. All of it is in the store, so we compute it (`context::Node`), and nobody

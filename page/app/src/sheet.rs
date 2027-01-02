@@ -17,7 +17,7 @@ use prodrome_fpl::fpl::Instant;
 use prodrome_json::FromJson;
 use serde::{Deserialize, Serialize};
 
-use crate::claims::{Claims, Look, Read};
+use crate::claims::{Claims, Read};
 use crate::place::{Page, Sight};
 
 /// How many rows a list shows before it folds.
@@ -71,10 +71,15 @@ pub enum Part {
         /// The lists.
         lists: Vec<Found>,
     },
-    /// "I have seen these", which posts the look.
+    /// "I have seen these".
     Seen {
-        /// What the person has then seen.
-        look: Look,
+        /// The store whose records the person has then seen.
+        store: Option<String>,
+    },
+    /// "Show them as new again", which takes the last press back.
+    TakeBack {
+        /// The store.
+        store: Option<String>,
     },
     /// The claim's name in a command, with a button that copies it.
     Named {
@@ -264,7 +269,8 @@ impl Claims {
     }
 
     /// The first page: the newest micropaper with its picture, the others that are new, the beliefs that moved most, and
-    /// what runs. Where no micropaper is new, the latest ones stand there.
+    /// what runs. Where no micropaper is new, the latest ones stand there. A reading of a past instant takes no press,
+    /// because it does not show all that the store holds.
     fn today(&self, at: &At<'_>, left_out: usize) -> Result<Sheet, String> {
         let read = at.read;
         let (looked, news) = self.news(&at.page.reader, read)?;
@@ -273,7 +279,12 @@ impl Claims {
             _ if news.is_empty() => ("Nothing new", looked.map(|at| format!("You have seen all up to {}", seen(at)))),
             _ => ("New to you", looked.map(|at| format!("Since {}", seen(at)))),
         };
+        let reader = &at.page.reader;
+        let store = reader.at.is_none().then(|| reader.store.clone());
         let mut parts = Vec::new();
+        if news.is_empty() && looked.is_some() {
+            parts.extend(store.clone().map(|store| Part::TakeBack { store }));
+        }
         let new: Vec<&Dated> = read.micropapers.iter().filter(|dated| news.micropapers.contains(&dated.name)).collect();
         if let Some((first, others)) = new.split_first() {
             parts.push(Part::Rows { heading: None, rows: vec![at.micropaper_row(first)], cut: Cut::Nowhere });
@@ -284,7 +295,7 @@ impl Claims {
         }
         parts.extend(list("What moved", AMONG, news.moved.iter().map(|change| at.moved(change)).collect()));
         if !news.is_empty() {
-            parts.push(Part::Seen { look: Claims::look(&at.page.reader, read) });
+            parts.extend(store.map(|store| Part::Seen { store }));
         }
         if new.is_empty() {
             let latest = read.micropapers.iter().take(usize::from(AMONG)).map(|dated| at.micropaper_row(dated));

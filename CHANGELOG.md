@@ -14,8 +14,10 @@
     `#claim.NAME`, open the first page.
   - A sentence says a probability and a worth in whole percents, "63%" where it said "0.63", also in `dialectic context`. The
     tables of the command line and `dialectic json` are as they were.
-  - `news::News` is what one reading says that an earlier one did not, and `belief::after` what an outcome would make of a
-    belief, which `worth::OpenTest` holds as `after`. `weighed::Since` has `corrected`, and `Dated::fallen` is in place of
+  - A press of "I have seen these" keeps the heads of the store, so a record that arrives later is new, whatever its date. "Show
+    them as new again" takes the last press back.
+  - `news::News` is what one reading says that an earlier one did not, `store::below` is the part of a history below some
+    heads, and `belief::after` what an outcome would make of a belief, which `worth::OpenTest` holds as `after`. `weighed::Since` has `corrected`, and `Dated::fallen` is in place of
     `Dated::moved`.
   - A program that takes the application passes what its pages post to `Claims::posted`, keeps `Claims::kept` on the device and
     opens with `Claims::open`, and calls `looks.shared` of `app/web/looks.ts`, so that two tabs agree. `Claims::name` is cut

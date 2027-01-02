@@ -1,5 +1,5 @@
-// What the person has seen (`dialectic_app::Look`), which the device keeps as a set that only grows. Each tab holds a set of
-// its own, so one that hears that another has kept a look takes it in, and no tab writes over what another one kept.
+// What the person has seen (`dialectic_app::Looks`), which the device keeps as a set that only grows. Each tab holds a set of
+// its own, so one that hears that another has kept its set takes it in, and no tab writes over what another one kept.
 
 import type desktop from "../prosopon/desktop"
 import type { Question } from "../wire/generated/tileshost"

@@ -51,6 +51,14 @@ pub fn history(prints: impl IntoIterator<Item = (Hash, Vec<u8>)>) -> (History, u
     (held, left_out)
 }
 
+/// What `heads` and everything they rest on make of `history`: the store as it stood when they were its heads. A name
+/// that `history` does not hold adds nothing.
+pub fn below(history: &History, heads: impl IntoIterator<Item = Hash>) -> History {
+    let under = history.closure(heads);
+    let objects = under.into_iter().filter_map(|name| Some((name, history.get(&name)?.clone())));
+    objects.collect()
+}
+
 /// Begins a store in `dir`, labelled by the directory's last component, and writes its schema beside its objects;
 /// answers the genesis's name.
 ///

@@ -27,6 +27,8 @@ An entry goes when its library has the shape and dialectic has taken it.
 - **A whole name that ends with dots.** The name of the page in focus stands over its window. Where it is longer than the
   window is wide, the row of names scrolls, and the name ends in the middle of a letter with no dots. We cut a title after
   30 letters at most (`words::short`), which is too early on a wide window.
+- **A home that starts applications and lists nothing in them.** `components::Panel` has the name alone, which the bar on a phone
+  leaves out, or things with a count. We give things that are none, and an empty count where nothing waits for the person.
 - **A page that goes to its top.** After "I have seen these" the first page is another page, and a person wants to read it
   from its title. `viewtree::Scroll` goes to a field or to the end, and not to the top, so the page stays where it was.
 - **Two ends that are named on a scale.** An open test leaves a belief at one of two places. `Places` draws both as the same

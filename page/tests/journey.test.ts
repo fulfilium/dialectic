@@ -102,7 +102,7 @@ scene("a press on a finding's bar reaches its claim in three presses", async () 
 
 const SEEN = `[...document.querySelectorAll("button")].find(b => b.textContent === "I have seen these")`
 
-scene("what was seen stays seen, in another tab and after the page is loaded again", async () => {
+scene("what was seen stays seen, in another tab and after the page is loaded again, until the person takes it back", async () => {
   const other = await tab()
   await other.navigate(address)
   await other.waitFor(`${SEEN} !== undefined`)
@@ -120,6 +120,10 @@ scene("what was seen stays seen, in another tab and after the page is loaded aga
   await page.navigate("about:blank")
   await page.navigate(address)
   await drawn("Nothing new")
+  // A press that was a slip is taken back, here and in the other tab.
+  await tap(`[...document.querySelectorAll("button")].find(b => b.textContent === "Show them as new again")`)
+  await drawn("New to you")
+  await other.waitFor(`document.querySelector("h1").textContent === "New to you"`)
 })
 
 scene("a word finds a micropaper", async () => {

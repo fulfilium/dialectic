@@ -91,9 +91,9 @@ rule, and the maintainer makes it.
 2. **The page computes nothing.** Every number, word and order comes from `core/`. What the page needs and the library
    lacks goes into the library with its law, where the command line can print it too.
 3. **The address says every window.** The store, the instant, the writers not trusted and the things that are open are in it,
-   so a link shows every reader the same things. The device keeps one thing beside it: the looks, each the instant up to which
-   the person said "I have seen these". It is a set that only grows and is joined by union, and opening a page never adds to
-   it. The page writes no record: a record is written by a command.
+   so a link shows every reader the same things. The device keeps one thing beside it: the looks, which are the presses of
+   "I have seen these", each with the heads of the store as it was read, and the presses that were taken back. It is a set
+   that only grows and is joined by union, and opening a page never adds to it. The page writes no record: a record is written by a command.
 4. **Seven at most.** A list shows its first seven, or three where it stands among others, and folds the rest, in an order
    that puts what matters first. The list of beliefs is the one full list, so that the browser's own search finds a claim by
    its words, and it has no filter. The list of micropapers has a search, because one is looked for by words that its title

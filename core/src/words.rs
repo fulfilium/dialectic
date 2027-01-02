@@ -42,17 +42,23 @@ pub fn sure(belief: Interval) -> String {
     }
 }
 
-/// The two ends of an interval, which can be 0% and 100%, or one number where both ends read the same.
-fn range(belief: Interval) -> String {
+/// The two ends of an interval with words around them, or one number where both ends read the same. An end of 0% or 100%
+/// is reached, so it is not said as a bound.
+fn ends(belief: Interval, before: &str, between: &str) -> String {
     let (low, high) = (chance(belief.low), chance(belief.high));
-    if low == high { low } else { format!("between {:.0}% and {:.0}%", 100.0 * belief.low, 100.0 * belief.high) }
+    if low == high { low } else { format!("{before}{:.0}%{between}{:.0}%", 100.0 * belief.low, 100.0 * belief.high) }
+}
+
+/// An interval in a sentence: "between 27% and 60%".
+fn range(belief: Interval) -> String {
+    ends(belief, "between ", " and ")
 }
 
 /// A belief as a number alone, for the end of a row: "63%", or "27% to 60%" where it is only an interval.
 pub fn number(belief: Interval) -> String {
     match belief.point {
         Some(p) => chance(p),
-        None => range(belief).replace("between ", "").replace(" and ", " to "),
+        None => ends(belief, "", " to "),
     }
 }
 

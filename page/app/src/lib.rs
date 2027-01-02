@@ -8,12 +8,14 @@
 
 mod claims;
 mod fetch;
+mod looks;
 mod place;
 mod sheet;
 mod shown;
 
-pub use claims::{Came, Claims, Fetched, Look, Posted, Until};
+pub use claims::{Came, Claims, Fetched, Posted};
 pub use fetch::{Fetch, wanted};
+pub use looks::Looks;
 pub use place::{Kind, Page, Reader, Sight};
 pub use sheet::{Band, Belief, Cut, End, Found, Level, Part, Row, Sheet, Sought, To, Value};
 pub use shown::Shown;

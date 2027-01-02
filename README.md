@@ -131,7 +131,7 @@ windows: a page opens beside the one that it was opened from, as far as the scre
 library computes, and a press on it opens what it rests on. `nix run ./page` serves it with the worked example's store. It
 needs Chrome 105, Safari 26.2 or Firefox 147, or a later one.
 
-![Three pages on a phone. The first, "New to you", since 8 November: the micropaper "The controller saves a seventh" with what it found and its bars, and another that is new, which says that a belief under it has fallen from 99% to 85%. The second is that other micropaper: at the top it counts one finding of two, and at that finding the belief stands at 85% with a circle at 99%, where it was. The third is a belief in its window: how sure we are, its line over time, and the first of what it rests on.](docs/the-page.png)
+![Three pages on a phone. The first, "New to you", since 9 November: the micropaper "The controller saves a seventh" with what it found and its bars, and another that is new, which says that a belief under it has fallen from 99% to 85%. The second is that other micropaper: at the top it counts one finding of two, and at that finding the belief stands at 85% with a circle at 99%, where it was. The third is a belief in its window: how sure we are, its line over time, and the first of what it rests on.](docs/the-page.png)
 
 A project that has only a store writes no code for it. This puts its desk, with the films of the directory `things` beside
 the store, into the directory `site`:
@@ -141,7 +141,8 @@ $ nix run "github:fulfilium/dialectic?dir=page#carry" -- my-project/store site
 ```
 
 - `#` is Today: what is new, the newest micropaper with its picture first, then the beliefs that moved most, and what runs.
-  "New" means since you pressed "I have seen these", which this device keeps.
+  "New" means since you pressed "I have seen these", which this device keeps and which you can take back. A record that
+  arrives later is new, whatever its date.
 - `#micropapers` is every micropaper, with a search, and `#micropapers/NAME` is one: its question, each finding with its
   picture and the beliefs under it, and the tests that are still open on them. Where a belief has fallen since the words
   were written, a sign stands at that finding. A film is the file `things/SHA256` beside the store. Where the file is not

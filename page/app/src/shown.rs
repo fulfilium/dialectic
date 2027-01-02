@@ -1,5 +1,5 @@
 //! The program of one page: it is told what the page says, and draws it. Every press is a link, but the ones that fold a
-//! list, copy a claim's name and say "I have seen these". It names roles and no colour or size, so the program it stands
+//! list, copy a claim's name, and say "I have seen these" or take that back. It names roles and no colour or size, so the program it stands
 //! in gives it its look.
 
 use std::collections::BTreeSet;
@@ -146,8 +146,11 @@ impl Model {
                 }
             }
             Part::Search { label, lists } => self.search(label, lists),
-            Part::Seen { look } => {
-                button("I have seen these", Go::Act(Msg::Posts(Posted::Seen { look: look.clone() })))
+            Part::Seen { store } => {
+                button("I have seen these", Go::Act(Msg::Posts(Posted::Seen { store: store.clone() })))
+            }
+            Part::TakeBack { store } => {
+                button("Show them as new again", Go::Act(Msg::Posts(Posted::TakenBack { store: store.clone() })))
             }
             Part::Named { name } => {
                 let named = item(Title::new(name.clone()).facts(["Its name in a command"]));
