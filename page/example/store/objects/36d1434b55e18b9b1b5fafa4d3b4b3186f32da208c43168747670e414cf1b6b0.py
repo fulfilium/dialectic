@@ -1,0 +1,1 @@
+Change(genesis='23e38019549639ecf8352db9a38fc1435661492bb5258f3204974b94e74b9400', deps=('3841337b0fd113759ead2962de13cc111428cb5e20016b52a1bb9fa2546e9c2f',), event=Measured(name='real-week', at=datetime(2026, 10, 9, 8, 0, 0), actor='engineer', quantity='energy used', value=52.0, unit='kWh', on='the real house', replaces=()))

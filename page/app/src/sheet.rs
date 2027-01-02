@@ -249,7 +249,7 @@ impl At<'_> {
                 vec![list(words::rule(parent.rule), parent.parts.iter().map(|part| self.row(part)).collect())]
             }
         };
-        let tests = list("What to test next", pieces(&context.open, words::open));
+        let tests = list("What to test next", pieces(&context.open, |e, _| words::open(e)));
         let up = rows(context.up.as_deref().unwrap_or_default());
         let goal = list("What it is for", purpose.into_iter().chain(up).collect());
         let around = [
@@ -272,7 +272,7 @@ impl At<'_> {
         let did = Part::Sentence { words: words::did(&exhibit, read.tree.at) };
         let after = [
             list("What it bears on", vec![self.row(exhibit.claim)]),
-            list("What was written", said(words::told(&exhibit, read.tree.at).into_iter())),
+            list("What was written", said(words::told(&exhibit, read.tree.at).into_iter().map(|t| (t.said, t.under)))),
         ];
         std::iter::once(did).chain(after.into_iter().flatten()).collect()
     }

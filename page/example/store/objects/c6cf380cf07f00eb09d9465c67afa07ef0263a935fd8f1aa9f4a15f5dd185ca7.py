@@ -1,0 +1,1 @@
+Change(genesis='23e38019549639ecf8352db9a38fc1435661492bb5258f3204974b94e74b9400', deps=('f25f1aae427e2b3f2dc765ff2a6c2a632491a2389450137903844454c0b6c1f0',), event=Measured(name='hour-2', at=datetime(2026, 11, 9, 11, 0, 0), actor='engineer', quantity='comfort error', value=1.2, unit='K', on='the simulated houses', replaces=()))

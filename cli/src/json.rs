@@ -5,13 +5,15 @@ use dialectic::Weighed;
 use dialectic::belief::{Effect, tested_log_ratios};
 use dialectic::bounds::Interval;
 use dialectic::context::{Above, Context, Edge, Exhibit, Node, Stands, remarks};
+use dialectic::finding::{Drawing, Drawn, draw};
 use dialectic::grade::grade;
 use dialectic::plan::{DISCOUNT, Ranked, plan};
 use dialectic::record::{
-    Bearing, Concern, Correlation, Directness, End, Evidence, Forecast, Informativeness, Kind, Leaf, Mark, Measurement,
-    Outcome, Parent, Proposal, Reach, Remark, Rule, Run, Scope, Source, State, Status, Written,
+    Bearing, Concern, Correlation, Directness, End, Evidence, Film, Forecast, Informativeness, Kind, Leaf, Mark,
+    Measurement, Outcome, Parent, Proposal, Reach, Remark, Rule, Run, Scope, Source, State, Status, Written,
 };
 use dialectic::scale::Likelihood;
+use dialectic::weighed::Dated;
 use prodrome_fpl::fpl::iso;
 use serde_json::{Value, json};
 
@@ -29,6 +31,7 @@ pub fn reading(read: &Weighed, untrusted: &[&str]) -> Value {
         "serves": serves.collect::<Value>(),
         "proposals": tree.proposals.iter().map(|(name, of)| proposal(read, &ranked, name, of)).collect::<Value>(),
         "runs": tree.runs.iter().map(|(name, of)| run(name, of)).collect::<Value>(),
+        "findings": read.findings.iter().map(|dated| finding(read, dated)).collect::<Value>(),
     });
     with(header(read, untrusted), body)
 }
@@ -39,6 +42,7 @@ pub fn node(read: &Weighed, name: &str, node: &Node<'_>, untrusted: &[&str]) -> 
     let body = match node {
         Node::Claim(context) => surrounded(read, context),
         Node::Evidence(exhibit) => json!({"evidence": evidence(exhibit)}),
+        Node::Finding(_, dated) => json!({"finding": finding(read, dated)}),
         Node::Run(name, of, tests) => {
             json!({"run": run(name, of), "tests": tests.iter().map(evidence).collect::<Value>()})
         }
@@ -252,8 +256,65 @@ fn run(name: &str, run: &Run) -> Value {
         "written": written(&run.written),
         "tests": run.tests,
         "measurements": run.measurements.iter().map(measurement).collect::<Value>(),
+        "films": run.films.iter().map(film).collect::<Value>(),
     });
     with(common, state)
+}
+
+fn film(film: &Film) -> Value {
+    json!({
+        "sha256": film.sha256.to_hex(),
+        "bytes": film.bytes.get(),
+        "wide": film.wide.get(),
+        "high": film.high.get(),
+        "shows": film.shows.as_str(),
+    })
+}
+
+/// A finding with each picture as it is drawn.
+fn finding(read: &Weighed, dated: &Dated) -> Value {
+    let of = &read.tree.findings[&dated.name];
+    let picture = |picture| drawing(draw(picture, &read.tree.runs));
+    let parts = of.parts.iter().map(|part| {
+        json!({
+            "heading": part.heading.as_str(),
+            "words": part.words.as_str(),
+            "pictures": part.pictures.iter().map(picture).collect::<Value>(),
+        })
+    });
+    json!({
+        "name": dated.name,
+        "title": of.title.as_str(),
+        "says": of.says.as_str(),
+        "asks": of.asks.as_str(),
+        "picture": picture(&of.picture),
+        "claims": of.claims.iter().map(String::as_str).collect::<Value>(),
+        "parts": parts.collect::<Value>(),
+        "builds_on": of.builds_on.iter().map(|on| on.as_str()).collect::<Value>(),
+        "written": written(&of.written),
+        "newer": dated.newer.map(iso),
+    })
+}
+
+fn drawing(drawing: Drawing<'_>) -> Value {
+    let number = |number: Drawn<'_>| with(json!({"run": number.run}), measurement(number.measurement));
+    match drawing {
+        Drawing::Number { before, number: drawn, after } => {
+            json!({"kind": "number", "before": before, "number": number(drawn), "after": after})
+        }
+        Drawing::Bars(bars) => {
+            let bars = bars
+                .iter()
+                .map(|bar| with(json!({"label": bar.label.as_str(), "share": bar.share}), number(bar.number)));
+            json!({"kind": "bars", "bars": bars.collect::<Value>()})
+        }
+        Drawing::Apart(rows) => {
+            let rows = rows.iter().map(|(label, drawn)| with(json!({"label": label.as_str()}), number(*drawn)));
+            json!({"kind": "apart", "numbers": rows.collect::<Value>()})
+        }
+        Drawing::Film { run, film: of } => with(json!({"kind": "film", "run": run}), film(of)),
+        Drawing::Unread => json!({"kind": "unread"}),
+    }
 }
 
 fn measurement(measurement: &Measurement) -> Value {

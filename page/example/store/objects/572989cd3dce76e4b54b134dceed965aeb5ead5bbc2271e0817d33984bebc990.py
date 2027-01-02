@@ -1,0 +1,1 @@
+Change(genesis='23e38019549639ecf8352db9a38fc1435661492bb5258f3204974b94e74b9400', deps=('c2ebdf3e5b49ccf666b2e2070d72b85c561cd95106e898d3e3be28e2a507a2c0',), event=Ended(name='hour-1', at=datetime(2026, 11, 8, 12, 0, 0), actor='watcher', end='lost', reason='the machine has not answered since 11:40'))

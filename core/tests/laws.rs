@@ -7,11 +7,12 @@ use dialectic::belief::{
     belief, course, generality, held, here, moved, movement, next, pool_log_ratios, posterior, ratio, tested_log_ratios,
 };
 use dialectic::bounds::{Interval, frechet, point};
+use dialectic::finding::{Drawing, Drawn, draw};
 use dialectic::grade::grade;
 use dialectic::picture;
 use dialectic::record::{
-    Correlation, Directness, End, Evidence, Forecast, Informativeness, Kind, Leaf, Measure, Measurement, Outcome,
-    Prediction, Prior, Reach, Rule, Said, Scope, Source, State, Tree, Tuning, Written,
+    Correlation, Directness, End, Evidence, Forecast, Informativeness, Kind, Leaf, Measure, Measurement, NonEmpty,
+    Outcome, Picture, Prediction, Prior, Reach, Rule, Said, Scope, Source, State, Tree, Tuning, Written,
 };
 use dialectic::rows::{Of, by_claim};
 use dialectic::scale::{LABELS, Likelihood, Step};
@@ -1407,6 +1408,143 @@ fn the_order_of_what_is_said_of_a_run_changes_nothing() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Writes `record` to `name` and answers its object's name.
+fn object(s: &store::Store, name: &str, when: &str, record: &Record) -> Hash {
+    let when = parse_iso(when).expect("an instant");
+    store::write(s, event(name, when, "lead", record).expect("an event")).expect("a record")
+}
+
+fn chart(bars: &[(&str, Hash)]) -> Record {
+    let bars = bars.iter().map(|(label, of)| (said(label), *of));
+    Record::Chart { bars: NonEmpty::of(bars).expect("a bar") }
+}
+
+fn found(picture: Hash, claims: &[&str], sections: Vec<Hash>) -> Record {
+    Record::Finding {
+        title: said("The controller saves a seventh"),
+        says: said("It used less energy."),
+        asks: said("Can it use less?"),
+        picture,
+        claims: NonEmpty::of(claims.iter().map(|c| (*c).to_owned())).expect("a claim"),
+        sections,
+        builds_on: vec![],
+    }
+}
+
+/// A drawing without the names of its objects, which depend on what each was written over.
+fn shown(drawing: Drawing<'_>) -> String {
+    let of = |n: Drawn<'_>| {
+        let m = n.measurement;
+        format!("{} {:?} {}", n.run, m.of, m.written.by)
+    };
+    match drawing {
+        Drawing::Number { before, number, after } => format!("number {before} {} {after}", of(number)),
+        Drawing::Bars(bars) => {
+            bars.iter().map(|b| format!("bar {:?} {} {};", b.label, of(b.number), b.share)).collect()
+        }
+        Drawing::Apart(rows) => rows.iter().map(|(label, n)| format!("row {label:?} {};", of(*n))).collect(),
+        Drawing::Film { run, film } => format!("film {run} {film:?}"),
+        Drawing::Unread => "unread".to_owned(),
+    }
+}
+
+/// A view depends only on the records it names: its drawing from a store equals its drawing from the measurements it
+/// names, what replaced them, and their runs. A reader who does not trust the writer of a number reads no drawing of it.
+#[test]
+fn a_view_depends_only_on_what_it_names() {
+    let write_named = |s: &store::Store| {
+        for run in ["a", "b"] {
+            append(s, run, "2026-09-01T09:00:00", "lead", &launched()).expect("a launch");
+        }
+        let first = object(s, "a", "2026-09-02T09:00:00", &energy(1.0, "house 3", vec![]));
+        let second = object(s, "b", "2026-09-02T09:00:00", &energy(0.9, "house 3", vec![]));
+        append(s, "b", "2026-09-04T09:00:00", "lead", &energy(0.8, "house 3", vec![second])).expect("a correction");
+        (first, second)
+    };
+    let tree =
+        |s: &store::Store, trust: &Trust| reading::tree(&s.dag().expect("it reads"), None, trust).expect("a tree");
+    let (dir, whole) = scratch("view-whole");
+    append(&whole, "warm", "2026-09-01T09:00:00", "lead", &claim()).expect("a claim");
+    let (first, second) = write_named(&whole);
+    append(&whole, "c", "2026-09-01T09:00:00", "lead", &launched()).expect("another run");
+    for (run, on) in [("a", "house 4"), ("c", "house 3")] {
+        append(&whole, run, "2026-09-03T09:00:00", "lead", &energy(7.0, on, vec![])).expect("another number");
+    }
+    append(&whole, "a", "2026-09-05T09:00:00", "lead", &Record::End(End::Well)).expect("an end");
+    let view = object(&whole, "f", "2026-09-06T09:00:00", &chart(&[("thermostat", first), ("learned", second)]));
+    append(&whole, "f", "2026-09-06T09:00:00", "lead", &found(view, &["warm"], vec![])).expect("a finding");
+    let (only_dir, only) = scratch("view-named");
+    write_named(&only);
+
+    let all = tree(&whole, &Trust::default());
+    let picture: &Picture = &all.findings["f"].picture;
+    let named = tree(&only, &Trust::default());
+    assert_eq!(shown(draw(picture, &all.runs)), shown(draw(picture, &named.runs)));
+    assert!(shown(draw(picture, &all.runs)).contains("Real(0.8)"), "a corrected number is drawn as it stands");
+    let distrust = Trust::except([Actor::new("lead".to_owned()).expect("an actor")]);
+    assert_eq!(shown(draw(picture, &tree(&whole, &distrust).runs)), "unread", "a number is a result");
+    let _ = std::fs::remove_dir_all(dir);
+    let _ = std::fs::remove_dir_all(only_dir);
+}
+
+/// Records added in another order give the same page: the finding, its views and parts, and the numbers they draw.
+#[test]
+fn records_added_in_another_order_give_the_same_page() {
+    let (dir, s) = scratch("page-order");
+    append(&s, "warm", "2026-09-01T09:00:00", "lead", &claim()).expect("a claim");
+    append(&s, "r", "2026-09-01T09:00:00", "lead", &launched()).expect("a launch");
+    let when = parse_iso("2026-09-02T09:00:00").expect("an instant");
+    let apart = |name: &str, record: Record| {
+        let copy = Overlay::new(&s);
+        let object = copy.append(event(name, when, "lead", &record).expect("an event")).expect("a record");
+        (copy, object)
+    };
+    let (measured, of) = apart("r", energy(312.5, "house 3", vec![]));
+    let (number, quote) = apart("f", Record::Quote { before: "It used ".into(), of, after: " kWh".into() });
+    let (bars, view) = apart("f", chart(&[("learned", of)]));
+    let section = Record::Section { heading: said("How"), words: said("We measured."), pictures: vec![quote] };
+    let (part, section) = apart("f", section);
+    let (finding, _) = apart("f", found(view, &["warm"], vec![section]));
+    let (end, _) = apart("r", Record::End(End::Well));
+    let copies = [measured, number, bars, part, finding, end];
+    let page = |order: &[usize]| {
+        let all = Overlay::new(&s);
+        for k in order {
+            sync(&copies[*k], &all, Sender::Keeper).expect("the copies join");
+        }
+        let tree = read(&all.held().expect("the join").dag, None).expect("a tree");
+        let finding = &tree.findings["f"];
+        let pictures = std::iter::once(&finding.picture).chain(finding.parts.iter().flat_map(|p| &p.pictures));
+        let drawn: Vec<String> = pictures.map(|p| shown(draw(p, &tree.runs))).collect();
+        format!("{finding:?} {drawn:?}")
+    };
+    let first = page(&[0, 1, 2, 3, 4, 5]);
+    for order in permutations(&[0, 1, 2, 3, 4, 5]) {
+        assert_eq!(page(&order), first, "{order:?}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A finding that names a claim the store lacks cannot be written, and neither can one dated before its claim.
+#[test]
+fn a_finding_rests_on_claims_that_the_store_holds() {
+    let (dir, s) = scratch("finding-claims");
+    append(&s, "warm", "2026-09-01T09:00:00", "lead", &claim()).expect("a claim");
+    append(&s, "r", "2026-09-01T09:00:00", "lead", &launched()).expect("a launch");
+    let of = object(&s, "r", "2026-09-02T09:00:00", &energy(1.0, "house 3", vec![]));
+    let view = object(&s, "f", "2026-09-03T09:00:00", &chart(&[("learned", of)]));
+    for (case, claims, when) in [
+        ("a claim the store lacks", &["cold"][..], "2026-09-04T09:00:00"),
+        ("one claim it holds and one it lacks", &["warm", "cold"], "2026-09-04T09:00:00"),
+        ("a claim named twice", &["warm", "warm"], "2026-09-04T09:00:00"),
+        ("a claim written after it", &["warm"], "2026-08-01T09:00:00"),
+    ] {
+        assert!(append(&s, "f", when, "lead", &found(view, claims, vec![])).is_err(), "{case}");
+    }
+    append(&s, "f", "2026-09-04T09:00:00", "lead", &found(view, &["warm"], vec![])).expect("a finding");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The schema a store is opened at is pinned by its name, the SHA-256 of its text, and every event and register of the
 /// first schema stores were written at is in it unchanged. Changing an event's fields would leave every store already
 /// written unreadable, so a change of schema is new events in a new text that keeps every old event unchanged
@@ -1430,7 +1568,7 @@ fn the_schema_keeps_every_event_stores_were_written_at() {
     }
     let name = dialectic::schema::declaration().name().to_hex();
     assert_eq!(
-        name, "1a2721f8eb8c7669ac548e4f09f05dc91ab0d2ec587acca84c95ec5278422a93",
+        name, "291e6dca59bdc3fe3990308e20d4b8e9e236678c9f5311f5296fbc32058ae538",
         "the schema's text changed; the old events must still be in it"
     );
 }

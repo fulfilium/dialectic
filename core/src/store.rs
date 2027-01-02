@@ -18,7 +18,7 @@ use prodrome_declared::Declared;
 use prodrome_fpl::fpl::Instant;
 use prodrome_store::store::{EventStore, Overlay, Replica};
 
-use crate::reading::{ENDED, Error, MEASURED, stands, tree};
+use crate::reading::{ENDED, Error, FILMED, MEASURED, stands, tree};
 use crate::record::{Measure, Said};
 use crate::schema::{declaration, form};
 
@@ -70,7 +70,7 @@ pub fn init(dir: &Path) -> Result<Hash, Error> {
 /// record is checked against it. So only the instants of its own run can refuse it, where a store of many runs has
 /// thousands of others.
 fn instants(dag: &Dag<Declared>, written: &Declared) -> BTreeSet<Instant> {
-    let of_run = matches!(written.constructor(), "Launched" | ENDED | MEASURED);
+    let of_run = matches!(written.constructor(), "Launched" | ENDED | MEASURED | FILMED);
     let events = dag.held().filter_map(|(_, object)| object.event());
     let read = events.filter(|event| !of_run || event.key() == written.key()).map(|event| instant_of(event.at()));
     read.filter(|t| *t >= instant_of(written.at())).collect()
@@ -125,7 +125,7 @@ pub fn standing(dag: &Dag<Declared>, run: &str, quantity: &str, on: &str) -> Res
 
 /// A reader's trust: the actors whose readings of results it takes as claims.
 ///
-/// An untrusted actor's end of a run, measurement, outcome, recall, reading, paper, lineage, pool, tuned, indirect, uninformative or most mark claims: it is kept and
+/// An untrusted actor's end of a run, measurement, film, outcome, recall, reading, paper, lineage, pool, tuned, indirect, uninformative or most mark claims: it is kept and
 /// shown, and it moves no belief in the confirmed reading. A lineage joins groups, a pool joins cells, a tuned mark
 /// discounts a prediction, an indirect mark takes a cell out of the claim's tested pools and an uninformative mark takes a
 /// prediction's ratio to 1, a most mark changes how a claim's pools are counted, and each can move a belief toward a conclusion, so each is read as a result is. What an actor states before a result (a
@@ -166,6 +166,7 @@ impl Policy<Declared> for Trust {
                 | "Voided"
                 | "Ended"
                 | "Measured"
+                | "Filmed"
         );
         if result && self.untrusted.contains(event.actor()) { Standing::Claims } else { Standing::Binds }
     }

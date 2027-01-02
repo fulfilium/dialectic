@@ -1,0 +1,1 @@
+Change(genesis='23e38019549639ecf8352db9a38fc1435661492bb5258f3204974b94e74b9400', deps=(), event=Claimed(name='trains_in_an_hour', at=datetime(2026, 9, 1, 9, 5, 0), actor='lead', says='a controller trains in under an hour of computing', prior=400, why='similar controllers trained in one to three hours', cells=('simulated',), rivals=('a lucky seed',), delivers=1000))

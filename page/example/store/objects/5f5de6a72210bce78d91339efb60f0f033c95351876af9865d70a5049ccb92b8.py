@@ -1,0 +1,1 @@
+Change(genesis='23e38019549639ecf8352db9a38fc1435661492bb5258f3204974b94e74b9400', deps=('aaae141736e6412f1233386f766e2023ae607a283a01bc9b918f341da16f6477',), event=Measured(name='rig-week', at=datetime(2026, 10, 23, 8, 0, 0), actor='engineer', quantity='energy used', value=39.5, unit='kWh', on='the bench rig', replaces=()))

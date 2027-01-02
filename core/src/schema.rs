@@ -6,14 +6,16 @@
 //! writer thought it was in `at`, and who wrote it in `actor`, so no record has a field for its author. An entity is of
 //! one kind, the kind of its events: a claim (`Claimed`, then `Most`), a parent claim (`Composed`), a prediction (`Predicted` or
 //! `Recalled`, then `Settled`, `Counted`, `Tuned`, `Uninformative` and `Voided`), a reading (`Observed`), a paper (`Cited`), a run (`Launched`, then
-//! `Ended` and `Measured`), a lineage of groups (`Chained`), a pool of cells (`Pooled`), the goal (`Aimed`), a goal edge (`Served`) or a proposal
+//! `Ended`, `Measured` and `Filmed`), a finding (`Quoted`, `Charted` and `Explained`, which are its views and parts, and `Found`, which
+//! names them), a lineage of groups (`Chained`), a pool of cells (`Pooled`), the goal (`Aimed`), a goal edge (`Served`) or a proposal
 //! (`Proposed`, then `Closed`). An `Indirect` mark belongs to the prediction, reading or paper it names.
 //!
 //! A prediction's `phase` only climbs: `registered` below `held`, `failed` and `counted`, which are incomparable, so the
 //! store refuses a second outcome and two outcomes written apart read as a conflict. A run's `end` only climbs too, and its
 //! values are one chain, by how much each says was seen: `lost` below `well` below `failed`. So two ends written apart read
 //! as the one that says more, and never as a conflict. A measurement writes no register, because nothing overwrites it: a
-//! corrected one names the objects that it replaces. A claim's cells and rivals, an
+//! corrected one names the objects that it replaces. A view, a part and a finding name one another and a run's measurements
+//! and films by their objects. A claim's cells and rivals, an
 //! entry's concerns, a lineage's groups and a pool's members are sets that only grow. Every other register takes the last write, and two writes that do not see
 //! each other are a conflict until a write that has seen both.
 //!
@@ -33,7 +35,7 @@ use prodrome_fpl::fpl::print_term;
 use prodrome_term::term::Term;
 
 use crate::reading::Error;
-use crate::record::{Concern, Correlation, End, Measure, Rule, Scope};
+use crate::record::{Concern, Correlation, End, Film, Measure, NonEmpty, Rule, Said, Scope};
 
 /// The mark after a proposal's test, in its `bears`, of a method adopted if the line holds (`--adopt`).
 pub const ADOPT: &str = ":adopt";
@@ -59,6 +61,7 @@ pub fn form() -> Form {
     let phase = || choice(&PHASES);
     let state = || choice(&STATES);
     let texts = || Type::List(Box::new(Type::Text));
+    let measurement = || Type::ReferenceTo("Measured".to_owned());
     let on = || vec![("claim", text()), ("cell", text()), ("group", text()), ("seeds", integer())];
     let events: Vec<(&str, Vec<(&str, Type)>)> = vec![
         ("Aimed", vec![("term", text())]),
@@ -89,8 +92,29 @@ pub fn form() -> Form {
                 ("delivers", integer()),
             ],
         ),
+        ("Charted", vec![("labels", texts()), ("bars", Type::List(Box::new(measurement())))]),
         ("Closed", vec![("status", state()), ("reason", text())]),
         ("Ended", vec![("end", choice(&ENDS)), ("reason", text())]),
+        (
+            "Explained",
+            vec![("heading", text()), ("words", text()), ("pictures", Type::List(Box::new(Type::Reference)))],
+        ),
+        (
+            "Filmed",
+            vec![("sha256", text()), ("bytes", integer()), ("wide", integer()), ("high", integer()), ("shows", text())],
+        ),
+        (
+            "Found",
+            vec![
+                ("title", text()),
+                ("finds", text()),
+                ("asks", text()),
+                ("picture", Type::Reference),
+                ("claims", texts()),
+                ("explained", Type::List(Box::new(Type::ReferenceTo("Explained".to_owned())))),
+                ("builds_on", texts()),
+            ],
+        ),
         ("Indirect", vec![("reason", text())]),
         ("Counted", vec![("phase", phase()), ("held", integer()), ("failed", integer()), ("concerns", concerns())]),
         ("Launched", vec![("group", text()), ("tests", Type::List(Box::new(Type::Reference))), ("command", text())]),
@@ -101,12 +125,13 @@ pub fn form() -> Form {
                 ("value", Type::Real),
                 ("unit", text()),
                 ("on", text()),
-                ("replaces", Type::List(Box::new(Type::ReferenceTo("Measured".to_owned())))),
+                ("replaces", Type::List(Box::new(measurement()))),
             ],
         ),
         ("Most", vec![("reason", text())]),
         ("Observed", [on(), vec![("ratio", ratio()), ("concerns", concerns())]].concat()),
         ("Pooled", vec![("members", Type::List(Box::new(text())))]),
+        ("Quoted", vec![("before", text()), ("of", measurement()), ("after", text())]),
         (
             "Proposed",
             vec![
@@ -162,6 +187,7 @@ pub fn form() -> Form {
         "lifts",
         "parent",
         "parts",
+        "picture",
         "prior",
         "ratio",
         "requires",
@@ -408,6 +434,48 @@ pub enum Record {
         /// The measurements of the same run that it corrects, by their objects' names. Each stays in the store.
         replaces: Vec<Hash>,
     },
+    /// A film that a run made (`Filmed`).
+    Film(Film),
+    /// A view of one number in a sentence (`Quoted`).
+    Quote {
+        /// The words before the number.
+        before: String,
+        /// The measurement's object.
+        of: Hash,
+        /// The words after it.
+        after: String,
+    },
+    /// A view of one bar for each measurement (`Charted`).
+    Chart {
+        /// Each bar's label and the object of its measurement.
+        bars: NonEmpty<(Said, Hash)>,
+    },
+    /// A section of a finding (`Explained`).
+    Section {
+        /// Its heading.
+        heading: Said,
+        /// Its paragraph.
+        words: Said,
+        /// The objects of its views and films.
+        pictures: Vec<Hash>,
+    },
+    /// A finding (`Found`). A later version under the same name takes its place.
+    Finding {
+        /// What it is called.
+        title: Said,
+        /// The finding, in a sentence or two.
+        says: Said,
+        /// The question it answers.
+        asks: Said,
+        /// The object of its picture: a view of this finding, or a film.
+        picture: Hash,
+        /// The claims it rests on, by name.
+        claims: NonEmpty<String>,
+        /// The objects of its sections, in order.
+        sections: Vec<Hash>,
+        /// The work of others that it builds on.
+        builds_on: Vec<Said>,
+    },
     /// The goal: a Prodrome term over the claims (`Aimed`).
     Goal {
         /// The term.
@@ -599,6 +667,45 @@ pub fn event(name: &str, at: Instant, actor: &str, record: &Record) -> Result<De
                 ("unit", Value::str(unit.as_str())),
                 ("on", Value::str(on.as_str())),
                 ("replaces", names(replaces)),
+            ],
+        ),
+        Record::Film(Film { sha256, bytes, wide, high, shows }) => (
+            "Filmed",
+            vec![
+                ("sha256", Value::str(sha256.to_hex())),
+                ("bytes", Value::int(i64::try_from(bytes.get()).map_err(|e| Error(e.to_string()))?)),
+                ("wide", Value::int(wide.get().into())),
+                ("high", Value::int(high.get().into())),
+                ("shows", Value::str(shows.as_str())),
+            ],
+        ),
+        Record::Quote { before, of, after } => (
+            "Quoted",
+            vec![("before", Value::str(before)), ("of", Value::str(of.to_hex())), ("after", Value::str(after))],
+        ),
+        Record::Chart { bars } => {
+            let labels = Value::Tuple(bars.iter().map(|(label, _)| Value::str(label.as_str())).collect());
+            let measured: Vec<Hash> = bars.iter().map(|(_, of)| *of).collect();
+            ("Charted", vec![("labels", labels), ("bars", names(&measured))])
+        }
+        Record::Section { heading, words, pictures } => (
+            "Explained",
+            vec![
+                ("heading", Value::str(heading.as_str())),
+                ("words", Value::str(words.as_str())),
+                ("pictures", names(pictures)),
+            ],
+        ),
+        Record::Finding { title, says, asks, picture, claims, sections, builds_on } => (
+            "Found",
+            vec![
+                ("title", Value::str(title.as_str())),
+                ("finds", Value::str(says.as_str())),
+                ("asks", Value::str(asks.as_str())),
+                ("picture", Value::str(picture.to_hex())),
+                ("claims", Value::Tuple(claims.iter().map(Value::str).collect())),
+                ("explained", names(sections)),
+                ("builds_on", Value::Tuple(builds_on.iter().map(|on| Value::str(on.as_str())).collect())),
             ],
         ),
         Record::Lineage { groups } => ("Chained", vec![("groups", texts(groups))]),

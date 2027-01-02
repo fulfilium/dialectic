@@ -1,0 +1,1 @@
+Change(genesis='23e38019549639ecf8352db9a38fc1435661492bb5258f3204974b94e74b9400', deps=('a5055a14e12f0ce2c23a4d897511f44151d01d9cbb12b1403dfaf333bfc61cf8',), event=Measured(name='rig-week', at=datetime(2026, 10, 23, 8, 0, 0), actor='engineer', quantity='time outside the comfort band', value=15.0, unit='min/day', on='the bench rig', replaces=()))

@@ -8,10 +8,12 @@
 
 use std::collections::BTreeMap;
 
+use prodrome_fpl::fpl::Instant;
 use prodrome_term::term::Term;
 
 use crate::belief::{Effect, Moved, course};
 use crate::bounds::{Interval, beliefs, next_cells};
+use crate::finding::newer;
 use crate::grade::confidence;
 use crate::plan::{Worth, worth};
 use crate::record::{Kind, State, Tree};
@@ -40,6 +42,17 @@ pub struct Weighed {
     pub worths: BTreeMap<String, Worth>,
     /// The goal with its value at the claims' expected deliveries, if one is written.
     pub goal: Option<(Term, f64)>,
+    /// The findings, the latest written first.
+    pub findings: Vec<Dated>,
+}
+
+/// A finding, and what has been learned since it was written.
+#[derive(Clone, Debug)]
+pub struct Dated {
+    /// Its name.
+    pub name: String,
+    /// The date of the newest evidence or correction after it, if there is one (`finding::newer`).
+    pub newer: Option<Instant>,
 }
 
 /// The numbers of one claim.
@@ -94,6 +107,12 @@ impl Weighed {
         going.sort_by_key(|name| tree.runs[name].written.at);
         let worths = tree.proposals.iter().map(|(name, p)| (name.clone(), worth(&tree, &useful, p))).collect();
         let goal = tree.goal.as_ref().map(|goal| (goal.clone(), goal_value(&tree, goal, &known, None)));
-        Weighed { claims, by_usefulness, latest, tests, going, worths, goal, tree }
+        let mut findings: Vec<Dated> = tree
+            .findings
+            .iter()
+            .map(|(name, finding)| Dated { name: name.clone(), newer: newer(finding, &tree) })
+            .collect();
+        findings.sort_by_key(|dated| std::cmp::Reverse(tree.findings[&dated.name].written.at));
+        Weighed { claims, by_usefulness, latest, tests, going, worths, goal, findings, tree }
     }
 }

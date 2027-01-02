@@ -42,7 +42,7 @@ its next-cell generality, and adds GRADE's `indirectness`), `uninformative` (a m
 however many pools held, and the belief is the probability that it holds in more than half; its next cell is the expected
 share), `void` (a prediction whose test will never be read, because its runs were invalidated or never
 made: it moves nothing, is not scored and leaves the open tests; a prediction that was read cannot be withdrawn),
-`run`, `end` (a run ended well, it failed, or it was lost and nobody saw it end), `measure` (a number measured on a run, with its unit and what it was measured on; a corrected one replaces the first, which stays in the store), `goal`, `serve`, `propose`, `done` and `drop` (the last four below). A record that a reading of the store would refuse is not
+`run`, `end` (a run ended well, it failed, or it was lost and nobody saw it end), `measure` (a number measured on a run, with its unit and what it was measured on; a corrected one replaces the first, which stays in the store), `film` (a film that a run made, by the SHA-256 of its bytes), `number`, `bars`, `part` and `finding` (the views and parts of a finding, and the finding itself, below), `goal`, `serve`, `propose`, `done` and `drop` (the last four below). A record that a reading of the store would refuse is not
 written: an unknown claim, a rival the claim does not name, a probability out of range, a second outcome. `dialectic`
 alone prints every command's flags.
 
@@ -90,6 +90,21 @@ its dates with the belief after it.
 what each tests. `dialectic context RUN` prints how a run ended, what was measured on it, and the predictions it tested with
 their claims. [`docs/findings-and-results.md`](docs/findings-and-results.md) says what these records mean, and how many runs
 a store can hold.
+
+A *finding* is a short page that says what we found: a title, a sentence or two, the question it answers, a picture, the
+claims it rests on and a few parts. Its numbers are measurements of the store, drawn as a number in a sentence or as bars,
+so nobody types them. `number` and `bars` write a view under the finding's name, `part` a section, and `finding` the page that
+names them by the objects that those writes printed:
+
+```console
+$ bars=$(dialectic bars controller_saves --store heat-pump --actor lead --name "energy against the stock thermostat" \
+    --bar thermostat=stock-mild --bar learned=mild-1)
+$ dialectic finding controller_saves --store heat-pump --actor lead --title "The controller saves a seventh" \
+    --says "It used 0.86 of the thermostat's energy at equal comfort." --asks "Can a learned controller use less energy?" \
+    --picture $bars --claim saves_energy
+```
+
+`dialectic context FINDING` prints it as the page shows it. It says when evidence newer than its words has come out.
 
 `dialectic json --store DIR` prints the same reading as one JSON object, for a program: each claim's statement,
 belief and next cell (low, high and point), confidence, usefulness, and its evidence with outcomes and writers. In

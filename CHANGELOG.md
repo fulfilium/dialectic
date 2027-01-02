@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A finding is a short page that says what we found. `dialectic number` and `bars` write a view of measurements, `film` names a
+  film that a run made, `part` a section, and `finding` the page. `dialectic context FINDING` prints it, and `dialectic json`
+  has a list `findings` and the films of each run. The events are `Quoted`, `Charted`, `Filmed`, `Explained` and `Found`, and
+  every store written before reads as it did.
+  - `record::Tree` has `findings`, `record::Run` has `films`, `context::Node` has a case `Finding`, `Weighed` has
+    `findings`, and `finding::draw` turns a picture into a `Drawing`.
+  - Under an open test, the page and `dialectic context` say in one sentence how many runs test it and how they stand, and
+    name each run that is still going. `dialectic context` of a piece of evidence says "It is going" on the launch of a run
+    that has not ended. `words::open` takes no instant, and `words::told` returns `words::Told`.
 - A run ends, and numbers are measured on it. `dialectic end RUN well|failed|lost` writes its end, `dialectic measure RUN`
   a number with its unit and what it was measured on, and `dialectic runs` lists the runs that nobody has ended.
   `dialectic context RUN` prints a run with its measurements and the predictions it tested. The events are `Ended` and

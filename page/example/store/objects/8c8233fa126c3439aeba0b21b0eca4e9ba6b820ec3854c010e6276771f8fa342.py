@@ -1,0 +1,1 @@
+Change(genesis='23e38019549639ecf8352db9a38fc1435661492bb5258f3204974b94e74b9400', deps=(), event=Observed(name='quiet-rig', at=datetime(2026, 10, 23, 10, 0, 0), actor='engineer', claim='quiet', cell='rig', group='rig-runs', seeds=4, ratio='20', concerns=()))

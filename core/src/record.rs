@@ -3,6 +3,7 @@
 //! the tree again.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::num::{NonZeroU16, NonZeroU64};
 
 use prodrome_data::event::Hash;
 use prodrome_declared::Real;
@@ -34,6 +35,8 @@ pub struct Tree {
     pub runs: BTreeMap<String, Run>,
     /// What later records say of a claim, a piece of evidence or a proposal, by its name, the earliest first.
     pub remarks: BTreeMap<String, Vec<Remark>>,
+    /// The findings, by name.
+    pub findings: BTreeMap<String, Finding>,
 }
 
 /// Who wrote a record, and when.
@@ -60,6 +63,131 @@ pub struct Run {
     /// The measurements that stand: those that no later one replaces, in the order of their quantities and then of what
     /// they were measured on. Each pair of a quantity and a thing measured on stands once.
     pub measurements: Vec<Measurement>,
+    /// The films it made, each once.
+    pub films: Vec<Film>,
+}
+
+/// A silent film that a run made. Its bytes stay outside the store: a page looks for them at `things/SHA256` beside the
+/// store.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Film {
+    /// The SHA-256 of its bytes, so that a person who holds a file can tell whether it is this one.
+    pub sha256: Hash,
+    /// How many bytes it is.
+    pub bytes: NonZeroU64,
+    /// How wide it is to how high, in any unit, so that its place has its shape before it loads or without it.
+    pub wide: NonZeroU16,
+    /// How high.
+    pub high: NonZeroU16,
+    /// What it shows, in a sentence.
+    pub shows: Said,
+}
+
+/// A short page that tells somebody what we found. It asserts nothing of its own: what it says is true as far as its
+/// claims are believed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Finding {
+    /// What it is called.
+    pub title: Said,
+    /// The finding, in a sentence or two.
+    pub says: Said,
+    /// The question it answers.
+    pub asks: Said,
+    /// The picture that it is told by.
+    pub picture: Picture,
+    /// The claims it rests on, by name, each once.
+    pub claims: NonEmpty<String>,
+    /// What follows the picture.
+    pub parts: Vec<Part>,
+    /// The work of others that it builds on, each as a reader would look it up.
+    pub builds_on: Vec<Said>,
+    /// Who wrote this version of it, and when.
+    pub written: Written,
+}
+
+/// A section of a finding.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Part {
+    /// Its heading.
+    pub heading: Said,
+    /// A paragraph.
+    pub words: Said,
+    /// Its pictures.
+    pub pictures: Vec<Picture>,
+}
+
+/// What a finding shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Picture {
+    /// Measured numbers, drawn (`finding::draw`).
+    View(View),
+    /// A film that the run `run` made.
+    Film {
+        /// The run that made it.
+        run: String,
+        /// The film.
+        film: Film,
+    },
+}
+
+/// A choice of measurements and a way to show them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum View {
+    /// A number in a sentence: words, the number, words.
+    Number {
+        /// The words before the number.
+        before: String,
+        /// The number.
+        of: Named,
+        /// The words after it.
+        after: String,
+    },
+    /// One bar for each measurement, all of one quantity in one unit and none below 0.
+    Bars(NonEmpty<Bar>),
+}
+
+/// One bar.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Bar {
+    /// What it is called.
+    pub label: Said,
+    /// Its measurement.
+    pub of: Named,
+}
+
+/// A measurement that a view names, as it was written. Where it was corrected, the view is drawn with the number that
+/// stands.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Named {
+    /// The run it was measured on.
+    pub run: String,
+    /// What was written.
+    pub of: Measure,
+    /// Who wrote it.
+    pub written: Written,
+}
+
+/// One thing or more.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NonEmpty<T> {
+    /// The first.
+    pub first: T,
+    /// The others, in order.
+    pub rest: Vec<T>,
+}
+
+impl<T> NonEmpty<T> {
+    /// `None` for no thing.
+    pub fn of(things: impl IntoIterator<Item = T>) -> Option<NonEmpty<T>> {
+        let mut things = things.into_iter();
+        let first = things.next()?;
+        Some(NonEmpty { first, rest: things.collect() })
+    }
+
+    /// Each thing, in order.
+    pub fn iter(&self) -> impl Iterator<Item = &T> {
+        std::iter::once(&self.first).chain(&self.rest)
+    }
 }
 
 /// Where a run stands. It is going from its launch until somebody writes its end.

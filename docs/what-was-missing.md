@@ -12,6 +12,11 @@ An entry goes when its library has the shape and dialectic has taken it.
   holds all of its objects.
 - **A curve.** A finding needs a number drawn against another, such as energy against hours of training. `components::steps`
   draws a share over time. Until there is a part, a finding shows no curve (`docs/findings-and-results.md`).
+- **A picture in a file.** A finding may want to show a picture that a run drew. `components` has a film and no image. Until
+  there is a part, no picture file is in the schema: the store holds films alone (`docs/findings-and-results.md`).
+- **A desktop whose pages have files.** A film loads only from a path that the page's door owns. `desktop.mount` types a page
+  as its program, its ports, its device and what it hears, and no door, though it passes all of them to `plain.mount`. We
+  give the door in a constant, which TypeScript lets through. A typed `door` on `desktop.Page` would keep that promise.
 - **A refused arrow in the line.** At 412 px with a keyboard, ↑ at the first claim stacks the arrow, its key and "First"
   in the line at the bottom, which is too low for three, so the words are cut off.
 - **A row that opens a window.** A row that names another claim opens it in a window of its own. It is drawn as any row,

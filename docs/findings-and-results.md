@@ -88,27 +88,25 @@ runs that are going, the longest first, because of two runs that nobody ended th
 ```rust
 enum View {
     /// "The controller used 0.86 of the thermostat's energy": words, the number, words.
-    Number { before: String, of: Hash, after: String },
+    Number { before: String, of: Named, after: String },
     /// One bar for each measurement, all of one quantity in one unit and none below 0.
     Bars(NonEmpty<Bar>),
-    /// One point for each run: two of its measurements, such as hours of training and energy.
-    Curve(NonEmpty<Point>),
 }
-struct Bar { label: Said, of: Hash }
-struct Point { x: Hash, y: Hash }
+struct Bar { label: Said, of: Named }
+/// A measurement that a view names, as it was written.
+struct Named { run: String, of: Measure, written: Written }
 
-/// A large thing that a run made. It stays outside the store.
-struct Kept { sha256: Sha256, bytes: u64, form: Form, shows: Said }
-enum Form { Film { wide: NonZeroU16, high: NonZeroU16 }, Image { wide: NonZeroU16, high: NonZeroU16 }, Data }
+/// A silent film that a run made. Its bytes stay outside the store.
+struct Film { sha256: Hash, bytes: NonZeroU64, wide: NonZeroU16, high: NonZeroU16, shows: Said }
 
-enum Picture { View(View), Kept(Hash) }
+enum Picture { View(View), Film { run: String, film: Film } }
 
 struct Finding {
     title: Said,
     says: Said,                 // the finding, in a sentence or two
     asks: Said,                 // the question it answers
     picture: Picture,
-    claims: NonEmpty<String>,   // by their names in the store
+    claims: NonEmpty<String>,   // by their names in the store, each once
     parts: Vec<Part>,
     builds_on: Vec<Said>,       // the work of others, as a reader would look it up
 }
@@ -118,18 +116,49 @@ struct Part { heading: Said, words: Said, pictures: Vec<Picture> }
 *The name.* We call it a finding, because a `Paper` in the schema is a paper by somebody else. The work that a finding builds on
 is a line of text. A `Paper` is evidence on one claim with a ratio, and most of what a page cites is not.
 
-*What it is stored as.* The declared types hold no record inside a record. So the finding, each part, each view and each kept
-thing is an event, and one names another by its object. Views and parts belong to the finding's name, and a kept thing to its
-run, as a measurement does. A bar's label and its measurement are two lists of one length, which the reading checks. A later
-version of a finding is another event under the same name, and the last one is read.
+*What it is stored as.* The declared types hold no record inside a record. So each view, each part, each film and the finding
+is an event, and one names another by its object:
 
-*Why these forms.* A number in a sentence replaces the numbers that people type into pages by hand. Bars compare runs. A
-curve shows what happens as one thing is varied over several runs. Each form is an ordinary function of its measurements. We
-add a fourth when a page needs it. A curve with a hundred thousand points, such as a loss at every step of one run, is a large
-thing and no view.
+| Event | Of | What it holds |
+|---|---|---|
+| `Quoted` | a finding | `before`, the object of a measurement, `after` |
+| `Charted` | a finding | a list of labels and a list of the objects of measurements, of one length |
+| `Filmed` | a run | `sha256`, `bytes`, `wide`, `high`, `shows` |
+| `Explained` | a finding | `heading`, `words`, the objects of its views and films |
+| `Found` | a finding | `title`, `finds`, `asks`, the object of its picture, its claims, the objects of its parts, what it builds on |
+
+Views and parts belong to the finding's name, and a film to its run, as a measurement does. A later version of a finding is
+another `Found` under the same name, written by somebody who has seen the earlier one, and it takes its place. Two written
+apart are a conflict, as for a claim. A film is a result, so a reader who does not trust its writer does not see it. A
+view, a part and a finding are statements, and bind whoever wrote them.
+
+*Why these forms.* A number in a sentence replaces the numbers that people type into pages by hand. Bars compare runs. Each
+form is an ordinary function of its measurements. An event that was written stays for ever, so a form is in the schema only
+once the page can draw it. A curve is not there: the catalogue has no part for one (`docs/what-was-missing.md`). We add the
+event when the part is there.
+
+*One function.* `finding::draw` turns a picture and a reading's runs into a `Drawing`. The page and `dialectic context` only
+print that value.
 
 *A measurement that a view names and that was corrected* is drawn with the number that stands, and the finding then counts as
-touched by newer evidence.
+touched by newer evidence. A view's checks read the measurements as they were written, which never change, so a correction
+cannot make an accepted view unreadable. If a correction leaves the bars in two units, or one below 0, the drawing gives the
+numbers without bars and says why.
+
+*A reading that lacks a number.* A view can name a measurement that a reading does not hold: one dated after the instant, or
+one by a writer whom the reader does not trust. The drawing then says that the picture names what is not read here, and the
+rest of the finding stands.
+
+The commands. Each prints the name of the object that it wrote, and a later command names a view or a part by it:
+
+```console
+$ dialectic film RUN FILE --size WIDExHIGH --shows TEXT
+$ dialectic number FINDING --of RUN --name TEXT [--on TEXT] --before TEXT --after TEXT
+$ dialectic bars FINDING --name TEXT [--on TEXT] --bar LABEL=RUN...
+$ dialectic part FINDING --heading TEXT --words TEXT [--picture OBJECT...]
+$ dialectic finding FINDING --title TEXT --says TEXT --asks TEXT --picture OBJECT --claim CLAIM... [--part OBJECT...] [--builds-on TEXT...]
+$ dialectic context FINDING
+```
 
 ### What is derived and never stored
 
@@ -139,7 +168,7 @@ touched by newer evidence.
 | how strongly a claim is believed | its prior and its evidence, as today |
 | which runs are going | launched, and no end read |
 | which measurements stand | no other measurement names them in `replaces` |
-| when a finding was last touched | the latest date among the evidence on its claims, on their parts, and the corrections of what its views name |
+| when a finding was last touched | the latest date among the evidence that has come out on its claims and on their parts (an open or a withdrawn test is none), and the corrections of what its views name |
 | whether a finding is older than its evidence | that date is after the finding's own |
 
 ## The laws
@@ -172,6 +201,10 @@ Nothing stops the following, and we accept it:
 - *A wrong number or a misspelt quantity.* A correction may change any of the four fields.
 - *A number on the wrong run.* A correction stays with its run, so the wrong run keeps a number that is not its own until
   somebody replaces it with the right one.
+- *Words that disagree with the numbers.* The words before and after a number, and a finding's own sentences, are a
+  person's. Only the numbers come from the store.
+- *A film that is not what its record says.* The page checks no bytes, so a file at `things/SHA256` that holds something else
+  is played. A person checks it with `sha256sum`.
 - *Progress written as measurements.* A measurement on a run that is going is allowed, because some runs last for months and
   we measure them on the way. A number that is old an hour later does not belong in a store, where every record stays.
 - *A run called lost too early.* See below.
@@ -197,13 +230,17 @@ nobody knows how a run ended, `lost` says so.
 
 ## Large things
 
-A film, a picture, a long curve and a saved model stay outside the store. The store holds the SHA-256 of the bytes, how many
-bytes there are, what the thing is, and a sentence that says what it shows. The page looks for the thing beside the store, at
-`things/SHA256`.
+A film stays outside the store. The store holds the SHA-256 of its bytes, how many bytes there are, its shape, and a
+sentence that says what it shows. The page looks for it beside the store, at `things/SHA256`. Nothing else large is in the
+schema. The page cannot show a picture in a file, because the catalogue has no part for one, and it shows no long curve or
+saved model.
 
-When the thing is not there, its place on the page keeps its size, and says in words what would be there: "The film is not
-here. It shows the attic over one night. It is 4 MB, run hour-2 made it, and its SHA-256 is 3f9a…". The finding stays readable,
-and a person who holds the file can check that it is the right one.
+When the film is not there, its place on the page keeps its shape, and says in words what would be there: "This film did not
+load: The attic over one night. It is 4 MB, run hour-2 made it, and its SHA-256 is 3f9a…", with all 64 digits. The finding
+stays readable, and a person who holds the file can check that it is the right one.
+
+The command line records a film and copies no file. The person who ran `dialectic film` puts the file at `things/SHA256`
+beside the store. `nix run ./page#carry` copies that directory with the page.
 
 ## How many runs a store can hold
 
