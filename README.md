@@ -1,11 +1,12 @@
 # dialectic
 
 Dialectic is a tool for keeping science as data. In a research project, we write down the claims, the predictions we
-register before each experiment, and the runs and papers that bear on them. From these records dialectic computes
-four things for each claim: a *belief* (the probability that the claim is true where it was tested), a *generality*
-(the probability that it holds in the next cell of its scope), a *confidence* (how much evidence, and how good, stands
-behind the belief), and a *usefulness* (how much the claim matters to the project's goal). It then prices each open
-test by how much it could teach about what matters.
+register before each experiment, and the runs and papers that bear on them. From these records dialectic computes four
+things for each claim: a *belief* (the probability that the claim is true where it was tested), a *generality* (the
+probability that it holds in a new *setting* of its scope: another climate, task, system or kind of house, which the
+records and commands call a *cell*), a *confidence* (how much evidence, and how good, stands behind the belief), and a
+*usefulness* (how much the claim matters to the project's goal). It then prices each open test by how much it could
+teach about what matters.
 
 Belief and confidence follow practice that large communities already use. When we register a prediction, we name
 the rival explanation it tests against, as in Heuer's Analysis of Competing Hypotheses, and state before the run how
@@ -64,24 +65,29 @@ outputs they print, which the golden test runs against a scratch store. Partway 
 ```console
 $ dialectic show --store heat-pump
 read at 2026-09-16T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-few_real_days        0.429            about as likely as not  0.543            1/1    very low    0.400       low -imprecision
-saves_energy         0.632            about as likely as not  0.411            1/3    medium      0.300       high -indirectness
-trains_in_an_hour    0.400            about as likely as not  0.400            0/1    very low    0.300       low -imprecision
-worth_it             [0.000, 0.400]   -                       [0.000, 0.400]   -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+few_real_days        0.429            about as likely as not  0.543            very low confidence, tested in 1 of 1 setting              0.400       low -imprecision
+saves_energy         0.632            about as likely as not  0.411            medium confidence, tested in 1 of 3 settings               0.300       high -indirectness
+trains_in_an_hour    0.400            about as likely as not  0.400            very low confidence, tested in 0 of 1 setting              0.300       low -imprecision
+worth_it             [0.000, 0.400]   -                       [0.000, 0.400]   very low confidence, from a part tested in 0 of 1 setting  0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.300
 ```
 
-The energy claim started at 0.3. Dialectic raises it to 0.632 on a registered prediction against a rival (a lower set point) and a study from
-another climate, and leaves it where it was on a second prediction that the rival would also pass. Its generality is lower
-than its belief, because only one of its three climates was tested. A parent's next cell is its rule over its parts'
-next cells, so a parent stated generally is not established by a part that held in one place. In the `cells` column, the first number counts the
-tested cells and the second the cells of the claim's scope; cells declared one pool count once in both. `dialectic tests` lists the claims with an open prediction,
-each with its most urgent one, and `dialectic tests CLAIM` every open prediction on a claim. `dialectic moved` lists the claims
-whose belief moved, the last first, from the prior of each to where it stands. `dialectic score` prints each registrant's Brier score beside the base rate's. Each reading takes
-`--at`, so `show --at 2026-09-11` says what was believed before the study was cited, and `--untrusted assistant` reads
-an agent's results as claims and prints the reading that trusts every writer where the two differ.
+The energy claim started at 0.3. Dialectic raises it to 0.632 on a registered prediction against a rival (a lower set
+point) and a study from another climate, and leaves it where it was on a second prediction that the rival would also
+pass. Its generality is lower than its belief, because only one of its three climates was tested. A parent's chance in a
+new setting is its rule over its parts' chances, so a parent stated generally is not established by a part that held in
+one setting. A confidence is never written alone: beside its word stands the number of settings where the claim was
+tested, as in "medium confidence, tested in 1 of 3 settings". Cells declared one pool count once. Four seeds in one
+setting show that a result was not luck, and not that it holds in another setting. A claim made of other claims takes
+the lowest confidence of its parts, and the count of the part that gives it: "low confidence, from a part tested in 1 of
+1 setting". `dialectic tests` lists the claims with an open prediction, each with its most urgent one, and `dialectic
+tests CLAIM` every open prediction on a claim. `dialectic moved` lists the claims whose belief moved, the last first,
+from the prior of each to where it stands. `dialectic score` prints each registrant's Brier score beside the base
+rate's. Each reading takes `--at`, so `show --at 2026-09-11` says what was believed before the study was cited, and
+`--untrusted assistant` reads an agent's results as claims and prints the reading that trusts every writer where the two
+differ.
 
 `dialectic why CLAIM --store DIR` prints how a belief came about: the prior, then each piece of evidence in the order of
 its dates with the belief after it.
@@ -111,7 +117,9 @@ words has come out, and when a claim under it is no longer believed as it was wh
 then and now. At the top it says how many findings that touches.
 
 `dialectic json --store DIR` prints the same reading as one JSON object, for a program: each claim's statement,
-belief and next cell (low, high and point), confidence, usefulness, and its evidence with outcomes and writers. In
+belief and next cell (low, high and point), confidence, usefulness, and its evidence with outcomes and writers. The
+counts beside a confidence are `tested_pools` and `scope_pools`, which a claim made of others holds under
+`weakest_part`, because they are those of one part. In
 `dialectic context NAME --json` a claim, a piece of evidence, a proposal and a run have the same fields as there. A program reads
 this, never the table that `show` lays out for a person.
 

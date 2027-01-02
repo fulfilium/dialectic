@@ -14,11 +14,10 @@ use prodrome_term::term::Term;
 use crate::belief::{Effect, Moved, course};
 use crate::bounds::{Interval, beliefs, next_cells};
 use crate::finding::{corrected, newer};
-use crate::grade::confidence;
+use crate::grade::{Rated, rated};
 use crate::plan::{Worth, worth};
 use crate::record::{Kind, Section, State, Tree};
 use crate::rows::{Of, by_claim};
-use crate::scale::Confidence;
 use crate::words::sure;
 use crate::worth::{OpenTest, goal_value, open_tests, usefulness};
 
@@ -91,8 +90,8 @@ pub struct Numbers {
     pub belief: Interval,
     /// The probability that it holds in the next cell of its scope.
     pub next: Interval,
-    /// How much evidence, and how good, stands behind the belief.
-    pub confidence: Confidence,
+    /// How much evidence, and how good, stands behind the belief, and in how many settings.
+    pub confidence: Rated,
     /// How much its holding adds to the goal, directly and through the claims it serves.
     pub usefulness: f64,
     /// How the belief came about (`belief::course`). A claim composed of others has no step of its own.
@@ -111,7 +110,7 @@ impl Weighed {
                 let numbers = Numbers {
                     belief: known[name.as_str()],
                     next: next[name.as_str()],
-                    confidence: confidence(&tree, name),
+                    confidence: rated(&tree, name),
                     usefulness: useful[name.as_str()],
                     course: match &claim.kind {
                         Kind::Leaf(leaf) => course(leaf),

@@ -209,8 +209,8 @@ claim is at most the sum of the cells' strongest, and the evidence against is to
 directions together can grow, for the reason given for lineages: a pool counts a failure once. So a pool is declared
 over cells that are samples of one system, and not over a failing cell to hide it. In the worked example, four
 simulated houses read by one group, each at a ratio of 5, put the claim about any house the generator draws at 0.996;
-declared one pool, they read 5 and the claim is at 0.682. The `cells` column of `show` then reads the tested pools over
-the pools of the claim's scope: 1/1, where it read 4/4.
+declared one pool, they read 5 and the claim is at 0.682. `show` then reads "tested in 1 of 1 setting", where it read "tested
+in 4 of 4 settings".
 
 *A tuned mark* (`dialectic tuned NAME --why TEXT`, the event `Tuned`) is a record that a prediction was registered after the
 method was tuned on the cell it tests. It is its own event, written after the fact by anyone who knows how the forecast
@@ -240,7 +240,7 @@ the result. Dialectic does three things with it:
 
 + It moves the record's ratio one step toward 1 on the coarse scale, as a tuned mark does. A record with both marks
   moves two steps, and the steps add. An open prediction is priced by the ratios it will carry.
-+ It makes the record's cell no tested pool of the claim. The claim's `tested_pools`, its `cells` column and the Beta
++ It makes the record's cell no tested pool of the claim. The claim's `tested_pools`, the count beside its confidence and the Beta
   of its next-cell generality are found from the direct evidence alone: a pool is tested only where some record is
   not marked. So marking the only record in a cell removes the cell from the tested pools, and marking one of several
   leaves the pool tested and the generality as the others give it. The belief still takes the discounted ratio, because
@@ -272,8 +272,8 @@ does four things with it:
   the open tests with a movement of 0, because its line, once read, will carry no ratio.
 + It makes the prediction's cell no tested pool, as an indirect mark does, unless another record there is direct and
   informative. The pool count is a count of trials of the claim, and a trial that both the claim and its rival would
-  have passed is not one. Without this the claim's `cells` column would read a cell as tested that moved nothing, and
-  its Beta, which already ignores a ratio of 1, would disagree with that column.
+  have passed is not one. Without this the count beside the claim's confidence would take in a cell that moved
+  nothing, and its Beta, which already ignores a ratio of 1, would disagree with that count.
 + It leaves the prediction out of the rating: the start, the units, every downgrade and the large-effect upgrade are
   those of the claim without it, as the belief is.
 + It leaves the outcome and the forecast in place. The registrant's forecast was made and judged, so the Brier score
@@ -334,6 +334,18 @@ adds one. It reports the level in the IPCC's five words (GRADE's moderate is _me
 rating that was also upgraded. A parent's confidence is the lowest of its parts', as in GRADE, where a conclusion is rated by its
 weakest critical outcome. A prediction registered after its outcome is not a prediction: it is recorded as a reading,
 and starts low.
+
+*A confidence stands with its count.* The word says how good the evidence is, and not how widely the claim was tried:
+four seeds in one cell start a rating high. So dialectic never says the word alone. Beside it stands the number of
+settings where the claim was tested: "high confidence, tested in 1 of 3 settings". _Setting_ is the reader's word for a
+cell, because a cell can be a climate, a task, a system or a kind of house, and most of these are no place. The count is
+of the tested pools of the claim's scope over the pools of its scope. Evidence from outside the scope tests none of its
+settings. The count changes no rating.
+
+A claim made of others takes the lowest word of its parts, and the count of a part that has that word: "low
+confidence, from a part tested in 1 of 3 settings". A sum or a union of the parts' cells would read as if the whole claim
+had been tried in each. Of several parts with the lowest word, dialectic takes the one tested in the smallest share of
+its settings, and of those the one with the most settings, so the order of the parts changes nothing.
 
 *Generality as trials.* A claim about where something holds is tested cell by cell. Each tested cell is one trial of
 "it holds here", and a Beta distribution over the share of cells where it holds carries both numbers: its mean is the
@@ -909,7 +921,7 @@ the maintainer.
 + *A pool is declared by `--cell`, repeated*, as a claim's scope is, and extended by writing the same name again. Its
   event keeps its cells in a register of its own (`members`), because the register `cells` belongs to the claim's
   scope, and giving it a second writer would change its declaration.
-+ *The cells that `show` prints, and the Beta of the next-cell generality, count pools.* A pool is one system, so it is
++ *The count beside a confidence, and the Beta of the next-cell generality, count pools.* A pool is one system, so it is
   one trial. The claim's scope counts a pool once, so that the tested pools and the scope's pools are the same kind of
   number.
 + *GRADE's units are unchanged*: they are already counted once per lineage, whatever the cells it read.

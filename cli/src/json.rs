@@ -2,11 +2,11 @@
 //! and so one form, whichever command prints it.
 
 use dialectic::Weighed;
-use dialectic::belief::{Effect, tested_log_ratios};
+use dialectic::belief::Effect;
 use dialectic::bounds::Interval;
 use dialectic::context::{Above, Context, Edge, Exhibit, Node, Stands, remarks};
 use dialectic::finding::{Drawing, Drawn, draw};
-use dialectic::grade::grade;
+use dialectic::grade::{Rated, grade};
 use dialectic::plan::{DISCOUNT, Ranked, plan};
 use dialectic::record::{
     Bearing, Concern, Correlation, Directness, End, Evidence, Film, Forecast, Informativeness, Kind, Leaf, Mark,
@@ -16,8 +16,6 @@ use dialectic::scale::Likelihood;
 use dialectic::weighed::Dated;
 use prodrome_fpl::fpl::iso;
 use serde_json::{Value, json};
-
-use crate::scope_pools;
 
 /// `json`: the reading, with each number at full precision.
 pub fn reading(read: &Weighed, untrusted: &[&str]) -> Value {
@@ -87,7 +85,7 @@ fn claim(read: &Weighed, name: &str) -> Value {
     let (claim, numbers) = (&read.tree.claims[name], &read.claims[name]);
     let kind = match &claim.kind {
         Kind::Leaf(leaf) => tested(read, name, leaf),
-        Kind::Parent(parent) => composed(parent),
+        Kind::Parent(parent) => composed(parent, numbers.confidence),
     };
     let common = json!({
         "name": name,
@@ -96,7 +94,7 @@ fn claim(read: &Weighed, name: &str) -> Value {
         "belief": interval(numbers.belief),
         "likelihood": numbers.belief.point.map(|p| Likelihood::of(p).to_string()),
         "next_cell": interval(numbers.next),
-        "confidence": numbers.confidence.to_string(),
+        "confidence": numbers.confidence.word().to_string(),
         "usefulness": numbers.usefulness,
         "remarks": remarks(read, name).iter().map(remark).collect::<Value>(),
     });
@@ -115,20 +113,28 @@ fn tested(read: &Weighed, name: &str, leaf: &Leaf) -> Value {
         "why": leaf.prior.why,
         "cells": leaf.cells,
         "reach": reach,
-        "tested_pools": tested_log_ratios(&leaf.evidence).len(),
-        "scope_pools": scope_pools(&read.tree, leaf),
+        "tested_pools": read.claims[name].confidence.tested(),
+        "scope_pools": read.claims[name].confidence.settings(),
         "grade": grade(leaf).to_string(),
         "evidence": Exhibit::under(read, name).iter().map(evidence).collect::<Value>(),
     })
 }
 
-fn composed(parent: &Parent) -> Value {
+fn composed(parent: &Parent, confidence: Rated) -> Value {
     let correlation = match parent.correlation {
         Correlation::Unmarked => "unmarked",
         Correlation::Independent => "independent",
         Correlation::Correlated => "correlated",
     };
-    json!({"kind": "composed", "rule": rule(parent.rule), "correlation": correlation, "parts": parent.parts})
+    // The counts are those of the part that gives the confidence, and stand under a name that says so.
+    let weakest = json!({"tested_pools": confidence.tested(), "scope_pools": confidence.settings()});
+    json!({
+        "kind": "composed",
+        "rule": rule(parent.rule),
+        "correlation": correlation,
+        "parts": parent.parts,
+        "weakest_part": weakest,
+    })
 }
 
 fn evidence(exhibit: &Exhibit<'_>) -> Value {

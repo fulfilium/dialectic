@@ -7,6 +7,7 @@ use prodrome_term::term::Term;
 use crate::belief::{Effect, Moved, Ratio, ratio, unmarked};
 use crate::bounds::Interval;
 use crate::context::{Above, Context, Edge, Exhibit, Stands};
+use crate::grade::{Counted, Rated};
 use crate::record::{
     Claim, Concern, End, Evidence, Film, Forecast, Mark, Measure, Measurement, Outcome, Prediction, Prior, Proposal,
     Remark, Rule, Run, Scope, Source, State, Status, Written,
@@ -70,7 +71,7 @@ pub fn step(step: &Moved, seen: Instant) -> String {
         Effect::Moved => format!("came out {way} the claim: from {from} to {to}"),
         Effect::Repeated => format!("came out {way} the claim, but counts with an earlier result and left it at {to}"),
         Effect::StandIn => format!(
-            "came out {way} the claim, but does not count: it was measured on a stand-in, and the claim speaks of most of its places"
+            "came out {way} the claim, but does not count: it was measured on a stand-in, and the claim speaks of most of its settings"
         ),
         Effect::Certain => format!("came out {way} the claim, whose belief had no further to go: it stays {to}"),
     };
@@ -101,6 +102,21 @@ fn piece(step: &Moved, seen: Instant) -> String {
     format!("{what} on {}", day(step.evidence.at, seen))
 }
 
+/// The confidence in a claim, which is never said without the count of the settings where it was tested: "high confidence,
+/// tested in 1 of 3 settings". A setting is what the records call a cell. For a claim made of others the count is that of
+/// the part that gives the word, and the phrase says so.
+pub fn confidence(rated: Rated) -> String {
+    let from = match rated.counted() {
+        Counted::Claim => "",
+        Counted::Part => "from a part ",
+    };
+    let tested = match (rated.tested(), rated.settings()) {
+        (tested, 1) => format!("tested in {tested} of 1 setting"),
+        (tested, settings) => format!("tested in {tested} of {settings} settings"),
+    };
+    format!("{} confidence, {from}{tested}", rated.word())
+}
+
 /// What stands beside a belief: how good its evidence is, whether it would hold in the next cell, and what it is worth to
 /// the goal, if one is written.
 pub fn standing(numbers: &Numbers, goal: Option<&Term>) -> String {
@@ -113,10 +129,8 @@ pub fn standing(numbers: &Numbers, goal: Option<&Term>) -> String {
         Some(_) if hardly(numbers.usefulness) => " As things stand, it adds next to nothing to the goal.".to_owned(),
         Some(_) => format!(" It is worth {:.2} to the goal.", numbers.usefulness),
     };
-    format!(
-        "Our confidence in the evidence is {}. Its chance of holding somewhere new is {next}.{worth}",
-        numbers.confidence
-    )
+    let confidence = sentence(&confidence(numbers.confidence));
+    format!("{confidence}. Its chance of holding in a new setting is {next}.{worth}")
 }
 
 /// Where a belief began.
@@ -547,7 +561,7 @@ fn marked(mark: Mark) -> &'static str {
         Mark::Indirect => "It uses a stand-in for what the claim is about",
         Mark::Uninformative => "It would come out so for the other reason too",
         Mark::Withdrawn => "It was withdrawn before anybody read it",
-        Mark::Most => "It speaks of most of the places it is about, not of each",
+        Mark::Most => "It speaks of most of the settings it is about, not of each",
         Mark::Closed => "It was closed",
     }
 }

@@ -84,11 +84,11 @@ $ dialectic recall pilot --store heat-pump --actor lead --at 2026-09-16T09:00:00
 # nothing. Its generality is lower than its belief, because one of its three climates was tested.
 $ dialectic show --store heat-pump
 read at 2026-09-16T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-few_real_days        0.429            about as likely as not  0.543            1/1    very low    0.400       low -imprecision
-saves_energy         0.632            about as likely as not  0.411            1/3    medium      0.300       high -indirectness
-trains_in_an_hour    0.400            about as likely as not  0.400            0/1    very low    0.300       low -imprecision
-worth_it             [0.000, 0.400]   -                       [0.000, 0.400]   -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+few_real_days        0.429            about as likely as not  0.543            very low confidence, tested in 1 of 1 setting              0.400       low -imprecision
+saves_energy         0.632            about as likely as not  0.411            medium confidence, tested in 1 of 3 settings               0.300       high -indirectness
+trains_in_an_hour    0.400            about as likely as not  0.400            very low confidence, tested in 0 of 1 setting              0.300       low -imprecision
+worth_it             [0.000, 0.400]   -                       [0.000, 0.400]   very low confidence, from a part tested in 0 of 1 setting  0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.300
 $ dialectic tests --store heat-pump
@@ -107,11 +107,11 @@ base rate            3         0.222   (a constant forecast of 0.667: the bar to
 # What was believed before the study was cited: a reading at an earlier instant.
 $ dialectic show --store heat-pump --at 2026-09-11T00:00:00
 read at 2026-09-11T00:00:00, trusting every writer
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-few_real_days        0.600            about as likely as not  0.600            0/1    very low    0.369       low -imprecision
-saves_energy         0.462            about as likely as not  0.354            1/3    high        0.400       high
-trains_in_an_hour    0.400            about as likely as not  0.400            0/1    very low    0.369       low -imprecision
-worth_it             [0.000, 0.400]   -                       [0.000, 0.354]   -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+few_real_days        0.600            about as likely as not  0.600            very low confidence, tested in 0 of 1 setting              0.369       low -imprecision
+saves_energy         0.462            about as likely as not  0.354            high confidence, tested in 1 of 3 settings                 0.400       high
+trains_in_an_hour    0.400            about as likely as not  0.400            very low confidence, tested in 0 of 1 setting              0.369       low -imprecision
+worth_it             [0.000, 0.400]   -                       [0.000, 0.354]   very low confidence, from a part tested in 0 of 1 setting  0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.369
 
@@ -120,17 +120,17 @@ goal at the expected deliveries: 0.369
 $ dialectic outcome strong held --store heat-pump --actor assistant --at 2026-09-20T09:00:00
 $ dialectic show --store heat-pump --untrusted assistant
 read at 2026-09-16T09:00:00, not trusting assistant
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-few_real_days        0.429            about as likely as not  0.543            1/1    very low    0.400       low -imprecision
-saves_energy         0.632            about as likely as not  0.411            1/3    medium      0.300       high -indirectness
-trains_in_an_hour    0.400            about as likely as not  0.400            0/1    very low    0.300       low -imprecision
-worth_it             [0.000, 0.400]   -                       [0.000, 0.400]   -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+few_real_days        0.429            about as likely as not  0.543            very low confidence, tested in 1 of 1 setting              0.400       low -imprecision
+saves_energy         0.632            about as likely as not  0.411            medium confidence, tested in 1 of 3 settings               0.300       high -indirectness
+trains_in_an_hour    0.400            about as likely as not  0.400            very low confidence, tested in 0 of 1 setting              0.300       low -imprecision
+worth_it             [0.000, 0.400]   -                       [0.000, 0.400]   very low confidence, from a part tested in 0 of 1 setting  0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.300
 trusting every writer, it reads instead:
-few_real_days        0.429            about as likely as not  0.543            1/1    very low    0.505       low -imprecision
-trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.300       high
-worth_it             [0.000, 0.429]   -                       [0.000, 0.411]   -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+few_real_days        0.429            about as likely as not  0.543            very low confidence, tested in 1 of 1 setting              0.505       low -imprecision
+trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.300       high
+worth_it             [0.000, 0.429]   -                       [0.000, 0.411]   very low confidence, from a part tested in 1 of 1 setting  0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 
 # Three follow-ups on the energy claim in the cold climate. The engineer changed the controller after each one, so each
 # is read from runs that the one before informed, and each was recorded as a group of its own. Counted as three
@@ -143,11 +143,11 @@ $ dialectic observe cold-3 --store heat-pump --actor engineer --at 2026-09-27T09
     --claim saves_energy --cell cold --group cold-3 --seeds 4 --ratio 5
 $ dialectic show --store heat-pump
 read at 2026-09-27T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-few_real_days        0.429            about as likely as not  0.543            1/1    very low    0.700       low -imprecision
-saves_energy         0.995            virtually certain       0.553            2/3    high        0.300       high -indirectness +large
-trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.300       high
-worth_it             [0.193, 0.429]   -                       [0.000, 0.523]   -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+few_real_days        0.429            about as likely as not  0.543            very low confidence, tested in 1 of 1 setting              0.700       low -imprecision
+saves_energy         0.995            virtually certain       0.553            high confidence, tested in 2 of 3 settings                 0.300       high -indirectness +large
+trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.300       high
+worth_it             [0.193, 0.429]   -                       [0.000, 0.523]   very low confidence, from a part tested in 1 of 1 setting  0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.300
 
@@ -158,11 +158,11 @@ $ dialectic lineage cold-fixes --store heat-pump --actor lead --at 2026-09-28T09
     --group cold-1 --group cold-2 --group cold-3
 $ dialectic show --store heat-pump
 read at 2026-09-28T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-few_real_days        0.429            about as likely as not  0.543            1/1    very low    0.700       low -imprecision
-saves_energy         0.896            likely                  0.478            2/3    medium      0.300       high -indirectness
-trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.300       high
-worth_it             [0.093, 0.429]   -                       [0.000, 0.478]   -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+few_real_days        0.429            about as likely as not  0.543            very low confidence, tested in 1 of 1 setting              0.700       low -imprecision
+saves_energy         0.896            likely                  0.478            medium confidence, tested in 2 of 3 settings               0.300       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.300       high
+worth_it             [0.093, 0.429]   -                       [0.000, 0.478]   very low confidence, from a part tested in 1 of 1 setting  0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.300
 lineage cold-fixes: cold-1, cold-2, cold-3
@@ -170,11 +170,11 @@ lineage cold-fixes: cold-1, cold-2, cold-3
 # A lineage belongs to its instant: a reading from before it was declared counts the groups apart.
 $ dialectic show --store heat-pump --at 2026-09-27T12:00:00
 read at 2026-09-27T12:00:00, trusting every writer
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-few_real_days        0.429            about as likely as not  0.543            1/1    very low    0.700       low -imprecision
-saves_energy         0.995            virtually certain       0.553            2/3    high        0.300       high -indirectness +large
-trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.300       high
-worth_it             [0.193, 0.429]   -                       [0.000, 0.523]   -      very low    0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+few_real_days        0.429            about as likely as not  0.543            very low confidence, tested in 1 of 1 setting              0.700       low -imprecision
+saves_energy         0.995            virtually certain       0.553            high confidence, tested in 2 of 3 settings                 0.300       high -indirectness +large
+trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.300       high
+worth_it             [0.193, 0.429]   -                       [0.000, 0.523]   very low confidence, from a part tested in 1 of 1 setting  0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.300
 
@@ -206,11 +206,11 @@ price  movement  usefulness  claim                prediction   more  P(h|H)   P(
 $ dialectic outcome retest held --store heat-pump --actor engineer --at 2026-10-10T09:00:00
 $ dialectic show --store heat-pump
 read at 2026-10-10T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
-saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
-trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
-worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
+saves_energy         0.896            likely                  0.478            medium confidence, tested in 2 of 3 settings               0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   low confidence, from a part tested in 1 of 1 setting       0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.420
 lineage cold-fixes: cold-1, cold-2, cold-3
@@ -232,12 +232,12 @@ $ dialectic observe house-4 --store heat-pump --actor engineer --at 2026-10-13T0
     --claim any_house --cell house-4 --group houses --seeds 4 --ratio 5
 $ dialectic show --store heat-pump
 read at 2026-10-13T09:15:00, trusting every writer
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-any_house            0.996            virtually certain       0.555            4/4    low         0.000       low
-few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
-saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
-trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
-worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+any_house            0.996            virtually certain       0.555            low confidence, tested in 4 of 4 settings                  0.000       low
+few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
+saves_energy         0.896            likely                  0.478            medium confidence, tested in 2 of 3 settings               0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   low confidence, from a part tested in 1 of 1 setting       0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.420
 lineage cold-fixes: cold-1, cold-2, cold-3
@@ -249,12 +249,12 @@ $ dialectic pool generator --store heat-pump --actor lead --at 2026-10-14T09:00:
     --cell house-1 --cell house-2 --cell house-3 --cell house-4
 $ dialectic show --store heat-pump
 read at 2026-10-14T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-any_house            0.682            likely                  0.427            1/1    low         0.000       low
-few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
-saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
-trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
-worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+any_house            0.682            likely                  0.427            low confidence, tested in 1 of 1 setting                   0.000       low
+few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
+saves_energy         0.896            likely                  0.478            medium confidence, tested in 2 of 3 settings               0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   low confidence, from a part tested in 1 of 1 setting       0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.420
 lineage cold-fixes: cold-1, cold-2, cold-3
@@ -284,14 +284,14 @@ dialectic serve: the goal edges loop: few_real_days -> one_number -> few_real_da
 $ dialectic serve attic --to few_real_days --weight 0.3 --store heat-pump --actor lead --at 2026-10-20T09:13:00
 $ dialectic show --store heat-pump
 read at 2026-10-20T09:13:00, trusting every writer
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-any_house            0.682            likely                  0.427            1/1    low         0.000       low
-attic                0.600            about as likely as not  0.600            0/1    very low    0.210       low -imprecision
-few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
-one_number           0.500            about as likely as not  0.500            0/1    very low    0.420       low -imprecision
-saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
-trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
-worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+any_house            0.682            likely                  0.427            low confidence, tested in 1 of 1 setting                   0.000       low
+attic                0.600            about as likely as not  0.600            very low confidence, tested in 0 of 1 setting              0.210       low -imprecision
+few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
+one_number           0.500            about as likely as not  0.500            very low confidence, tested in 0 of 1 setting              0.420       low -imprecision
+saves_energy         0.896            likely                  0.478            medium confidence, tested in 2 of 3 settings               0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   low confidence, from a part tested in 1 of 1 setting       0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.420
 serves: attic -> few_real_days with weight 0.300
@@ -370,16 +370,16 @@ $ dialectic observe quiet-real --store heat-pump --actor engineer --at 2026-10-2
     --claim quiet --cell real --group real-week --seeds 4 --ratio 5
 $ dialectic show --store heat-pump
 read at 2026-10-23T11:00:00, trusting every writer
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-any_house            0.682            likely                  0.427            1/1    low         0.000       low
-attic                0.600            about as likely as not  0.600            0/1    very low    0.210       low -imprecision
-few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
-night_setback        0.500            about as likely as not  0.500            0/1    very low    0.210       low -imprecision
-one_number           0.500            about as likely as not  0.500            0/1    very low    0.420       low -imprecision
-quiet                0.985            very likely             0.625            2/2    low         0.000       low
-saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
-trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
-worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+any_house            0.682            likely                  0.427            low confidence, tested in 1 of 1 setting                   0.000       low
+attic                0.600            about as likely as not  0.600            very low confidence, tested in 0 of 1 setting              0.210       low -imprecision
+few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
+night_setback        0.500            about as likely as not  0.500            very low confidence, tested in 0 of 1 setting              0.210       low -imprecision
+one_number           0.500            about as likely as not  0.500            very low confidence, tested in 0 of 1 setting              0.420       low -imprecision
+quiet                0.985            very likely             0.625            low confidence, tested in 2 of 2 settings                  0.000       low
+saves_energy         0.896            likely                  0.478            medium confidence, tested in 2 of 3 settings               0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   low confidence, from a part tested in 1 of 1 setting       0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.420
 serves: attic -> few_real_days with weight 0.300
@@ -396,16 +396,16 @@ $ dialectic indirect quiet-rig --store heat-pump --actor lead --at 2026-10-24T09
     --why "the rig replays a house's weather, but its fan and walls are not a house's"
 $ dialectic show --store heat-pump
 read at 2026-10-24T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-any_house            0.682            likely                  0.427            1/1    low         0.000       low
-attic                0.600            about as likely as not  0.600            0/1    very low    0.210       low -imprecision
-few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
-night_setback        0.500            about as likely as not  0.500            0/1    very low    0.210       low -imprecision
-one_number           0.500            about as likely as not  0.500            0/1    very low    0.420       low -imprecision
-quiet                0.943            very likely             0.523            1/2    very low    0.000       low -indirectness
-saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
-trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
-worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+any_house            0.682            likely                  0.427            low confidence, tested in 1 of 1 setting                   0.000       low
+attic                0.600            about as likely as not  0.600            very low confidence, tested in 0 of 1 setting              0.210       low -imprecision
+few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
+night_setback        0.500            about as likely as not  0.500            very low confidence, tested in 0 of 1 setting              0.210       low -imprecision
+one_number           0.500            about as likely as not  0.500            very low confidence, tested in 0 of 1 setting              0.420       low -imprecision
+quiet                0.943            very likely             0.523            very low confidence, tested in 1 of 2 settings             0.000       low -indirectness
+saves_energy         0.896            likely                  0.478            medium confidence, tested in 2 of 3 settings               0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   low confidence, from a part tested in 1 of 1 setting       0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.420
 serves: attic -> few_real_days with weight 0.300
@@ -427,17 +427,17 @@ $ dialectic predict warm-week --store heat-pump --actor engineer --at 2026-10-25
 $ dialectic outcome warm-week held --store heat-pump --actor engineer --at 2026-10-26T09:00:00
 $ dialectic show --store heat-pump
 read at 2026-10-26T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-any_house            0.682            likely                  0.427            1/1    low         0.000       low
-attic                0.600            about as likely as not  0.600            0/1    very low    0.210       low -imprecision
-few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
-keeps_warm           0.571            about as likely as not  0.457            1/1    high        0.000       high
-night_setback        0.500            about as likely as not  0.500            0/1    very low    0.210       low -imprecision
-one_number           0.500            about as likely as not  0.500            0/1    very low    0.420       low -imprecision
-quiet                0.943            very likely             0.523            1/2    very low    0.000       low -indirectness
-saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
-trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
-worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+any_house            0.682            likely                  0.427            low confidence, tested in 1 of 1 setting                   0.000       low
+attic                0.600            about as likely as not  0.600            very low confidence, tested in 0 of 1 setting              0.210       low -imprecision
+few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
+keeps_warm           0.571            about as likely as not  0.457            high confidence, tested in 1 of 1 setting                  0.000       high
+night_setback        0.500            about as likely as not  0.500            very low confidence, tested in 0 of 1 setting              0.210       low -imprecision
+one_number           0.500            about as likely as not  0.500            very low confidence, tested in 0 of 1 setting              0.420       low -imprecision
+quiet                0.943            very likely             0.523            very low confidence, tested in 1 of 2 settings             0.000       low -indirectness
+saves_energy         0.896            likely                  0.478            medium confidence, tested in 2 of 3 settings               0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   low confidence, from a part tested in 1 of 1 setting       0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.420
 serves: attic -> few_real_days with weight 0.300
@@ -466,17 +466,17 @@ $ dialectic uninformative warm-week --store heat-pump --actor lead --at 2026-10-
     --why "the home stayed above 20 degrees with the heat pump off, so a constant command meets the line too"
 $ dialectic show --store heat-pump
 read at 2026-10-27T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-any_house            0.682            likely                  0.427            1/1    low         0.000       low
-attic                0.600            about as likely as not  0.600            0/1    very low    0.210       low -imprecision
-few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
-keeps_warm           0.400            about as likely as not  0.400            0/1    very low    0.000       low -imprecision
-night_setback        0.500            about as likely as not  0.500            0/1    very low    0.210       low -imprecision
-one_number           0.500            about as likely as not  0.500            0/1    very low    0.420       low -imprecision
-quiet                0.943            very likely             0.523            1/2    very low    0.000       low -indirectness
-saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
-trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
-worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+any_house            0.682            likely                  0.427            low confidence, tested in 1 of 1 setting                   0.000       low
+attic                0.600            about as likely as not  0.600            very low confidence, tested in 0 of 1 setting              0.210       low -imprecision
+few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
+keeps_warm           0.400            about as likely as not  0.400            very low confidence, tested in 0 of 1 setting              0.000       low -imprecision
+night_setback        0.500            about as likely as not  0.500            very low confidence, tested in 0 of 1 setting              0.210       low -imprecision
+one_number           0.500            about as likely as not  0.500            very low confidence, tested in 0 of 1 setting              0.420       low -imprecision
+quiet                0.943            very likely             0.523            very low confidence, tested in 1 of 2 settings             0.000       low -indirectness
+saves_energy         0.896            likely                  0.478            medium confidence, tested in 2 of 3 settings               0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   low confidence, from a part tested in 1 of 1 setting       0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.420
 serves: attic -> few_real_days with weight 0.300
@@ -513,18 +513,18 @@ $ dialectic observe porto-log --claim most_towns --cell porto --group porto --ra
     --store heat-pump --actor engineer --at 2026-11-09T09:20:00
 $ dialectic show --store heat-pump
 read at 2026-11-09T09:20:00, trusting every writer
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-any_house            0.682            likely                  0.427            1/1    low         0.000       low
-attic                0.600            about as likely as not  0.600            0/1    very low    0.210       low -imprecision
-few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
-keeps_warm           0.400            about as likely as not  0.400            0/1    very low    0.000       low -imprecision
-most_towns           0.992            virtually certain       0.643            5/5    very low    0.000       low -inconsistency
-night_setback        0.500            about as likely as not  0.500            0/1    very low    0.210       low -imprecision
-one_number           0.500            about as likely as not  0.500            0/1    very low    0.420       low -imprecision
-quiet                0.943            very likely             0.523            1/2    very low    0.000       low -indirectness
-saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
-trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
-worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+any_house            0.682            likely                  0.427            low confidence, tested in 1 of 1 setting                   0.000       low
+attic                0.600            about as likely as not  0.600            very low confidence, tested in 0 of 1 setting              0.210       low -imprecision
+few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
+keeps_warm           0.400            about as likely as not  0.400            very low confidence, tested in 0 of 1 setting              0.000       low -imprecision
+most_towns           0.992            virtually certain       0.643            very low confidence, tested in 5 of 5 settings             0.000       low -inconsistency
+night_setback        0.500            about as likely as not  0.500            very low confidence, tested in 0 of 1 setting              0.210       low -imprecision
+one_number           0.500            about as likely as not  0.500            very low confidence, tested in 0 of 1 setting              0.420       low -imprecision
+quiet                0.943            very likely             0.523            very low confidence, tested in 1 of 2 settings             0.000       low -indirectness
+saves_energy         0.896            likely                  0.478            medium confidence, tested in 2 of 3 settings               0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   low confidence, from a part tested in 1 of 1 setting       0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.420
 serves: attic -> few_real_days with weight 0.300
@@ -538,18 +538,18 @@ $ dialectic most most_towns --store heat-pump --actor lead --at 2026-11-10T09:00
     --why "it speaks of most towns, and each town is one draw"
 $ dialectic show --store heat-pump
 read at 2026-11-10T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        cells  confidence  usefulness  grade
-any_house            0.682            likely                  0.427            1/1    low         0.000       low
-attic                0.600            about as likely as not  0.600            0/1    very low    0.210       low -imprecision
-few_real_days        0.600            about as likely as not  0.600            1/1    low         0.700       high -inconsistency -tuned
-keeps_warm           0.400            about as likely as not  0.400            0/1    very low    0.000       low -imprecision
-most_towns           0.852            likely                  0.725            5/5    very low    0.000       low -inconsistency
-night_setback        0.500            about as likely as not  0.500            0/1    very low    0.210       low -imprecision
-one_number           0.500            about as likely as not  0.500            0/1    very low    0.420       low -imprecision
-quiet                0.943            very likely             0.523            1/2    very low    0.000       low -indirectness
-saves_energy         0.896            likely                  0.478            2/3    medium      0.420       high -indirectness
-trains_in_an_hour    0.769            likely                  0.523            1/1    high        0.420       high
-worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   -      low         0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
+any_house            0.682            likely                  0.427            low confidence, tested in 1 of 1 setting                   0.000       low
+attic                0.600            about as likely as not  0.600            very low confidence, tested in 0 of 1 setting              0.210       low -imprecision
+few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
+keeps_warm           0.400            about as likely as not  0.400            very low confidence, tested in 0 of 1 setting              0.000       low -imprecision
+most_towns           0.852            likely                  0.725            very low confidence, tested in 5 of 5 settings             0.000       low -inconsistency
+night_setback        0.500            about as likely as not  0.500            very low confidence, tested in 0 of 1 setting              0.210       low -imprecision
+one_number           0.500            about as likely as not  0.500            very low confidence, tested in 0 of 1 setting              0.420       low -imprecision
+quiet                0.943            very likely             0.523            very low confidence, tested in 1 of 2 settings             0.000       low -indirectness
+saves_energy         0.896            likely                  0.478            medium confidence, tested in 2 of 3 settings               0.420       high -indirectness
+trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.420       high
+worth_it             [0.265, 0.600]   -                       [0.000, 0.478]   low confidence, from a part tested in 1 of 1 setting       0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.420
 serves: attic -> few_real_days with weight 0.300
@@ -634,7 +634,7 @@ on trains_in_an_hour: A controller trains in under an hour of computing
 $ dialectic context one_number --store heat-pump
 read at 2026-11-10T09:00:00, trusting every writer
 one_number: The house's heat loss is one number, so a week of readings fits it
-About as likely as not, 0.50. Our confidence in the evidence is very low. Its chance of holding somewhere new is 0.50. It is worth 0.42 to the goal.
+About as likely as not, 0.50. Very low confidence, tested in 0 of 1 setting. Its chance of holding in a new setting is 0.50. It is worth 0.42 to the goal.
 It leads to the goal by these claims.
 way to the goal:
   few_real_days: Fewer than thirty days in the real house are enough (About as likely as not, 0.60)
@@ -665,7 +665,7 @@ It would test attic: if that is true, the test should hold 9 times in 10, and if
   It was closed. [Written by engineer on 22 October]
 what surrounds attic:
 attic: The attic is insulated as planned
-About as likely as not, 0.60. Our confidence in the evidence is very low. Its chance of holding somewhere new is 0.60. It is worth 0.21 to the goal.
+About as likely as not, 0.60. Very low confidence, tested in 0 of 1 setting. Its chance of holding in a new setting is 0.60. It is worth 0.21 to the goal.
 It leads to the goal by these claims.
 way to the goal:
   few_real_days: Fewer than thirty days in the real house are enough (About as likely as not, 0.60)
@@ -676,7 +676,7 @@ reasons:
   It began at 0.60, set by lead. [The builder's receipt says so]
 what surrounds one_number:
 one_number: The house's heat loss is one number, so a week of readings fits it
-About as likely as not, 0.50. Our confidence in the evidence is very low. Its chance of holding somewhere new is 0.50. It is worth 0.42 to the goal.
+About as likely as not, 0.50. Very low confidence, tested in 0 of 1 setting. Its chance of holding in a new setting is 0.50. It is worth 0.42 to the goal.
 It leads to the goal by these claims.
 way to the goal:
   few_real_days: Fewer than thirty days in the real house are enough (About as likely as not, 0.60)
