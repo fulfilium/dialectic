@@ -81,25 +81,31 @@ The design note gives the reasons for these. Change one only together with the n
 
 ## Rules for the page
 
-`page/` is a Prosopon application that shows a store in a browser. These rules keep it small enough that one reader can
-hold it whole. A change that needs one of them bent is a change of the rule, and the maintainer makes it.
+`page/` is a Prosopon application, the desk of a research project, that shows a store in a browser (`docs/desk.md`). These
+rules keep it small enough that one reader can hold it whole. A change that needs one of them bent is a change of the
+rule, and the maintainer makes it.
 
-1. **Four questions.** The page answers what we found, what we believe, why, and what to test next. A view that answers
-   none of them is not added.
+1. **One minute.** Somebody who opens the page after three days away knows in one minute what was found, what is asked of
+   them, and what runs. From there each press answers what we believe, why, and what would change it. A view that answers
+   none of these is not added, and nothing is said twice: each thing has one home, and every other page names it.
 2. **The page computes nothing.** Every number, word and order comes from `core/`. What the page needs and the library
    lacks goes into the library with its law, where the command line can print it too.
-3. **The address is the whole state.** The store, the instant, the writers not trusted and the claim are in it, so a link
-   shows every reader the same page. The page keeps nothing else, asks for nothing to be typed, and writes nothing: a
-   record is written by a command.
-4. **Seven at most.** A list shows its first seven and links to the rest, in an order that puts what matters first. The
-   index of claims is the one full list, so that the browser's own search finds a claim by its words. It has no filter: a
-   claim that leads to the goal is also found by the tree, from a claim of the goal to what bears on it.
-5. **Parts come from Prosopon's catalogue.** The page draws no part of its own and says no colour or size that is not a
+3. **The address says every window.** The store, the instant, the writers not trusted and the things that are open are in it,
+   so a link shows every reader the same things. The device keeps one thing beside it: the looks, which are the presses of
+   "I have seen these", each with the heads of the store as it was read, and the presses that were taken back. It is a set
+   that only grows and is joined by union, and opening a page never adds to it. The page writes no record: a record is written by a command.
+4. **Seven at most.** A list shows its first seven, or three where it stands among others, and folds the rest, in an order
+   that puts what matters first. The list of beliefs is the one full list, so that the browser's own search finds a claim by
+   its words, and it has no filter. The list of micropapers has a search, because one is looked for by words that its title
+   does not hold. A list that is empty draws nothing, no heading and no name in the bar.
+5. **One form for a number.** A probability and a fulfillment are whole percents (`words::chance`). A confidence always
+   stands beside the count of settings where its claim was tested (`words::confidence`).
+6. **Parts come from Prosopon's catalogue.** The page draws no part of its own and says no colour or size that is not a
    token. A part that is missing is proposed there.
-6. **No project in it.** It opens any dialectic store, and its example is the heat pump. What one project shows beside its
-   claims (papers, machines, a plan) is an application of that project, which links here or takes this application
-   onto its desktop.
-7. **It stays small.** What is not about this page moves into the library or into Prosopon.
+7. **No project in it.** It opens any dialectic store, and its example is the heat pump. A project brings content and no
+   code. What the record does not hold and one project has (its machines, a plan of its own) is an application of that
+   project, which links here or takes this application onto its desktop.
+8. **It stays small.** What is not about this page moves into the library or into Prosopon.
 
 ## Writing
 

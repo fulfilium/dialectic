@@ -610,20 +610,20 @@ measured:
   Energy against the stock thermostat: 0.86, on seven mild test days [Written by engineer on 8 September. It replaces what engineer wrote on 8 September: "Energy against the stock thermostat: 86, on seven mild test days"]
   Time outside the comfort band: 21.5 min/day, on seven mild test days [Written by engineer on 8 September]
 it tests:
-  A, in mild: 0.30 to 0.46 [The run on 10 September] [on saves_energy: The learned controller uses less energy than the stock thermostat at equal comfort]
-  B, in mild [The run on 10 September said nothing either way, and left it at 0.46.] [on saves_energy: The learned controller uses less energy than the stock thermostat at equal comfort]
+  A, in mild: 30% to 46% [The run on 10 September] [on saves_energy: The learned controller uses less energy than the stock thermostat at equal comfort]
+  B, in mild [The run on 10 September said nothing either way, and left it at 46%.] [on saves_energy: The learned controller uses less energy than the stock thermostat at equal comfort]
 
 $ dialectic context hour-1 --store heat-pump
 read at 2026-11-10T09:00:00, trusting every writer
   The run: train --climate simulated --seeds 1,2 [Launched by engineer on 8 November, as hour-1]
   It was lost, and nobody saw it end: the machine has not answered since 11:40 [Written by watcher on 8 November]
 it tests:
-  weak, in simulated [Nobody has read it yet. It should move the belief, up or down, by 0.04 on average.] [on trains_in_an_hour: A controller trains in under an hour of computing]
+  weak, in simulated [Nobody has read it yet. A no would make the belief 62%, and a yes 77%.] [on trains_in_an_hour: A controller trains in under an hour of computing]
 
 # What was written of the test, in the order it happened. Each end names its run.
 $ dialectic context weak --store heat-pump
 read at 2026-11-10T09:00:00, trusting every writer
-  weak, in simulated [Nobody has read it yet. It should move the belief, up or down, by 0.04 on average.]
+  weak, in simulated [Nobody has read it yet. A no would make the belief 62%, and a yes 77%.]
 on trains_in_an_hour: A controller trains in under an hour of computing
   If the claim is true, it should hold 9 times in 10. If the reason is another (a lucky seed), 8 times in 10. [Written by engineer on 15 September]
   The run: train --climate simulated --seeds 1,2 [Launched by engineer on 8 November, as hour-1]
@@ -634,20 +634,20 @@ on trains_in_an_hour: A controller trains in under an hour of computing
 $ dialectic context one_number --store heat-pump
 read at 2026-11-10T09:00:00, trusting every writer
 one_number: The house's heat loss is one number, so a week of readings fits it
-About as likely as not, 0.50. Very low confidence, tested in 0 of 1 setting. Its chance of holding in a new setting is 0.50. It is worth 0.42 to the goal.
+About as likely as not, 50%. Very low confidence, tested in 0 of 1 setting. Its chance of holding in a new setting is 50%. It is worth 42% of the goal.
 It leads to the goal by these claims.
 way to the goal:
-  few_real_days: Fewer than thirty days in the real house are enough (About as likely as not, 0.60)
-above it: few_real_days: Fewer than thirty days in the real house are enough (About as likely as not, 0.60): the claim serves it
+  few_real_days: Fewer than thirty days in the real house are enough (About as likely as not, 60%)
+above it: few_real_days: Fewer than thirty days in the real house are enough (About as likely as not, 60%): the claim serves it
 beside it, for few_real_days:
-  attic: The attic is insulated as planned (About as likely as not, 0.60)
+  attic: The attic is insulated as planned (About as likely as not, 60%)
 reasons:
-  It began at 0.50, set by lead. [The walls are uniform, but nobody has measured the attic]
+  It began at 50%, set by lead. [The walls are uniform, but nobody has measured the attic]
 
 # The same of a piece of evidence.
 $ dialectic context retest --store heat-pump
 read at 2026-11-10T09:00:00, trusting every writer
-  retest, in real: 0.43 to 0.60 [The run on 10 October]
+  retest, in real: 43% to 60% [The run on 10 October]
 on few_real_days: Fewer than thirty days in the real house are enough
   If the claim is true, it should hold 9 times in 10. If the reason is another (the first week was unusually mild), 2 times in 10. [Written by engineer on 1 October]
   Its method had been tuned here: the comfort weights were fitted to the first week's readings in this house [Written by lead on 1 October]
@@ -665,26 +665,26 @@ It would test attic: if that is true, the test should hold 9 times in 10, and if
   It was closed. [Written by engineer on 22 October]
 what surrounds attic:
 attic: The attic is insulated as planned
-About as likely as not, 0.60. Very low confidence, tested in 0 of 1 setting. Its chance of holding in a new setting is 0.60. It is worth 0.21 to the goal.
+About as likely as not, 60%. Very low confidence, tested in 0 of 1 setting. Its chance of holding in a new setting is 60%. It is worth 21% of the goal.
 It leads to the goal by these claims.
 way to the goal:
-  few_real_days: Fewer than thirty days in the real house are enough (About as likely as not, 0.60)
-above it: few_real_days: Fewer than thirty days in the real house are enough (About as likely as not, 0.60): the claim serves it
+  few_real_days: Fewer than thirty days in the real house are enough (About as likely as not, 60%)
+above it: few_real_days: Fewer than thirty days in the real house are enough (About as likely as not, 60%): the claim serves it
 beside it, for few_real_days:
-  one_number: The house's heat loss is one number, so a week of readings fits it (About as likely as not, 0.50)
+  one_number: The house's heat loss is one number, so a week of readings fits it (About as likely as not, 50%)
 reasons:
-  It began at 0.60, set by lead. [The builder's receipt says so]
+  It began at 60%, set by lead. [The builder's receipt says so]
 what surrounds one_number:
 one_number: The house's heat loss is one number, so a week of readings fits it
-About as likely as not, 0.50. Very low confidence, tested in 0 of 1 setting. Its chance of holding in a new setting is 0.50. It is worth 0.42 to the goal.
+About as likely as not, 50%. Very low confidence, tested in 0 of 1 setting. Its chance of holding in a new setting is 50%. It is worth 42% of the goal.
 It leads to the goal by these claims.
 way to the goal:
-  few_real_days: Fewer than thirty days in the real house are enough (About as likely as not, 0.60)
-above it: few_real_days: Fewer than thirty days in the real house are enough (About as likely as not, 0.60): the claim serves it
+  few_real_days: Fewer than thirty days in the real house are enough (About as likely as not, 60%)
+above it: few_real_days: Fewer than thirty days in the real house are enough (About as likely as not, 60%): the claim serves it
 beside it, for few_real_days:
-  attic: The attic is insulated as planned (About as likely as not, 0.60)
+  attic: The attic is insulated as planned (About as likely as not, 60%)
 reasons:
-  It began at 0.50, set by lead. [The walls are uniform, but nobody has measured the attic]
+  It began at 50%, set by lead. [The walls are uniform, but nobody has measured the attic]
 
 # For a program, as one JSON object.
 $ dialectic context retest --json --store heat-pump
@@ -821,6 +821,47 @@ $ dialectic micropaper controller_saves --store heat-pump --actor lead --at 2026
     --section $saves --section $compared --section $warm --section $unknown \
     --builds-on "the study of a cold climate that the claim cites"
 
+# Two stories that were written earlier. The first is as true as it was. The second was written on the day when four towns
+# of five had reported a saving, before the lead marked its claim as one about most towns: the claim has fallen since, and
+# whoever reads the story is told so at the finding that rests on it.
+$ hours=$(dialectic number an_hour --store heat-pump --actor engineer --at 2026-09-21T09:00:00 \
+    --of sim-strong --name "training time" --before "On the houses of the simulator it took " --after ".")
+$ hour=$(dialectic finding an_hour --store heat-pump --actor engineer --at 2026-09-21T09:01:00 \
+    --says "The controller was trained in less than an hour on one machine." --claim trains_in_an_hour --picture $hours)
+$ dialectic micropaper an_hour_is_enough --store heat-pump --actor engineer --at 2026-09-21T09:02:00 \
+    --title "An hour of computing is enough" --asks "How long must a controller learn before it can run a house?" \
+    --section $hour
+$ week=$(dialectic bars towns_save --store heat-pump --actor lead --at 2026-11-09T12:00:00 \
+    --name "energy against the stock thermostat" --bar "the field trial=field-week" --bar "the week before it=real-week")
+$ towns=$(dialectic finding towns_save --store heat-pump --actor lead --at 2026-11-09T12:01:00 \
+    --says "Four of the first five towns used less energy." --claim most_towns --picture $week)
+$ quiet=$(dialectic number still_quiet --store heat-pump --actor lead --at 2026-11-09T12:02:00 \
+    --of rig-week --name "energy used" --before "In its week on the bench rig it used " --after ".")
+$ still=$(dialectic finding still_quiet --store heat-pump --actor lead --at 2026-11-09T12:03:00 \
+    --says "The fan stayed below 35 dB while it saved." --claim quiet --picture $quiet)
+$ dialectic micropaper towns_agree --store heat-pump --actor lead --at 2026-11-09T12:04:00 \
+    --title "Most towns save energy too" --asks "Does it save energy outside the town where we built it?" \
+    --section $towns --section $still
+
+# The top of the second counts what has fallen, and the sign stands at the finding.
+$ dialectic context towns_agree --store heat-pump
+read at 2026-11-12T09:04:00, trusting every writer
+towns_agree: Most towns save energy too
+Since this was written, a belief under 1 of its 2 findings has fallen
+It answers: Does it save energy outside the town where we built it?
+Written by lead on 9 November
+towns_save: Four of the first five towns used less energy.
+  The belief has moved since these words were written. Then: Virtually certain, 99%. Now: Likely, 85%.
+  Energy against the stock thermostat
+  the field trial: 0.9 [field-week]
+  the week before it: 0.87 [real-week]
+  it rests on:
+    most_towns: The controller saves energy in most of the customers' towns (Likely, 85%)
+still_quiet: The fan stayed below 35 dB while it saved.
+  In its week on the bench rig it used 39.5 kWh. [rig-week]
+  it rests on:
+    quiet: The learned controller keeps the fan below 35 dB in a real house (Very likely, 94%)
+
 # A finding rests on claims that the store holds: one that names another is not written.
 $ dialectic finding less_energy --store heat-pump --actor lead --at 2026-11-12T10:00:00 \
     --says "It is quiet." --claim stays_quiet --picture $bars
@@ -838,14 +879,14 @@ less_energy: It used 0.86 of the thermostat's energy on seven mild test days.
   learned: 0.86 [mild-1]
   learned, shorter horizon: 0.91 [mild-2]
   it rests on:
-    saves_energy: The learned controller uses less energy than the stock thermostat at equal comfort (Likely, 0.90)
+    saves_energy: The learned controller uses less energy than the stock thermostat at equal comfort (Likely, 90%)
 How we compared:
   Both controllers ran the same seven mild test days, with the same comfort band.
   The learned controller left the home outside the comfort band for 21.5 min/day on those days. [mild-1]
 warm_at_night: In the real house the room stayed in the comfort band through the night.
   The temperature of the living room over one night, inside the comfort band. It is 6.1 kB, run real-week made it, and its SHA-256 is 344369c8 fda3025e 2900c2ad 8598a169 d78715f6 bb003b5a 3778d39a 4e4e290c.
   it rests on:
-    keeps_warm: The learned controller keeps the home at least as warm as the stock thermostat (About as likely as not, 0.40)
+    keeps_warm: The learned controller keeps the home at least as warm as the stock thermostat (About as likely as not, 40%)
 What we do not know yet:
   We have not compared the two controllers on the same cold days in the real house.
 it builds on:

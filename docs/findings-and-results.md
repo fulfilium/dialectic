@@ -210,8 +210,9 @@ its own claim, so a reader sees which of them each picture shows:
 | when a finding was last touched | the latest date among the evidence that has come out on its claims and on their parts (an open or a withdrawn test is none), and the corrections of what its picture names |
 | whether a finding is older than its evidence | that date is after the finding's own |
 | what a claim under a finding was believed when it was written | a reading of the same store at the finding's own instant |
-| whether that belief has moved | the two beliefs do not read the same in words and two decimals |
-| how many findings of a micropaper that touches | a count of those with a belief that has moved |
+| whether that belief has moved | the two beliefs do not read the same in words and whole percents |
+| whether it has fallen | it is at least five points lower |
+| how many findings of a micropaper that touches | a count of those with a belief that has fallen |
 
 ## The laws
 
@@ -360,39 +361,14 @@ What an old file cannot tell is left out, and not guessed:
 
 ## What a person sees
 
-The page answers what we found, what we believe, why, and what to test next (`AGENTS.md`, "Four questions").
-
-Everything has one place, and each opens as a window of the desktop that the page has:
+The page is a desk, and `docs/desk.md` says what stands where. This is what it says of a result and of a micropaper.
 
 | Address | What it is | Up from it |
 |---|---|---|
-| `#` | the micropapers, then the claims and tests, then the runs that are going | |
-| `#micropaper.NAME` | one micropaper | `#` |
-| `#run.NAME` | one result | `#` |
-| `#claim.NAME` | one claim | `#` |
-| `#claim.NAME/evidence.ID` | one prediction or other evidence | its claim |
-
-**On a phone** (412 wide) one window fills the screen:
-
-```text
- What we found                      The controller saves a seventh
- ─────────────────────────────      ─────────────────────────────
- The controller saves a seventh     Can a learned controller use
- Likely, 0.90; Likely, 0.57 ·  ›    less energy, and keep the home
- 12 November                        as warm?
-
- The goal                           It used 0.86 of the
- ...                                thermostat's energy ...
-                                    thermostat ██████████████ 1
- Runs that are going                learned    ████████████   0.86  ›
- hour-2, since 8 November       ›   It rests on
-                                    The learned controller uses ... ›
-```
-
-**At 1280** the list stands at the left, and the micropaper beside it with twice the share. A press on a bar opens the run in a
-third window, or over the micropaper where the screen has no room. Prosopon's desktop decides this, as it does for a claim.
-
-The first page is called "What we found" where the store holds a micropaper, and "What we believe" where it holds none.
+| `#micropapers/NAME` | one micropaper | the micropapers |
+| `#runs/NAME` | one result | the first page |
+| `#beliefs/NAME` | one claim | the beliefs |
+| `#beliefs/NAME/ID` | one prediction or other evidence | its claim |
 
 **The way back from a picture** takes three presses:
 
@@ -405,17 +381,14 @@ The first page is called "What we found" where the store holds a micropaper, and
 
 | Of | State | What it says |
 |---|---|---|
-| the first page | with micropapers | "What we found": each micropaper with the belief in its claims and its date, then the claims and tests, then the runs that are going |
-| | with none | "What we believe": the claims and tests, then the runs that are going |
 | a micropaper | as written | the question, then each finding and telling section in order, and who wrote it and when |
-| | beliefs under findings have moved | at the top and in the list, how many of its findings that touches |
-| | newer evidence than some findings | in the list, the date of the newest |
+| | a belief under it has fallen | at the top, under how many of its findings; in a list, from what to what |
+| | with open tests on its claims | each, with the belief after a no and after a yes |
 | a finding | as written | its statement, its picture, and the claims it rests on with their beliefs |
-| | a belief under it has moved | beside its words, that the belief has moved since they were written, with the belief then and the belief now |
-| | older than its evidence | also "Newer evidence than its words", with the date of that evidence |
-| a telling section | as written | its heading, its words and its pictures |
-| | a number it shows was corrected | also "Newer evidence than its words", with the date of the correction |
+| | a belief under it is another number | at the claim, what it was when the words were written |
+| | a belief under it has fallen | also that its words may say too much |
 | a picture | drawn | the numbers, the bars or the film |
+| | with a number that was corrected | also the day of the correction |
 | | not here | of a film: what it shows, its size, its run and its SHA-256 |
 | | not read | that it names a number or a film that this reading does not hold |
 | a run | going | "It is going", its command and who launched it |
@@ -423,8 +396,11 @@ The first page is called "What we found" where the store holds a micropaper, and
 | | failed | "It failed", why, and who wrote so |
 | | lost | "It was lost, and nobody saw it end", what was seen last, and who wrote so |
 | | that made films | each film, under "It made" |
-| a claim's open test | tested by no run | what it said, and how far it should move the belief |
+| a claim's open test | tested by no run | the belief after a no and after a yes |
 | | tested by runs | also how many test it and how they stand, each going run by its name |
+
+`dialectic context` prints a micropaper in the same order. It also gives the date of evidence that is newer than the words
+and moved no number, which the page leaves out.
 
 A finding has the beliefs of its claims, each in the IPCC's words as on every other page. Neither a finding nor a micropaper has
 a number of its own, because a number for several claims needs a parent claim.

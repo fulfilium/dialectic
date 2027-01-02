@@ -9,6 +9,7 @@ use dialectic::belief::{
 use dialectic::bounds::{Interval, frechet, point};
 use dialectic::finding::{Drawing, Drawn, draw};
 use dialectic::grade::grade;
+use dialectic::news::News;
 use dialectic::picture;
 use dialectic::record::{
     Correlation, Directness, End, Evidence, Forecast, Informativeness, Kind, Leaf, Measure, Measurement, Micropaper,
@@ -1564,6 +1565,93 @@ fn a_finding_says_what_was_believed_when_it_was_written() {
     assert!(!newer, "a mark is no newer evidence");
     let [(Some(then), Some(now))] = both[..] else { panic!("one claim moved: {both:?}") };
     assert!(then > now, "it was {then} and is {now}");
+    let read = Weighed::of(read(&s.dag().expect("the history"), None).expect("a tree"));
+    assert_eq!(read.micropapers[0].fallen(), 1, "a belief that fell by more than five points is counted");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The numbers that an open test shows for a yes and for a no are those that the store reads once its outcome is
+/// written, also where its runs have counted already and where it carries a mark.
+#[test]
+fn an_open_test_says_what_its_outcome_will_make_of_the_belief() {
+    for (case, group, marked) in
+        [("fresh runs", "others", false), ("runs that counted", "runs", false), ("a marked test", "others", true)]
+    {
+        let read_after = |verdict: Option<Verdict>| {
+            let predicted = Record::Prediction {
+                on: on("mild", group),
+                rival: "chance".into(),
+                held_if_claim: 800,
+                held_if_rival: 300,
+            };
+            let mut records = vec![
+                record("warm", "2026-09-01T09:00:00", "lead", claim()),
+                record("a", "2026-09-01T10:00:00", "lead", observed("mild", "runs", "5")),
+                record("p", "2026-09-02T09:00:00", "lead", predicted),
+            ];
+            let tuned = Record::Tuning { reason: "the method was tuned in this cell".into() };
+            records.extend(marked.then(|| record("p", "2026-09-02T10:00:00", "lead", tuned)));
+            let outcome = verdict.map(|verdict| Record::Outcome { verdict, concerns: vec![] });
+            records.extend(outcome.map(|outcome| record("p", "2026-09-03T09:00:00", "lead", outcome)));
+            Weighed::of(read(&written("after", &records), None).expect("a tree"))
+        };
+        let belief = |verdict| read_after(Some(verdict)).claims["warm"].belief.low;
+        let after = read_after(None).tests[0].first.after;
+        assert_eq!((after.held, after.failed), (belief(Verdict::Held), belief(Verdict::Failed)), "{case}");
+    }
+}
+
+/// What is new is the difference of two readings: nothing between a reading and itself, and for a reader who has seen
+/// nothing, each micropaper, and each claim whose belief is no longer the one it was stated with.
+#[test]
+fn what_is_new_is_the_difference_of_two_readings() {
+    let (dir, s) = scratch("news");
+    append(&s, "warm", "2026-09-01T09:00:00", "lead", &claim()).expect("a claim");
+    append(&s, "r", "2026-09-01T09:00:00", "lead", &launched()).expect("a launch");
+    let of = object(&s, "r", "2026-09-02T09:00:00", &energy(1.0, "house 3", vec![]));
+    let view = object(&s, "f", "2026-09-03T09:00:00", &chart(&[("learned", of)]));
+    let finding = object(&s, "f", "2026-09-03T09:00:00", &found(view, &["warm"]));
+    append(&s, "m", "2026-09-03T09:00:00", "lead", &story(&[finding])).expect("a micropaper");
+    append(&s, "a", "2026-09-04T09:00:00", "lead", &observed("mild", "runs", "5")).expect("a reading");
+    append(&s, "b", "2026-09-05T09:00:00", "lead", &observed("cold", "others", "1/2")).expect("a reading");
+    let dag = s.dag().expect("the history");
+    let at = |when| Weighed::of(read(&dag, when).expect("a tree"));
+    let (story, held, now) = (at(Some("2026-09-03T09:00:00")), at(Some("2026-09-04T09:00:00")), at(None));
+    assert!(News::of(Some(&now), &now).is_empty());
+    let belief = |read: &Weighed| read.claims["warm"].belief.low;
+    for (case, then, papers, was) in [
+        ("nothing seen", None, 1, 0.3),
+        ("the story seen", Some(&story), 0, belief(&story)),
+        ("the first result seen", Some(&held), 0, belief(&held)),
+    ] {
+        let news = News::of(then, &now);
+        assert_eq!(news.micropapers.len(), papers, "{case}");
+        assert_eq!((news.moved[0].was, news.moved[0].now), (was, belief(&now)), "{case}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A record that arrives after a person looked is new, whatever its date: what they saw is the records below the heads of
+/// the store as it was read, and not an instant.
+#[test]
+fn a_record_with_an_early_date_that_arrives_late_is_new() {
+    let (dir, s) = scratch("late");
+    append(&s, "warm", "2026-09-01T09:00:00", "lead", &claim()).expect("a claim");
+    append(&s, "r", "2026-09-01T09:00:00", "lead", &launched()).expect("a launch");
+    let of = object(&s, "r", "2026-09-02T09:00:00", &energy(1.0, "house 3", vec![]));
+    append(&s, "b", "2026-09-05T09:00:00", "lead", &observed("cold", "others", "1/2")).expect("a reading");
+    let looked = s.dag().expect("the history").tips();
+    let view = object(&s, "f", "2026-09-03T09:00:00", &chart(&[("learned", of)]));
+    let finding = object(&s, "f", "2026-09-03T09:00:00", &found(view, &["warm"]));
+    append(&s, "m", "2026-09-03T09:00:00", "lead", &story(&[finding])).expect("a micropaper");
+    append(&s, "a", "2026-09-04T09:00:00", "lead", &observed("mild", "runs", "5")).expect("a reading");
+    let dag = s.dag().expect("the history");
+    let of = |dag: &store::History| Weighed::of(read(dag, None).expect("a tree"));
+    let news = |heads| News::of(Some(&of(&store::below(&dag, heads))), &of(&dag));
+    let late = news(looked);
+    assert_eq!(late.micropapers, ["m"]);
+    assert_eq!(late.moved.iter().map(|change| change.claim.as_str()).collect::<Vec<_>>(), ["warm"]);
+    assert!(news(dag.tips()).is_empty(), "the store below all of its heads is the store");
     let _ = std::fs::remove_dir_all(dir);
 }
 

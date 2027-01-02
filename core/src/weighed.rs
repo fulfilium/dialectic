@@ -56,9 +56,9 @@ pub struct Dated {
 }
 
 impl Dated {
-    /// How many of its findings rest on a belief that has moved.
-    pub fn moved(&self) -> usize {
-        self.sections.iter().filter(|since| !since.shifted.is_empty()).count()
+    /// How many of its findings rest on a belief that has fallen.
+    pub fn fallen(&self) -> usize {
+        self.sections.iter().filter(|since| since.shifted.iter().any(Shifted::fell)).count()
     }
 }
 
@@ -67,6 +67,8 @@ impl Dated {
 pub struct Since {
     /// The date of the newest evidence or correction after it, if there is one (`finding::newer`, `finding::corrected`).
     pub newer: Option<Instant>,
+    /// The date of the last correction of a number that it shows, if one came after it (`finding::corrected`).
+    pub corrected: Option<Instant>,
     /// The claims of a finding that are no longer believed as they were when its words were written, in its order. A
     /// section that only tells rests on none.
     pub shifted: Vec<Shifted>,
@@ -81,6 +83,19 @@ pub struct Shifted {
     pub then: Interval,
     /// The belief in this reading.
     pub now: Interval,
+}
+
+/// How far a belief falls before the words that rest on it may say too much: five points. That is more than
+/// rounding moves it, and less than the weakest ratio of the coarse scale moves a belief of one half.
+const FELL: f64 = 0.05;
+
+impl Shifted {
+    /// Whether the belief is so much lower than when the words were written that they may say too much. Of an interval it
+    /// is the middle that falls.
+    pub fn fell(&self) -> bool {
+        let middle = |belief: Interval| (belief.low + belief.high) / 2.0;
+        middle(self.then) - middle(self.now) >= FELL
+    }
 }
 
 /// The numbers of one claim.
@@ -136,14 +151,18 @@ impl Weighed {
         let worths = tree.proposals.iter().map(|(name, p)| (name.clone(), worth(&tree, &useful, p))).collect();
         let goal = tree.goal.as_ref().map(|goal| (goal.clone(), goal_value(&tree, goal, &known, None)));
         let since = |section: Section<'_>| match section {
-            Section::Telling(telling) => Since { newer: corrected(telling, &tree), shifted: Vec::new() },
+            Section::Telling(telling) => {
+                let corrected = corrected(&telling.pictures, telling.written.at, &tree);
+                Since { newer: corrected, corrected, shifted: Vec::new() }
+            }
             Section::Finding(finding) => {
                 let then = tree.believed.get(&finding.object).map_or(&[][..], Vec::as_slice);
                 let shifted = then
                     .iter()
                     .map(|(claim, then)| Shifted { claim: claim.clone(), then: *then, now: claims[claim].belief })
                     .filter(|shifted| sure(shifted.then) != sure(shifted.now));
-                Since { newer: newer(finding, &tree), shifted: shifted.collect() }
+                let corrected = corrected([&finding.picture], finding.written.at, &tree);
+                Since { newer: newer(finding, &tree), corrected, shifted: shifted.collect() }
             }
         };
         let mut micropapers: Vec<Dated> = tree

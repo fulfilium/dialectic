@@ -1,6 +1,6 @@
 // The page under one thumb, over the worked example, in a browser of a phone's size: from the list to a claim in its
-// window, to a piece of its evidence, up again and back; and from the picture of a micropaper's finding to the claim behind it in three
-// presses. `page/flake.nix` puts Prosopon's harness beside this file and
+// window, to a piece of its evidence, up again and back; from the picture of a micropaper's finding to the claim behind it
+// in three presses; and from what is new to nothing new. `page/flake.nix` puts Prosopon's harness beside this file and
 // runs it on the built page.
 
 import assert from "node:assert/strict"
@@ -10,7 +10,7 @@ import { serveSite, suite } from "../harness/harness"
 const site = process.env["DIALECTIC_PAGE"]
 if (site === undefined) throw new Error("DIALECTIC_PAGE names the built page")
 const address = await serveSite(site)
-const { page, scene } = await suite("journey")
+const { page, tab, scene } = await suite("journey")
 
 // The name of the page in focus, over its window.
 const focused = (words: string): Promise<void> =>
@@ -47,51 +47,90 @@ const tap = async (finder: string): Promise<void> => {
 const link = (href: string): string => `document.querySelector('.prosopon-item-open[href="${href}"]')`
 const up = `document.querySelector("#bar button")`
 
-const LIST = "What we found"
-const FOUND = "The controller saves a seventh"
 const CLAIM = "The controller saves energy in most of the customers' towns"
 const KEPT = "The learned controller uses less energy than the stock thermostat at equal comfort"
 
+// The name over a window is its page's title, cut short with dots.
+const short = (title: string): string => {
+  const words = title.split(" ")
+  while (words.join(" ").length >= 30) words.pop()
+  return title.length <= 30 ? title : `${words.join(" ")}…`
+}
+
 scene("a tap opens a claim in its window, then its evidence, and the way up and the way back lead to the list", async () => {
-  await page.navigate(`${address}`)
-  await focused(LIST)
-  await drawn(LIST)
-  await page.evaluate(`${scroller(LIST)}.scrollTop = 200`)
-  await tap(link("#claim.most_towns"))
-  await focused(CLAIM)
-  assert.match(await page.evaluate<string>(`location.hash`), /^#claim\.most_towns~/)
-  await tap(link("#claim.most_towns/evidence.porto-log"))
+  await page.navigate(`${address}#beliefs`)
+  await focused("Beliefs")
+  await drawn("Beliefs")
+  await page.evaluate(`${scroller("Beliefs")}.scrollTop = 200`)
+  await tap(link("#beliefs/most_towns"))
+  await focused(short(CLAIM))
+  await drawn(CLAIM)
+  await tap(link("#beliefs/most_towns/porto-log"))
   await focused("porto-log, in porto")
   // The way up goes back in the history, so one more step back is the list.
   await tap(up)
-  await focused(CLAIM)
+  await focused(short(CLAIM))
   await page.evaluate(`history.back()`)
-  await focused(LIST)
-  await drawn(LIST)
-  assert.ok(await page.evaluate<number>(`${scroller(LIST)}.scrollTop`) > 0, "the list is where it was left")
+  await focused("Beliefs")
+  await drawn("Beliefs")
+  assert.ok(await page.evaluate<number>(`${scroller("Beliefs")}.scrollTop`) > 0, "the list is where it was left")
 })
 
 scene("an address that was kept opens its claim, with the list behind it", async () => {
   await page.navigate("about:blank")
-  await page.navigate(`${address}#claim.saves_energy?at=2026-09-11T00:00:00`)
-  await focused(KEPT)
-  assert.equal(await page.evaluate(`document.querySelectorAll(".prosopon-names a").length`), 2)
+  await page.navigate(`${address}#beliefs/saves_energy?at=2026-09-11T00:00:00`)
+  await focused(short(KEPT))
   await tap(up)
-  // At that instant nobody had written a micropaper, so the list is the claims alone.
-  await focused("What we believe")
+  await focused("Beliefs")
 })
 
 scene("a press on a finding's bar reaches its claim in three presses", async () => {
   await page.navigate("about:blank")
   await page.navigate(address)
-  await drawn(LIST)
-  await tap(link("#micropaper.controller_saves"))
-  await focused(FOUND)
+  await drawn("New to you")
+  await tap(link("#micropapers/controller_saves"))
+  await focused("The controller saves a seventh")
+  await drawn("The controller saves a seventh")
   // The bar of the learned controller, then the prediction its run tested, then the claim that prediction bears on.
-  await tap(link("#run.mild-1"))
-  await focused("Run mild-1")
-  await tap(link("#claim.saves_energy/evidence.A"))
+  await tap(link("#runs/mild-1"))
+  await drawn("Run mild-1")
+  await tap(link("#beliefs/saves_energy/A"))
   await focused("A, in mild")
-  await tap(link("#claim.saves_energy"))
-  await focused(KEPT)
+  await tap(link("#beliefs/saves_energy"))
+  await focused(short(KEPT))
+})
+
+const SEEN = `[...document.querySelectorAll("button")].find(b => b.textContent === "I have seen these")`
+
+scene("what was seen stays seen, in another tab and after the page is loaded again, until the person takes it back", async () => {
+  const other = await tab()
+  await other.navigate(address)
+  await other.waitFor(`${SEEN} !== undefined`)
+  await page.navigate("about:blank")
+  await page.navigate(address)
+  await drawn("New to you")
+  // Opening a micropaper marks nothing.
+  await tap(link("#micropapers/controller_saves"))
+  await focused("The controller saves a seventh")
+  await page.evaluate(`history.back()`)
+  await focused("Today")
+  await tap(SEEN)
+  await drawn("Nothing new")
+  await other.waitFor(`document.querySelector("h1").textContent === "Nothing new"`)
+  await page.navigate("about:blank")
+  await page.navigate(address)
+  await drawn("Nothing new")
+  // A press that was a slip is taken back, here and in the other tab.
+  await tap(`[...document.querySelectorAll("button")].find(b => b.textContent === "Show them as new again")`)
+  await drawn("New to you")
+  await other.waitFor(`document.querySelector("h1").textContent === "New to you"`)
+})
+
+scene("a word finds a micropaper", async () => {
+  await page.navigate("about:blank")
+  await page.navigate(`${address}#micropapers`)
+  await drawn("Micropapers")
+  await newHere()
+  await page.type("#view input", "35 db")
+  await page.waitFor(`document.querySelectorAll("#view .prosopon-tile:has(input) .prosopon-item-open").length === 1`)
 })

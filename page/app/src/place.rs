@@ -1,11 +1,13 @@
 //! A place is what a page shows and how the store is read. Its address, after the `#` of a URL, is
 //!
 //! ```text
-//! /                          the micropapers, the claims and the runs that are going
-//! /micropaper.NAME           one micropaper
-//! /run.NAME                  one run
-//! /claim.NAME                one claim
-//! /claim.NAME/evidence.ID    one piece of its evidence
+//! /                   what is new, and what runs
+//! /micropapers        every micropaper
+//! /micropapers/NAME   one of them
+//! /beliefs            every claim
+//! /beliefs/NAME       one of them
+//! /beliefs/NAME/ID    one piece of its evidence
+//! /runs/NAME          one run
 //! ```
 //!
 //! and then `?` and any of `store=ADDRESS` (as Prosopon writes one: a URL, or `gh:owner/repo`), `at=INSTANT` and
@@ -76,18 +78,19 @@ impl Reader {
     }
 }
 
-/// What a page shows.
+/// What a page shows. The three that nothing opens are the applications.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Sight {
-    /// The application's first page: the micropapers, the goal, what moved last, the tests to run next, every claim and the
-    /// runs that are going.
-    Claims,
+    /// The first page: what is new to the reader, and what runs.
+    Today,
+    /// The micropapers.
+    Micropapers,
     /// One micropaper, by name.
     Micropaper(String),
-    /// One run, by name.
-    Run(String),
+    /// The claims, each with how sure we are of it.
+    Beliefs,
     /// One claim, by name.
-    Claim(String),
+    Belief(String),
     /// One piece of a claim's evidence, by name.
     Evidence {
         /// The claim it bears on.
@@ -95,6 +98,8 @@ pub enum Sight {
         /// Its name.
         id: String,
     },
+    /// One run, by name.
+    Run(String),
 }
 
 /// One place.
@@ -107,14 +112,14 @@ pub struct Page {
 }
 
 impl Page {
-    /// The list of claims, as `reader` reads the store.
-    pub fn claims(reader: Reader) -> Page {
-        Page { sight: Sight::Claims, reader }
+    /// The first page, as `reader` reads the store.
+    pub fn today(reader: Reader) -> Page {
+        Page { sight: Sight::Today, reader }
     }
 
     /// The claim `name` in the store beside the page, read at its last record.
-    pub fn claim(name: &str) -> Page {
-        Page { sight: Sight::Claim(name.to_owned()), reader: Reader::default() }
+    pub fn belief(name: &str) -> Page {
+        Page { sight: Sight::Belief(name.to_owned()), reader: Reader::default() }
     }
 
     /// Another page of the same reading.
@@ -131,16 +136,14 @@ impl Page {
 /// The sorts of page, between two of which a person's line stays where it was put.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// The list.
-    Claims,
-    /// A claim.
-    Claim,
-    /// A piece of evidence.
-    Evidence,
-    /// A micropaper.
-    Micropaper,
-    /// A run.
-    Run,
+    /// The first page.
+    Front,
+    /// A list.
+    List,
+    /// A micropaper or a claim.
+    Thing,
+    /// A piece of evidence or a run: what a number rests on.
+    Record,
 }
 
 impl tiles::Page for Page {
@@ -148,49 +151,51 @@ impl tiles::Page for Page {
 
     fn kind(&self) -> Kind {
         match self.sight {
-            Sight::Claims => Kind::Claims,
-            Sight::Claim(_) => Kind::Claim,
-            Sight::Evidence { .. } => Kind::Evidence,
-            Sight::Micropaper(_) => Kind::Micropaper,
-            Sight::Run(_) => Kind::Run,
+            Sight::Today => Kind::Front,
+            Sight::Micropapers | Sight::Beliefs => Kind::List,
+            Sight::Micropaper(_) | Sight::Belief(_) => Kind::Thing,
+            Sight::Evidence { .. } | Sight::Run(_) => Kind::Record,
         }
     }
 
     fn shape(&self) -> Shape {
-        let least = match self.sight {
-            Sight::Claims => 280,
-            Sight::Claim(_) | Sight::Evidence { .. } | Sight::Micropaper(_) | Sight::Run(_) => 360,
+        let least = match self.kind() {
+            Kind::List => 300,
+            Kind::Front | Kind::Thing | Kind::Record => 360,
         };
         Shape::Flows { least: Px(least) }
     }
 
     fn share(&self) -> Share {
-        match self.sight {
-            Sight::Claims => Share::ONE,
-            Sight::Claim(_) | Sight::Evidence { .. } | Sight::Micropaper(_) | Sight::Run(_) => Share::TWO,
+        match self.kind() {
+            Kind::List => Share::ONE,
+            Kind::Front | Kind::Thing | Kind::Record => Share::TWO,
         }
     }
 }
 
 impl Home for Page {
     fn home(&self) -> Page {
-        match &self.sight {
-            Sight::Claims | Sight::Claim(_) | Sight::Micropaper(_) | Sight::Run(_) => self.to(Sight::Claims),
-            Sight::Evidence { claim, .. } => self.to(Sight::Claim(claim.clone())),
-        }
+        self.to(match &self.sight {
+            Sight::Today | Sight::Run(_) => Sight::Today,
+            Sight::Micropapers | Sight::Micropaper(_) => Sight::Micropapers,
+            Sight::Beliefs | Sight::Belief(_) => Sight::Beliefs,
+            Sight::Evidence { claim, .. } => Sight::Belief(claim.clone()),
+        })
     }
 }
 
 impl Address for Page {
     fn print(&self) -> String {
+        let name = |name: &str| escaped(name, "/?");
         let path = match &self.sight {
-            Sight::Claims => String::new(),
-            Sight::Claim(name) => format!("claim.{}", escaped(name, "/?")),
-            Sight::Micropaper(name) => format!("micropaper.{}", escaped(name, "/?")),
-            Sight::Run(name) => format!("run.{}", escaped(name, "/?")),
-            Sight::Evidence { claim, id } => {
-                format!("claim.{}/evidence.{}", escaped(claim, "/?"), escaped(id, "/?"))
-            }
+            Sight::Today => String::new(),
+            Sight::Micropapers => "micropapers".into(),
+            Sight::Micropaper(of) => format!("micropapers/{}", name(of)),
+            Sight::Beliefs => "beliefs".into(),
+            Sight::Belief(of) => format!("beliefs/{}", name(of)),
+            Sight::Evidence { claim, id } => format!("beliefs/{}/{}", name(claim), name(id)),
+            Sight::Run(of) => format!("runs/{}", name(of)),
         };
         format!("/{path}{}", self.reader.query())
     }
@@ -198,18 +203,17 @@ impl Address for Page {
     fn parse(address: &str) -> Option<Page> {
         let address = address.strip_prefix('/')?;
         let (path, query) = address.split_once('?').unwrap_or((address, ""));
-        let sight = match path.split_once('.') {
-            None if path.is_empty() => Sight::Claims,
-            None => return None,
-            Some(("claim", rest)) => match rest.split_once("/evidence.") {
-                None if rest.contains('/') => return None,
-                None => Sight::Claim(unescaped(rest)?),
-                Some((claim, id)) => Sight::Evidence { claim: unescaped(claim)?, id: unescaped(id)? },
-            },
-            Some((_, name)) if name.contains('/') => return None,
-            Some(("micropaper", name)) => Sight::Micropaper(unescaped(name)?),
-            Some(("run", name)) => Sight::Run(unescaped(name)?),
-            Some(_) => return None,
+        let parts: Vec<&str> = path.split('/').collect();
+        let sight = match parts[..] {
+            [""] => Sight::Today,
+            ["micropapers"] => Sight::Micropapers,
+            ["beliefs"] => Sight::Beliefs,
+            [_, ""] | [_, _, ""] => return None,
+            ["micropapers", name] => Sight::Micropaper(unescaped(name)?),
+            ["beliefs", name] => Sight::Belief(unescaped(name)?),
+            ["beliefs", claim, id] => Sight::Evidence { claim: unescaped(claim)?, id: unescaped(id)? },
+            ["runs", name] => Sight::Run(unescaped(name)?),
+            [..] => return None,
         };
         Some(Page { sight, reader: Reader::read(query)? })
     }

@@ -4,7 +4,7 @@
 
 mod text;
 
-use dialectic_app::{Claims, Fetched, Sheet};
+use dialectic_app::{Claims, Posted, Sheet};
 use prosopon::Never;
 use serde::Serialize;
 use tiles::{Address, Application, Home, Px, Shape, Share, Size};
@@ -107,7 +107,7 @@ impl Desk {
     }
 
     fn notes(&self) -> Around {
-        let named = dialectic_app::Page::claim(NAMED);
+        let named = dialectic_app::Page::belief(NAMED);
         Around {
             text: vec![
                 "The meter was read again on Monday, and the hall is still a degree colder than the other rooms."
@@ -116,7 +116,7 @@ impl Desk {
             ],
             named: Named {
                 words: "how many days in the house are enough".to_owned(),
-                behind: self.claims.name(&named),
+                behind: self.claims.title(&named),
                 href: tileshost::mention(&named),
             },
         }
@@ -125,7 +125,7 @@ impl Desk {
     /// The stores to fetch: those of the claims that stand in a window, and of the claim the text names.
     pub fn wanted(&mut self) -> Vec<Option<String>> {
         let mut pages = self.claim_pages();
-        pages.push(dialectic_app::Page::claim(NAMED));
+        pages.push(dialectic_app::Page::belief(NAMED));
         self.claims.wanted(&pages)
     }
 }
@@ -134,11 +134,11 @@ impl tileshost::Desk for Desk {
     type Page = Screen;
     type Told = Told;
     type Act = Never;
-    type Posted = Fetched;
+    type Posted = Posted;
 
     /// The desktop of a document: the notebook alone, until the host says where it arrives.
-    fn open(_: Option<&str>, _: &str) -> Desk {
-        Desk { stage: Stage::restored(None, &Screen::from(Notebook), RULES), claims: Claims::default() }
+    fn open(kept: Option<&str>, _: &str) -> Desk {
+        Desk { stage: Stage::restored(None, &Screen::from(Notebook), RULES), claims: Claims::open(kept) }
     }
 
     fn stage(&self) -> &Stage<Screen> {
@@ -167,8 +167,13 @@ impl tileshost::Desk for Desk {
         match act {}
     }
 
-    fn posted(&mut self, fetched: Fetched) {
-        self.claims.fetched(fetched);
+    fn posted(&mut self, posted: Posted) {
+        self.claims.posted(posted);
+    }
+
+    /// The device keeps what the person has seen of the claims.
+    fn kept(&self) -> Option<String> {
+        Some(self.claims.kept())
     }
 
     fn things(&self, list: &Screen) -> Vec<Screen> {

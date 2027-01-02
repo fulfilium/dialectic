@@ -748,8 +748,17 @@ stands once, where its first row stood, and holds its own rows in their order. T
 as urgent as its most urgent test, and as recent as the last step of its belief. A law test holds this for lists drawn at
 random: the claims stand in the order of their first rows, no row is lost or stands twice, and a list told again is the
 same. The steps of one claim join end to end, so a row says how far all of them took the belief, from its prior to where
-it stands. `dialectic moved`, `dialectic tests` and the page show these lists, and `dialectic tests CLAIM` prints every
+it stands. `dialectic moved` and `dialectic tests` show these lists, and `dialectic tests CLAIM` prints every
 open test of one claim.
+
+*What a test would make of a belief.* A page shows an open test with the belief after a yes and after a no
+(`belief::after`). Both are found by putting the outcome into the reading and weighing the claim again, so a test whose runs
+have counted already shows that it changes nothing, and a marked one shows its discounted step. A law test writes each outcome
+and compares.
+
+*What is new* to a reader is the difference of two readings (`news::News`): the store, and the part of it below the heads that
+it had when they looked (`store::below`). It is not the store at an instant, because a record can arrive after one of a later
+date. A law test adds a record with an early date after the look. `docs/desk.md` says how the page keeps the heads.
 
 *A node's context.* Whoever takes up a claim needs to know what it is for, what else would settle the same question,
 what is known, and why each thing was written. All of it is in the store, so we compute it (`context::Node`), and nobody

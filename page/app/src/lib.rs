@@ -1,5 +1,5 @@
-//! The claims of a dialectic store as an application on a desktop of windows (`tiles`): what we found, what we believe,
-//! why, and what to test next. This crate holds no page of its own.
+//! The desk of a research project as an application on a desktop of windows (`tiles`): what is new, what we found, what we
+//! believe and why, and what runs, each read from a dialectic store (docs/desk.md). This crate holds no page of its own.
 //!
 //! A [`Page`] is a place. [`Claims`] is the data, and gives what a desktop asks of a place: its name, the things of a list,
 //! and what the page says ([`Claims::sheet`]). [`Shown`] is the program that draws that, and [`Fetch`] the one that
@@ -8,12 +8,14 @@
 
 mod claims;
 mod fetch;
+mod looks;
 mod place;
 mod sheet;
 mod shown;
 
-pub use claims::{Came, Claims, Fetched};
+pub use claims::{Came, Claims, Fetched, Posted};
 pub use fetch::{Fetch, wanted};
+pub use looks::Looks;
 pub use place::{Kind, Page, Reader, Sight};
-pub use sheet::{Band, Bar, Belief, End, Level, Part, Row, Sheet, To};
+pub use sheet::{Band, Belief, Cut, End, Found, Level, Part, Row, Sheet, Sought, To, Value};
 pub use shown::Shown;

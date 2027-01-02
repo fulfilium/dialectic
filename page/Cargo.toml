@@ -1,6 +1,6 @@
 [package]
 name = "dialectic-page"
-description = "A dialectic store in a browser: what we found, what we believe, why, and what to test next"
+description = "A dialectic store in a browser: what is new, what we found, what we believe and why, and what runs"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
@@ -20,6 +20,7 @@ members = ["app", "tests/neighbour"]
 
 [dependencies]
 dialectic-app = { path = "app" }
+components = { git = "https://github.com/fulfilium/prosopon", rev = "49211497d54b98855e742aaf7243b2919a0adcdc" }
 prosopon = { git = "https://github.com/fulfilium/prosopon", rev = "49211497d54b98855e742aaf7243b2919a0adcdc" }
 viewtree = { git = "https://github.com/fulfilium/prosopon", rev = "49211497d54b98855e742aaf7243b2919a0adcdc", features = ["host"] }
 tiles = { git = "https://github.com/fulfilium/prosopon", rev = "49211497d54b98855e742aaf7243b2919a0adcdc" }
