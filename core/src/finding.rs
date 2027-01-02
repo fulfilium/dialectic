@@ -114,13 +114,13 @@ pub fn newer(finding: &Finding, tree: &Tree) -> Option<Instant> {
         if !seen.insert(name) {
             continue;
         }
-        match tree.claims.get(name).map(|claim| &claim.kind) {
-            Some(Kind::Leaf(leaf)) => dates.extend(leaf.evidence.iter().filter_map(|e| match &e.source {
+        // The reading checks that a finding's claims, and the parts of each, are claims of the tree.
+        match &tree.claims[name].kind {
+            Kind::Leaf(leaf) => dates.extend(leaf.evidence.iter().filter_map(|e| match &e.source {
                 Source::Prediction(p) if matches!(p.outcome, Outcome::Open | Outcome::Void) => None,
                 Source::Prediction(_) | Source::Reading(_) | Source::Paper(..) => Some(e.at),
             })),
-            Some(Kind::Parent(parent)) => claims.extend(parent.parts.iter().map(String::as_str)),
-            None => {}
+            Kind::Parent(parent) => claims.extend(parent.parts.iter().map(String::as_str)),
         }
     }
     let pictures = std::iter::once(&finding.picture).chain(finding.parts.iter().flat_map(|part| &part.pictures));

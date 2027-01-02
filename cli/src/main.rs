@@ -251,17 +251,17 @@ fn object(flag: &str, text: &str) -> Result<Hash, String> {
     Hash::new(text).map_err(|_| format!("--{flag} {text} is not the name of an object, as a write prints it"))
 }
 
-/// The measurement of `quantity` on `run` that stands, for a view that names it.
-fn measurement(dag: &store::History, run: &str, quantity: &str, on: &str) -> Result<Hash, String> {
-    match store::standing(dag, run, quantity, on).map_err(|e| e.0)?.as_slice() {
+/// The measurement of `quantity` on `run` that stands, for a view that names it; `on` says which thing it was measured
+/// on, where the run has it on several.
+fn measurement(dag: &store::History, run: &str, quantity: &str, on: Option<&str>) -> Result<Hash, String> {
+    let read = tree(dag, None, &Trust::default()).map_err(|e| e.0)?;
+    let measured = read.runs.get(run).ok_or(format!("{run} is not a run here"))?.measurements.iter();
+    let named = measured.filter(|m| m.of.quantity.as_str() == quantity && on.is_none_or(|on| m.of.on.as_str() == on));
+    match named.map(|m| m.object).collect::<Vec<_>>().as_slice() {
         [one] => Ok(*one),
-        [] => Err(format!(
-            "{run} has no measurement of {quantity}{}",
-            match on {
-                "" => "; where it has it on several things, --on says which".to_owned(),
-                on => format!(" on {on}"),
-            }
-        )),
+        [] => {
+            Err(format!("{run} has no measurement of {quantity}{}", on.map_or(String::new(), |on| format!(" on {on}"))))
+        }
         _ => Err(format!("{run} measures {quantity} on several things; --on says which")),
     }
 }
@@ -395,17 +395,17 @@ fn record(command: &str, name: &str, args: &mut Args, dag: &store::History) -> R
         }
         "number" => {
             let run = args.need("of")?;
-            let on = args.maybe("on")?.unwrap_or_default();
-            let of = measurement(dag, &run, &args.need("name")?, &on)?;
+            let on = args.maybe("on")?;
+            let of = measurement(dag, &run, &args.need("name")?, on.as_deref())?;
             Record::Quote { before: args.need("before")?, of, after: args.need("after")? }
         }
         "bars" => {
             let quantity = args.need("name")?;
-            let on = args.maybe("on")?.unwrap_or_default();
+            let on = args.maybe("on")?;
             let bar = |text: &String| {
                 let (label, run) = text.rsplit_once('=').ok_or(format!("--bar {text} is not LABEL=RUN"))?;
                 let label = Said::new(label).ok_or(format!("--bar {text} needs a label"))?;
-                Ok::<_, String>((label, measurement(dag, run, &quantity, &on)?))
+                Ok::<_, String>((label, measurement(dag, run, &quantity, on.as_deref())?))
             };
             let bars = args.many("bar").iter().map(bar).collect::<Result<Vec<_>, _>>()?;
             Record::Chart { bars: NonEmpty::of(bars).ok_or("--bar is needed")? }
