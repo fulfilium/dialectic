@@ -586,20 +586,20 @@ from   to     pieces  last                 evidence     claim
 0.300  0.896  3       2026-09-25T09:00:00  cold-1       saves_energy
 0.400  0.769  1       2026-09-20T09:00:00  strong       trains_in_an_hour
 
-# Two runs for the hour claim's open test, weak. The machine of the first died, and nobody saw the run end, so the program
-# that watches the machines writes that it is lost. The second is going: nobody has written its end.
+# Two runs for the hour claim's open test, weak, going side by side. The machine of the first died, and nobody saw the run
+# end, so the program that watches the machines writes that it is lost. The second is going: nobody has written its end.
 $ dialectic run hour-1 --store heat-pump --actor engineer --at 2026-11-08T08:00:00 \
-    --group hour-runs --test weak --command "train --climate simulated --seeds 4"
+    --group hour-runs --test weak --command "train --climate simulated --seeds 1,2"
+$ dialectic run hour-2 --store heat-pump --actor engineer --at 2026-11-08T09:00:00 \
+    --group hour-runs --test weak --command "train --climate simulated --seeds 3,4"
 $ dialectic end hour-1 lost --store heat-pump --actor watcher --at 2026-11-08T12:00:00 \
     --why "the machine has not answered since 11:40"
-$ dialectic run hour-2 --store heat-pump --actor engineer --at 2026-11-09T08:00:00 \
-    --group hour-runs --test weak --command "train --climate simulated --seeds 4 --resume hour-1"
 $ dialectic end hour-2 failed --store heat-pump --actor engineer --at 2026-11-09T09:00:00
 dialectic end: --why is needed
 $ dialectic runs --store heat-pump
 read at 2026-11-10T09:00:00, trusting every writer
 launched             by           run              tests
-2026-11-09T08:00:00  engineer     hour-2           weak on trains_in_an_hour
+2026-11-08T09:00:00  engineer     hour-2           weak on trains_in_an_hour
 going: 1; ended well: 1; failed: 0; lost: 1
 
 $ dialectic context mild-1 --store heat-pump
@@ -615,10 +615,20 @@ it tests:
 
 $ dialectic context hour-1 --store heat-pump
 read at 2026-11-10T09:00:00, trusting every writer
-  The run: train --climate simulated --seeds 4 [Launched by engineer on 8 November, as hour-1]
+  The run: train --climate simulated --seeds 1,2 [Launched by engineer on 8 November, as hour-1]
   It was lost, and nobody saw it end: the machine has not answered since 11:40 [Written by watcher on 8 November]
 it tests:
   weak, in simulated [Nobody has read it yet. It should move the belief, up or down, by 0.04 on average.] [on trains_in_an_hour: A controller trains in under an hour of computing]
+
+# What was written of the test, in the order it happened. Each end names its run.
+$ dialectic context weak --store heat-pump
+read at 2026-11-10T09:00:00, trusting every writer
+  weak, in simulated [Nobody has read it yet. It should move the belief, up or down, by 0.04 on average.]
+on trains_in_an_hour: A controller trains in under an hour of computing
+  If the claim is true, it should hold 9 times in 10. If the reason is another (a lucky seed), 8 times in 10. [Written by engineer on 15 September]
+  The run: train --climate simulated --seeds 1,2 [Launched by engineer on 8 November, as hour-1]
+  The run: train --climate simulated --seeds 3,4 [Launched by engineer on 8 November, as hour-2]
+  hour-1 was lost, and nobody saw it end: the machine has not answered since 11:40 [Written by watcher on 8 November]
 
 # What surrounds a claim, for whoever takes it up: its way to the goal, what stands beside it, and the reasons recorded.
 $ dialectic context one_number --store heat-pump

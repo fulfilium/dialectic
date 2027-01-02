@@ -183,7 +183,8 @@ program that watches the machines then writes `lost`, under its own actor name, 
 answered since 11:40".
 
 On a page the two read differently: "It failed: out of memory" and "It was lost, and nobody saw it end: the machine has not
-answered since 11:40". A failure is something to understand. A loss is something to run again.
+answered since 11:40". Under a prediction that several runs test, the run's name stands in place of "It". A failure is
+something to understand. A loss is something to run again.
 
 The watcher can be wrong: the machine was cut off, comes back, and its run ends well. The order of the ends allows this. `well`
 is above `lost`, so the run writes its own end over the watcher's, and no other order of events gives another answer.
