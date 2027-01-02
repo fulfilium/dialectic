@@ -8,8 +8,8 @@ use dialectic::context::{Above, Context, Edge, Exhibit, Node, Stands, remarks};
 use dialectic::grade::grade;
 use dialectic::plan::{DISCOUNT, Ranked, plan};
 use dialectic::record::{
-    Bearing, Concern, Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Mark, Outcome, Parent,
-    Proposal, Reach, Remark, Rule, Run, Scope, Source, Status, Written,
+    Bearing, Concern, Correlation, Directness, End, Evidence, Forecast, Informativeness, Kind, Leaf, Mark, Measurement,
+    Outcome, Parent, Proposal, Reach, Remark, Rule, Run, Scope, Source, State, Status, Written,
 };
 use dialectic::scale::Likelihood;
 use prodrome_fpl::fpl::iso;
@@ -28,16 +28,20 @@ pub fn reading(read: &Weighed, untrusted: &[&str]) -> Value {
         "claims": tree.claims.keys().map(|name| claim(read, name)).collect::<Value>(),
         "serves": serves.collect::<Value>(),
         "proposals": tree.proposals.iter().map(|(name, of)| proposal(read, &ranked, name, of)).collect::<Value>(),
+        "runs": tree.runs.iter().map(|(name, of)| run(name, of)).collect::<Value>(),
     });
     with(header(read, untrusted), body)
 }
 
-/// `context --json`: a claim, a piece of evidence or a proposal, in the form that it has in `reading`, and what
+/// `context --json`: a claim, a piece of evidence, a proposal or a run, in the form that it has in `reading`, and what
 /// surrounds it.
 pub fn node(read: &Weighed, name: &str, node: &Node<'_>, untrusted: &[&str]) -> Value {
     let body = match node {
         Node::Claim(context) => surrounded(read, context),
         Node::Evidence(exhibit) => json!({"evidence": evidence(exhibit)}),
+        Node::Run(name, of, tests) => {
+            json!({"run": run(name, of), "tests": tests.iter().map(evidence).collect::<Value>()})
+        }
         Node::Proposal(of, _, claims) => json!({
             "proposal": proposal(read, &plan(read, DISCOUNT), name, of),
             "surroundings": claims.iter().map(|context| surrounded(read, context)).collect::<Value>(),
@@ -231,7 +235,38 @@ fn bearing(test: &Bearing) -> Value {
 }
 
 fn run(name: &str, run: &Run) -> Value {
-    json!({"name": name, "command": run.command, "written": written(&run.written)})
+    let state = match &run.state {
+        State::Going => json!({"state": "going"}),
+        State::Ended { end, written: by } => {
+            let (word, why) = match end {
+                End::Well => ("well", None),
+                End::Failed(why) => ("failed", Some(why.as_str())),
+                End::Lost(why) => ("lost", Some(why.as_str())),
+            };
+            json!({"state": word, "why": why, "ended": written(by)})
+        }
+    };
+    let common = json!({
+        "name": name,
+        "command": run.command,
+        "written": written(&run.written),
+        "tests": run.tests,
+        "measurements": run.measurements.iter().map(measurement).collect::<Value>(),
+    });
+    with(common, state)
+}
+
+fn measurement(measurement: &Measurement) -> Value {
+    let of = &measurement.of;
+    json!({
+        "object": measurement.object.to_hex(),
+        "name": of.quantity.as_str(),
+        "value": of.value.get(),
+        "unit": of.unit.as_str(),
+        "on": of.on.as_str(),
+        "written": written(&measurement.written),
+        "replaces": measurement.replaces.iter().map(self::measurement).collect::<Value>(),
+    })
 }
 
 fn remark(remark: &Remark) -> Value {

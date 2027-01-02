@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- A run ends, and numbers are measured on it. `dialectic end RUN well|failed|lost` writes its end, `dialectic measure RUN`
+  a number with its unit and what it was measured on, and `dialectic runs` lists the runs that nobody has ended.
+  `dialectic context RUN` prints a run with its measurements and the predictions it tested. The events are `Ended` and
+  `Measured`, and every store written before reads as it did, with each of its runs going until somebody writes its end.
+  - `dialectic json` has a list `runs`. A run there, and under a piece of evidence, says its state, its tests and its
+    measurements. The page and `dialectic context` say of a piece of evidence how its runs ended.
+  - `record::Run` has a `state` and `measurements`, `context::Node` has a case `Run`, and `Weighed` has `going`.
+  - A record of a run is checked only at the instants of its own run, so a record with an old date is quick to write in a store
+    of many runs.
+- `docs/findings-and-results.md` designs the measurements, and the views and findings that come after them.
 - The page is an application on a desktop of windows: the claims are a list, and a claim opens in a window beside it, as
   far as the screen has room. "Every claim" is the end of the first page.
 - `page/app` is the application as a crate, `dialectic-app`, which another program puts on its desktop beside its own.

@@ -1,5 +1,5 @@
 //! What a person needs to take a node of the store up: what it is for, what stands beside it, and the evidence beneath it
-//! (docs/design.typ, "A node's context"). `dialectic context NAME` and the page of a claim print this value, and so does
+//! (docs/design.typ, "A node's context"). Of a run it is the tests it was launched for. `dialectic context NAME` and the page of a claim print this value, and so does
 //! the page of one piece of evidence.
 
 use std::collections::BTreeSet;
@@ -18,6 +18,8 @@ pub enum Node<'a> {
     Evidence(Exhibit<'a>),
     /// A proposal, with the claims it would test or lift.
     Proposal(&'a Proposal, &'a [Remark], Vec<Context<'a>>),
+    /// A run, by name, with the predictions it tests.
+    Run(&'a str, &'a Run, Vec<Exhibit<'a>>),
 }
 
 /// A claim with its surroundings.
@@ -103,7 +105,7 @@ pub enum Stands<'a> {
 }
 
 impl<'a> Node<'a> {
-    /// The node called `name`, if the store holds a claim, a piece of evidence or a proposal of that name.
+    /// The node called `name`, if the store holds a claim, a piece of evidence, a proposal or a run of that name.
     pub fn of(read: &'a Weighed, name: &str) -> Option<Node<'a>> {
         if let Some(context) = Context::of(read, name) {
             return Some(Node::Claim(context));
@@ -117,6 +119,10 @@ impl<'a> Node<'a> {
                 .collect();
             let contexts = claims.into_iter().filter_map(|claim| Context::of(read, claim)).collect();
             return Some(Node::Proposal(proposal, remarks(read, name), contexts));
+        }
+        if let Some((name, run)) = read.tree.runs.get_key_value(name) {
+            let tests = run.tests.iter().filter_map(|test| Exhibit::of(read, test)).collect();
+            return Some(Node::Run(name, run, tests));
         }
         Exhibit::of(read, name).map(Node::Evidence)
     }

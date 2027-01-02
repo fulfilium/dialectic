@@ -18,7 +18,8 @@ use prodrome_declared::Declared;
 use prodrome_fpl::fpl::Instant;
 use prodrome_store::store::{EventStore, Overlay, Replica};
 
-use crate::reading::{Error, tree};
+use crate::reading::{ENDED, Error, MEASURED, stands, tree};
+use crate::record::{Measure, Said};
 use crate::schema::{declaration, form};
 
 /// The history a store holds: its objects, as a DAG.
@@ -63,9 +64,16 @@ pub fn init(dir: &Path) -> Result<Hash, Error> {
     Ok(genesis)
 }
 
-/// Every instant at which a record of `dag` is dated.
-fn instants(dag: &Dag<Declared>) -> BTreeSet<Instant> {
-    dag.held().filter_map(|(_, object)| object.event()).map(|event| instant_of(event.at())).collect()
+/// The instants from that of `written` on at which a record of `dag` is dated that a check of `written` must read.
+///
+/// A record of a run is checked against the other records of its run and against objects that no instant hides, and no other
+/// record is checked against it. So only the instants of its own run can refuse it, where a store of many runs has
+/// thousands of others.
+fn instants(dag: &Dag<Declared>, written: &Declared) -> BTreeSet<Instant> {
+    let of_run = matches!(written.constructor(), "Launched" | ENDED | MEASURED);
+    let events = dag.held().filter_map(|(_, object)| object.event());
+    let read = events.filter(|event| !of_run || event.key() == written.key()).map(|event| instant_of(event.at()));
+    read.filter(|t| *t >= instant_of(written.at())).collect()
 }
 
 /// Appends `event` to `store` when every reading from its instant on still builds, and answers its object's name.
@@ -78,11 +86,10 @@ fn instants(dag: &Dag<Declared>) -> BTreeSet<Instant> {
 /// The store's refusals (a phase that would go back, an actor name that is not one), and the reading's.
 pub fn write(store: &Store, event: Declared) -> Result<Hash, Error> {
     let before = store.dag().map_err(error)?;
-    let at = instant_of(event.at());
     let overlay = Overlay::new(store);
-    let name = overlay.append(event).map_err(error)?;
+    let name = overlay.append(event.clone()).map_err(error)?;
     let after = overlay.held().map_err(error)?.dag;
-    for t in instants(&after).into_iter().filter(|t| *t >= at) {
+    for t in instants(&after, &event) {
         let Err(refusal) = tree(&after, Some(t), &Everything) else { continue };
         if tree(&before, Some(t), &Everything).err().as_ref() != Some(&refusal) {
             return Err(refusal);
@@ -104,9 +111,21 @@ pub fn registration(dag: &Dag<Declared>, name: &str) -> Option<Hash> {
     })
 }
 
+/// The objects of the measurements of `run` named `quantity` that stand, for one that replaces them. Where the quantity
+/// stands on several things, they are those on `on`.
+pub fn standing(dag: &Dag<Declared>, run: &str, quantity: &str, on: &str) -> Result<Vec<Hash>, Error> {
+    let changes = dag.held().filter_map(|(hash, object)| Some((*hash, object.event()?)));
+    let of_run = changes.filter(|(_, event)| event.key().as_ref() == run && event.constructor() == MEASURED);
+    let named: Vec<(Hash, Measure)> =
+        stands(run, of_run.collect(), dag)?.into_iter().filter(|(_, of)| of.quantity.as_str() == quantity).collect();
+    let things: BTreeSet<&Said> = named.iter().map(|(_, of)| &of.on).collect();
+    let several = things.len() > 1;
+    Ok(named.iter().filter(|(_, of)| !several || of.on.as_str() == on).map(|(hash, _)| *hash).collect())
+}
+
 /// A reader's trust: the actors whose readings of results it takes as claims.
 ///
-/// An untrusted actor's outcome, recall, reading, paper, lineage, pool, tuned, indirect, uninformative or most mark claims: it is kept and
+/// An untrusted actor's end of a run, measurement, outcome, recall, reading, paper, lineage, pool, tuned, indirect, uninformative or most mark claims: it is kept and
 /// shown, and it moves no belief in the confirmed reading. A lineage joins groups, a pool joins cells, a tuned mark
 /// discounts a prediction, an indirect mark takes a cell out of the claim's tested pools and an uninformative mark takes a
 /// prediction's ratio to 1, a most mark changes how a claim's pools are counted, and each can move a belief toward a conclusion, so each is read as a result is. What an actor states before a result (a
@@ -145,6 +164,8 @@ impl Policy<Declared> for Trust {
                 | "Uninformative"
                 | "Most"
                 | "Voided"
+                | "Ended"
+                | "Measured"
         );
         if result && self.untrusted.contains(event.actor()) { Standing::Claims } else { Standing::Binds }
     }

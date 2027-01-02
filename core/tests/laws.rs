@@ -10,8 +10,8 @@ use dialectic::bounds::{Interval, frechet, point};
 use dialectic::grade::grade;
 use dialectic::picture;
 use dialectic::record::{
-    Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Outcome, Prediction, Prior, Reach, Rule,
-    Scope, Source, Tree, Tuning, Written,
+    Correlation, Directness, End, Evidence, Forecast, Informativeness, Kind, Leaf, Measure, Measurement, Outcome,
+    Prediction, Prior, Reach, Rule, Said, Scope, Source, State, Tree, Tuning, Written,
 };
 use dialectic::rows::{Of, by_claim};
 use dialectic::scale::{LABELS, Likelihood, Step};
@@ -20,9 +20,10 @@ use dialectic::score::scored;
 use dialectic::store::{self, Trust};
 use dialectic::worth::{goal, price, value};
 use dialectic::{Error, Weighed, plan, reading};
-use prodrome_data::event::{Actor, canonical_envelope};
-use prodrome_declared::{Declaration, Form};
+use prodrome_data::event::{Actor, Hash, canonical_envelope};
+use prodrome_declared::{Declaration, Declared, Form, Real};
 use prodrome_fpl::fpl::{Instant, mk_ref, parse_iso};
+use prodrome_store::store::{Overlay, Replica, Sender, sync};
 
 mod generated;
 
@@ -1247,6 +1248,165 @@ fn a_withdrawn_prediction_moves_nothing_and_a_read_one_is_not_withdrawn() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A launch of runs that test nothing, so that it needs no prediction.
+fn launched() -> Record {
+    Record::Run { group: "runs".into(), tests: vec![], command: "heat --house 3".into() }
+}
+
+fn said(words: &str) -> Said {
+    Said::new(words).expect("words")
+}
+
+fn energy(value: f64, on: &str, replaces: Vec<Hash>) -> Record {
+    let value = Real::new(value).expect("a finite number");
+    Record::Measurement { of: Measure { quantity: said("energy"), value, unit: said("kWh"), on: said(on) }, replaces }
+}
+
+/// A copy of `store` in which `records` of the run `r` are written, each without the checks of `store::write`.
+fn copy<'a>(store: &'a store::Store, records: &[Record]) -> Overlay<Declared, &'a store::Store> {
+    let copy = Overlay::new(store);
+    for record in records {
+        let when = parse_iso("2026-09-02T09:00:00").expect("an instant");
+        copy.append(event("r", when, "lead", record).expect("an event")).expect("a record");
+    }
+    copy
+}
+
+/// The tree of the copies of `store` joined in their order.
+fn joined(store: &store::Store, copies: &[Overlay<Declared, &store::Store>]) -> Result<Tree, Error> {
+    let all = Overlay::new(store);
+    for copy in copies {
+        sync(copy, &all, Sender::Keeper).expect("the copies join");
+    }
+    read(&all.held().expect("the join").dag, None)
+}
+
+fn ended(tree: &Tree) -> Option<&End> {
+    match &tree.runs["r"].state {
+        State::Going => None,
+        State::Ended { end, .. } => Some(end),
+    }
+}
+
+/// The measurements of the run `r` that stand, without the names of their objects, which hold what each was written over.
+fn measured(tree: &Tree) -> Vec<(String, String, f64)> {
+    let said = |m: &Measurement| (m.of.quantity.as_str().to_owned(), m.of.on.as_str().to_owned(), m.of.value.get());
+    tree.runs["r"].measurements.iter().map(said).collect()
+}
+
+/// A run is going until its end is written. Ends written apart, in any order, read as the one that says most was seen, so a
+/// run is never two things, and in one store an end never goes back to one that says less.
+#[test]
+fn a_run_is_going_or_ended_in_one_way() {
+    let ends = [End::Lost(said("the machine is gone")), End::Well, End::Failed(said("the log was cut"))];
+    let (dir, s) = scratch("ends");
+    append(&s, "r", "2026-09-01T09:00:00", "lead", &launched()).expect("a launch");
+    assert_eq!(ended(&joined(&s, &[]).expect("a tree")), None);
+    for order in permutations(&[0, 1, 2]) {
+        for some in 1..=3 {
+            let apart: Vec<_> = order[..some].iter().map(|k| copy(&s, &[Record::End(ends[*k].clone())])).collect();
+            let most = order[..some].iter().max().expect("an end");
+            assert_eq!(ended(&joined(&s, &apart).expect("a tree")), Some(&ends[*most]), "{:?}", &order[..some]);
+        }
+    }
+
+    for (k, end) in ends.iter().enumerate() {
+        let day = format!("2026-09-0{}T09:00:00", k + 2);
+        append(&s, "r", &day, "watcher", &Record::End(end.clone())).expect("it says more");
+        for less in &ends[..k] {
+            let back = append(&s, "r", "2026-09-06T09:00:00", "lead", &Record::End(less.clone()));
+            assert!(back.is_err(), "{end:?} went back to {less:?}");
+        }
+    }
+    let dag = s.dag().expect("the history");
+    for (when, end) in [
+        ("2026-09-01T12:00:00", None),
+        ("2026-09-02T12:00:00", Some(&ends[0])),
+        ("2026-09-03T12:00:00", Some(&ends[1])),
+    ] {
+        assert_eq!(ended(&read(&dag, Some(when)).expect("a tree")), end, "{when}");
+    }
+    let distrust = Trust::except([Actor::new("watcher".to_owned()).expect("an actor")]);
+    assert_eq!(ended(&reading::tree(&dag, None, &distrust).expect("a tree")), None, "an end is a result");
+
+    for (case, run, when) in
+        [("no launch", "none", "2026-09-07T09:00:00"), ("before its launch", "r", "2026-08-01T09:00:00")]
+    {
+        let end = Record::End(End::Failed(said("out of memory")));
+        assert!(append(&s, run, when, "lead", &end).is_err(), "an end with {case}");
+        assert!(append(&s, run, when, "lead", &energy(1.0, "house 3", vec![])).is_err(), "a measurement with {case}");
+    }
+    assert!(Said::new(" \n").is_none(), "a blank reason says nothing");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A measurement never changes: a corrected one is another object that names what it replaces, and an earlier instant reads
+/// the number as it stood. One quantity has one number on one thing, so a second number that replaces nothing is refused,
+/// and two corrections written apart are a conflict until one that has seen both.
+#[test]
+fn a_measurement_never_changes_and_a_correction_names_what_it_replaces() {
+    let (dir, s) = scratch("measured");
+    for run in ["r", "other"] {
+        append(&s, run, "2026-09-01T09:00:00", "lead", &launched()).expect("a launch");
+    }
+    let stands = |on: &str| store::standing(&s.dag().expect("the history"), "r", "energy", on).expect("they read");
+    append(&s, "r", "2026-09-02T08:00:00", "lead", &energy(312.5, "house 3", vec![])).expect("a measurement");
+    let first = stands("a house that is the only one, so that it need not be named");
+    assert_eq!(first.len(), 1);
+    append(&s, "r", "2026-09-02T08:00:00", "lead", &energy(290.0, "house 4", vec![])).expect("another house");
+    assert_eq!((stands("house 3"), stands("house 5").len()), (first.clone(), 0));
+    for (case, run, replaces) in [("replaces nothing", "r", vec![]), ("replaces another run's", "other", first.clone())]
+    {
+        let second = append(&s, run, "2026-09-03T09:00:00", "lead", &energy(310.0, "house 3", replaces));
+        assert!(second.is_err(), "a number that {case}");
+    }
+
+    let apart = [310.0, 311.0].map(|value| copy(&s, &[energy(value, "house 3", first.clone())]));
+    assert!(joined(&s, &apart).is_err(), "two corrections that did not see each other");
+    for copy in &apart {
+        copy.flush().expect("the store takes what a copy holds");
+    }
+    let both = stands("house 3");
+    assert_eq!(both.len(), 2);
+    append(&s, "r", "2026-09-04T09:00:00", "lead", &energy(309.0, "house 3", both)).expect("one that has seen both");
+
+    let dag = s.dag().expect("the history");
+    let house_3 = |when: Option<&str>| measured(&read(&dag, when).expect("a tree"))[0].2;
+    assert_eq!((house_3(Some("2026-09-02T08:30:00")), house_3(None)), (312.5, 309.0));
+    let now = read(&dag, None).expect("a tree");
+    let replaced = &now.runs["r"].measurements[0].replaces;
+    assert_eq!(replaced.len(), 2, "both corrections are kept");
+    assert!(
+        replaced.iter().all(|m| m.replaces.len() == 1 && m.replaces[0].object == first[0]),
+        "and what they replaced"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// What is said of a run reads the same in whatever order it was written, and it moves no belief.
+#[test]
+fn the_order_of_what_is_said_of_a_run_changes_nothing() {
+    let (dir, s) = scratch("order");
+    append(&s, "warm", "2026-09-01T09:00:00", "lead", &claim()).expect("a claim");
+    append(&s, "a", "2026-09-01T09:00:00", "lead", &observed("mild", "runs", "5")).expect("a reading");
+    append(&s, "r", "2026-09-01T09:00:00", "lead", &launched()).expect("a launch");
+    let before = read(&s.dag().expect("the history"), None).expect("a tree");
+    let records = [
+        energy(312.5, "house 3", vec![]),
+        Record::End(End::Well),
+        energy(290.0, "house 4", vec![]),
+        energy(0.0, "the attic", vec![]),
+    ];
+    for order in permutations(&records) {
+        let tree = joined(&s, &[copy(&s, &order)]).expect("a tree");
+        let all = [("house 3", 312.5), ("house 4", 290.0), ("the attic", 0.0)];
+        assert_eq!(measured(&tree), all.map(|(on, value)| ("energy".to_owned(), on.to_owned(), value)));
+        assert_eq!(ended(&tree), Some(&End::Well));
+        assert_eq!(leaf_belief(&tree), leaf_belief(&before));
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The schema a store is opened at is pinned by its name, the SHA-256 of its text, and every event and register of the
 /// first schema stores were written at is in it unchanged. Changing an event's fields would leave every store already
 /// written unreadable, so a change of schema is new events in a new text that keeps every old event unchanged
@@ -1270,7 +1430,7 @@ fn the_schema_keeps_every_event_stores_were_written_at() {
     }
     let name = dialectic::schema::declaration().name().to_hex();
     assert_eq!(
-        name, "e42f7d11f7c5373fd05a49d01f2d7cbb1c63dc8e7de11aeff1f3f1dc91aac081",
+        name, "1a2721f8eb8c7669ac548e4f09f05dc91ab0d2ec587acca84c95ec5278422a93",
         "the schema's text changed; the old events must still be in it"
     );
 }

@@ -13,7 +13,7 @@ use prodrome_dag::dag::Dag;
 use prodrome_dag::fold::{Product, read};
 use prodrome_dag::policy::Policy;
 use prodrome_dag::registers::fold;
-use prodrome_data::event::Envelope;
+use prodrome_data::event::{Envelope, Hash};
 use prodrome_data::instant::instant_of;
 use prodrome_data::schema::Schema;
 use prodrome_data::stamp::Stamp;
@@ -23,12 +23,13 @@ use prodrome_term::term::{Term, TermF};
 
 use crate::bounds::{Interval, composed};
 use crate::record::{
-    Bearing, Claim, Concern, Correlation, Directness, Evidence, Forecast, Informativeness, Kind, Leaf, Lineage, Mark,
-    Outcome, Parent, Pool, Prediction, Prior, Proposal, Reach, Remark, Rule, Run, Scope, Serve, Source, Status, Tree,
-    Tuning, Written, pool_of,
+    Bearing, Claim, Concern, Correlation, Directness, End, Evidence, Forecast, Informativeness, Kind, Leaf, Lineage,
+    Mark, Measure, Measurement, Outcome, Parent, Pool, Prediction, Prior, Proposal, Reach, Remark, Rule, Run, Said,
+    Scope, Serve, Source, State, Status, Tree, Tuning, Written, pool_of,
 };
 use crate::scale::Step;
 use crate::schema::{ADOPT, declaration};
+use crate::words::amount;
 
 /// Why a reading does not build, or a record was refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -163,9 +164,10 @@ impl<'a> Entity<'a> {
         Ok(if self.marked_once(INDIRECT, "indirect")? { Directness::Indirect } else { Directness::Direct })
     }
 
-    /// Its first record.
+    /// The first record that states it: no mark, and nothing that is said of a run once it is launched.
     fn first(&self) -> Written {
-        let own = self.admitted.iter().filter(|s| mark(s.event.constructor()).is_none()).map(|s| written(&s.event));
+        let later = |constructor: &str| mark(constructor).is_some() || matches!(constructor, ENDED | MEASURED);
+        let own = self.admitted.iter().filter(|s| !later(s.event.constructor())).map(|s| written(&s.event));
         own.min_by(|a, b| (a.at, &a.by).cmp(&(b.at, &b.by))).expect("a name with marks alone was refused")
     }
 
@@ -220,6 +222,12 @@ const UNINFORMATIVE: &str = "Uninformative";
 /// The event that marks a claim tested directly as said of most of its scope. It names a claim.
 const MOST: &str = "Most";
 
+/// The event that ends a run.
+pub(crate) const ENDED: &str = "Ended";
+
+/// The event that gives a number measured on a run.
+pub(crate) const MEASURED: &str = "Measured";
+
 /// What one entity contributes to a tree.
 enum Built {
     Claim(Claim, BTreeSet<String>, f64),
@@ -256,7 +264,7 @@ fn entry(constructor: &str) -> Entry {
         "Predicted" | "Recalled" | "Settled" | "Counted" | "Tuned" | "Voided" => Entry::Prediction,
         "Observed" => Entry::Reading,
         "Cited" => Entry::Paper,
-        "Launched" => Entry::Run,
+        "Launched" | ENDED | MEASURED => Entry::Run,
         "Chained" => Entry::Lineage,
         "Pooled" => Entry::Pool,
         "Aimed" => Entry::Goal,
@@ -311,7 +319,9 @@ fn join(declared: Vec<(String, BTreeSet<String>)>) -> Vec<(BTreeSet<String>, BTr
 /// An entity written as two kinds; a claim name that is not a Prodrome todo id; a prior, a probability or a delivery
 /// out of range; a leaf with no cells; a prediction registered twice, whose phase its event may not write, or marked tuned, indirect or withdrawn with no registration read, or withdrawn with an outcome; a record marked indirect twice, or marked indirect and not a prediction, a reading or a paper; a prediction marked uninformative twice, or a record marked uninformative that is not a prediction; a claim marked twice as said of most of its scope, or that mark on a record that is not a claim tested directly; an
 /// outcome over runs without stated probabilities; evidence on a claim that is not a leaf, or a rival the claim does
-/// not name; a run that names an object which is not a registration in its group; parts that name an unknown claim or
+/// not name; a run that names an object which is not a registration in its group; an end or a measurement of a run whose launch is
+/// not read, an end without the reason it needs, a measurement that replaces what is not a measurement of its run, or one
+/// quantity that stands twice on one thing; parts that name an unknown claim or
 /// loop; a lineage with no groups; a pool with no cells; two goals; a goal that names an unknown claim, one that delivers nothing, or one
 /// whose belief is only an interval; a register in conflict.
 pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Declared>) -> Result<Tree, Error> {
@@ -536,6 +546,9 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
             }
         }
         Entry::Run => {
+            if !entity.admitted.iter().any(|s| s.event.constructor() == "Launched") {
+                return fail(format!("{name}: it has an end or a measurement, but no launch of it is read here"));
+            }
             let group = entity.text("group")?;
             let Datum::List(tests) = entity.one("tests")?.0 else {
                 return fail(format!("{name}: its tests are not a list"));
@@ -558,7 +571,13 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
                     return fail(format!("{name}: it runs the group {group}, and tests a prediction of another group"));
                 }
             }
-            Built::Run(Run { tests: tested_by_it, command: entity.text("command")?, written: entity.first() })
+            Built::Run(Run {
+                tests: tested_by_it,
+                command: entity.text("command")?,
+                written: entity.first(),
+                state: state(entity)?,
+                measurements: measurements(entity, dag)?,
+            })
         }
         Entry::Lineage => {
             let groups = entity.set("groups");
@@ -592,6 +611,108 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
             Built::Goal(parse_term(&text).map_err(|e| Error(format!("{name}: its term does not parse: {}", e.0)))?)
         }
     })
+}
+
+/// Whether a run has ended, and how. The ends are a chain, so the greatest one written is the only one that its register
+/// reads; where several writers wrote it apart, the first of them is the one who says it.
+fn state(entity: &Entity<'_>) -> Result<State, Error> {
+    let name = entity.name;
+    let first = entity.reading("end").into_iter().min_by_key(|s| (instant_of(s.event.at()), s.event.actor().as_str()));
+    let Some(stamp) = first else { return Ok(State::Going) };
+    let [.., Datum::Alternative(word), Datum::Text(reason)] = stamp.event.data() else {
+        unreachable!("the schema ends {ENDED} with its end and its reason")
+    };
+    let end = match (word.as_str(), Said::new(reason.as_str())) {
+        ("well", None) => End::Well,
+        ("well", Some(_)) => return fail(format!("{name}: it ended well, which takes no reason")),
+        ("failed", Some(why)) => End::Failed(why),
+        ("lost", Some(why)) => End::Lost(why),
+        (word, _) => return fail(format!("{name}: it ended as {word}, which needs its reason")),
+    };
+    Ok(State::Ended { end, written: written(&stamp.event) })
+}
+
+/// What a `Measured` event says: the measurement, and the objects it replaces.
+fn measured(event: &Declared) -> Result<(Measure, Vec<Hash>), Error> {
+    let [.., Datum::Text(quantity), Datum::Real(value), Datum::Text(unit), Datum::Text(on), Datum::List(replaces)] =
+        event.data()
+    else {
+        unreachable!("the schema ends {MEASURED} with these fields")
+    };
+    let said = |field: &str, words: &str| {
+        Said::new(words).ok_or_else(|| Error(format!("{}: a measurement says its {field}", event.key().as_ref())))
+    };
+    let replaces = replaces.iter().filter_map(|d| match d {
+        Datum::Reference(hash) => Some(*hash),
+        _ => None,
+    });
+    let of = Measure {
+        quantity: said("quantity", quantity)?,
+        value: *value,
+        unit: said("unit", unit)?,
+        on: said("thing measured on", on)?,
+    };
+    Ok((of, replaces.collect()))
+}
+
+/// The measurements among `events`, all of the run `run`, that no other among them replaces. Twins, one event written over
+/// two histories, are one measurement: it stands once, and what replaces one of them replaces both.
+pub(crate) fn stands<'a>(
+    run: &str,
+    events: Vec<(Hash, &'a Declared)>,
+    dag: &'a Dag<Declared>,
+) -> Result<Vec<(Hash, Measure)>, Error> {
+    let mut replaced: Vec<&Declared> = Vec::new();
+    for (_, event) in &events {
+        for hash in measured(event)?.1 {
+            match dag.get(&hash).and_then(Envelope::event) {
+                Some(old) if old.constructor() == MEASURED && old.key().as_ref() == run => replaced.push(old),
+                _ => return fail(format!("{run}: a measurement replaces {}, which is not one of it", hash.to_hex())),
+            }
+        }
+    }
+    let mut standing: Vec<(Hash, &Declared)> = Vec::new();
+    for (hash, event) in events {
+        if !replaced.contains(&event) && !standing.iter().any(|(_, other)| *other == event) {
+            standing.push((hash, event));
+        }
+    }
+    standing.into_iter().map(|(hash, event)| Ok((hash, measured(event)?.0))).collect()
+}
+
+/// The measurements of a run that stand, each with what it replaced. One quantity stands once on one thing.
+fn measurements(entity: &Entity<'_>, dag: &Dag<Declared>) -> Result<Vec<Measurement>, Error> {
+    let admitted = |hash: &Hash| entity.admitted.iter().find(|s| s.name == *hash);
+    fn whole<'a>(
+        hash: Hash,
+        admitted: &dyn Fn(&Hash) -> Option<&'a &'a Stamp<Declared>>,
+    ) -> Option<Result<Measurement, Error>> {
+        let event = &admitted(&hash)?.event;
+        Some(measured(event).and_then(|(of, replaces)| {
+            let replaces = replaces.into_iter().filter_map(|old| whole(old, admitted)).collect::<Result<_, _>>()?;
+            Ok(Measurement { of, object: hash, written: written(event), replaces })
+        }))
+    }
+    let events = entity.admitted.iter().filter(|s| s.event.constructor() == MEASURED).map(|s| (s.name, &*s.event));
+    let mut standing: Vec<Measurement> = stands(entity.name, events.collect(), dag)?
+        .into_iter()
+        .filter_map(|(hash, _)| whole(hash, &admitted))
+        .collect::<Result<_, _>>()?;
+    fn key(m: &Measurement) -> (&Said, &Said) {
+        (&m.of.quantity, &m.of.on)
+    }
+    standing.sort_by(|a, b| (key(a), a.written.at, a.object).cmp(&(key(b), b.written.at, b.object)));
+    match standing.windows(2).find(|pair| key(&pair[0]) == key(&pair[1])) {
+        Some([a, b]) => fail(format!(
+            "{}: {} on {} is measured as {} and as {}; a measurement that replaces what stands settles it",
+            entity.name,
+            a.of.quantity.as_str(),
+            a.of.on.as_str(),
+            amount(&a.of),
+            amount(&b.of),
+        )),
+        _ => Ok(standing),
+    }
 }
 
 /// The items of a register that holds a list of texts.

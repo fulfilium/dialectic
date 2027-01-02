@@ -8,8 +8,8 @@ use crate::belief::{Effect, Moved, Ratio, ratio, unmarked};
 use crate::bounds::Interval;
 use crate::context::{Above, Context, Edge, Exhibit, Stands};
 use crate::record::{
-    Claim, Concern, Evidence, Forecast, Mark, Outcome, Prediction, Prior, Proposal, Remark, Rule, Scope, Source,
-    Status, Written,
+    Claim, Concern, End, Evidence, Forecast, Mark, Measure, Measurement, Outcome, Prediction, Prior, Proposal, Remark,
+    Rule, Run, Scope, Source, State, Status, Written,
 };
 use crate::rows::Of;
 use crate::scale::{Likelihood, Step};
@@ -205,13 +205,61 @@ pub fn open(exhibit: &Exhibit<'_>, seen: Instant) -> (String, String) {
         Stands::Read(_) | Stands::Aside => None,
     };
     let marks = exhibit.remarks.iter().map(|remark| format!("{}.", marked(remark.mark)));
-    let taken = exhibit.runs.iter().map(|(name, run)| format!("{}.", launched(name, &run.written, seen)));
+    let taken = exhibit.runs.iter().map(|(name, run)| {
+        let ended = ended(run, seen).map_or(String::new(), |(said, by)| format!(" {said}. {by}."));
+        format!("{}.{ended}", launched(name, &run.written, seen))
+    });
     let all: Vec<String> = said.into_iter().chain(should).chain(marks).chain(taken).collect();
     (named(exhibit.evidence), all.join(" "))
 }
 
 fn launched(name: &str, record: &Written, seen: Instant) -> String {
     format!("Launched by {} on {}, as {name}", record.by, day(record.at, seen))
+}
+
+/// How a run ended and who wrote so, or none while it is going.
+pub fn ended(run: &Run, seen: Instant) -> Option<(String, String)> {
+    match &run.state {
+        State::Going => None,
+        State::Ended { end, written: by } => {
+            let said = match end {
+                End::Well => "It ended well".to_owned(),
+                End::Failed(why) => format!("It failed: {}", why.as_str()),
+                End::Lost(why) => format!("It was lost, and nobody saw it end: {}", why.as_str()),
+            };
+            Some((said, written(by, seen)))
+        }
+    }
+}
+
+/// What the store says of a run itself, in the order it happened. A run that nobody ended is said to be going, because the
+/// store knows no more.
+pub fn run(name: &str, run: &Run, seen: Instant) -> Vec<(String, String)> {
+    let end = ended(run, seen).unwrap_or_else(|| ("It is going".to_owned(), "Nobody has written its end".to_owned()));
+    vec![(format!("The run: {}", run.command), launched(name, &run.written, seen)), end]
+}
+
+/// A number with its unit, which is not said where it is 1: "312.5 kWh".
+pub fn amount(of: &Measure) -> String {
+    match of.unit.as_str() {
+        "1" => of.value.get().to_string(),
+        unit => format!("{} {unit}", of.value.get()),
+    }
+}
+
+/// A measurement: what came out and on what, and who wrote it, with every number that it stands in place of.
+pub fn measurement(measurement: &Measurement, seen: Instant) -> (String, String) {
+    fn said(of: &Measure) -> String {
+        sentence(&format!("{}: {}, on {}", of.quantity.as_str(), amount(of), of.on.as_str()))
+    }
+    fn replaced(by: &Measurement, seen: Instant) -> String {
+        let old = by.replaces.iter().map(|old| {
+            let Written { by, at } = &old.written;
+            format!(". It replaces what {by} wrote on {}: \"{}\"{}", day(*at, seen), said(&old.of), replaced(old, seen))
+        });
+        old.collect()
+    }
+    (said(&measurement.of), written(&measurement.written, seen) + &replaced(measurement, seen))
 }
 
 /// What a prediction said before it was read, or none for evidence that nobody predicted.
@@ -295,6 +343,10 @@ pub fn told(exhibit: &Exhibit<'_>, seen: Instant) -> Vec<(String, String)> {
             rows.extend(predicted(evidence).map(|said| (first, (said, written(&evidence.written, seen)))));
             rows.extend(exhibit.runs.iter().map(|(name, run)| {
                 (run.written.at, (format!("The run: {}", run.command), launched(name, &run.written, seen)))
+            }));
+            rows.extend(exhibit.runs.iter().filter_map(|(_, run)| match &run.state {
+                State::Going => None,
+                State::Ended { written, .. } => Some((written.at, ended(run, seen)?)),
             }));
             rows.extend(prediction.read.iter().map(|(record, outcome)| {
                 let one = Evidence {

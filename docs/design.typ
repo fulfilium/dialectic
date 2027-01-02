@@ -68,8 +68,8 @@ specification) and quality (comfort and energy).
 
 Every kind is kept in a Prodrome store from the first record, and each record is written by one command. The section
 "Records in a store" describes how. Today the store holds the question's goal, claims, predictions, readings, papers, lineages, pools, goal edges, proposals and
-runs (a run with its group, the predictions it tests and its command); experiments, commits, machines and outputs are
-not records yet. Content is Typst, and because the team and its agents write it, a document may use Typst's HTML
+runs (a run with its group, the predictions it tests, its command, its end and what was measured on it); experiments,
+commits, machines and outputs are not records yet. `docs/findings-and-results.md` designs the last of these. Content is Typst, and because the team and its agents write it, a document may use Typst's HTML
 export: a run's video beside the number it backs, or an interactive plot.
 
 = Belief and confidence: the practice this adapts
@@ -657,6 +657,10 @@ at an earlier text reads with the same answers. Each record is one event, writte
   [`observe`], [`Observed`], [A result read without a registered line, with a coarse ratio.],
   [`paper`], [`Cited`], [A paper's ratio in its own scope, and how far that scope is from the claim's.],
   [`run`], [`Launched`], [A launch: its group, the registrations it tests, and its command.],
+  [`end`], [`Ended`], [The end of a run: it ended well, it failed, or it was lost and nobody saw it end. The last two say
+    why.],
+  [`measure`], [`Measured`], [A number measured on a run, with its unit and what it was measured on, and the objects of the
+    measurements that it replaces.],
   [`goal`], [`Aimed`], [The goal, a Prodrome term over the claims.],
   [`lineage`], [`Chained`], [Groups of runs that are one lineage. Writing it again under the name adds groups.],
   [`pool`], [`Pooled`], [Cells that are one pool. Writing it again under the name adds cells.],
@@ -688,14 +692,22 @@ grow (`Inclusion`), and so are a lineage's groups and a pool's cells. Every othe
 are a conflict until a write that has seen both. A forecast is scored from the evidence read before its registration,
 as the history dates them, and not from the order of lines in a file.
 
+*The end of a run and its measurements.* A run is going until somebody writes its end. The ends are a chain by how much each
+says was seen: `lost` below `well` below `failed`. So two ends written apart read as the greater one, where two outcomes
+written apart are a conflict. A measurement writes no register, because nothing overwrites it. A corrected one names the
+objects that it replaces, and the reading takes the measurements that no other replaces. Neither record moves a belief: a
+number becomes evidence only when somebody reads it, as the outcome of a prediction or as a reading.
+`docs/findings-and-results.md` gives the reasons, and how many runs a store can hold.
+
 *Checks where a record is written.* One function builds a tree from a reading, and it checks names, ranges, kinds,
 references, loops and the goal. A command writes a record only when every reading of the store, from the record's
-instant on, still builds. So a store that commands wrote never holds a record that a reading refuses. Joined copies of
+instant on, still builds. A record of a run is checked only at the instants of its own run, because nothing else can refuse
+it. So a store that commands wrote never holds a record that a reading refuses. Joined copies of
 a store, or another program, can still bring one; the reading then names the first record that fails.
 
 *Readings at an instant, under a policy.* `show`, `tests` and `score` read the store at `--at` (every write, by
 default), so "what did we believe before the study" is a reading, not a search through old versions. A reader may name
-actors it does not trust (`--untrusted`). Their outcomes, recalls, readings, papers, lineages, pools, tuned marks, indirect marks, uninformative marks, most marks and withdrawals are then claims: kept and shown,
+actors it does not trust (`--untrusted`). Their outcomes, recalls, readings, papers, lineages, pools, tuned marks, indirect marks, uninformative marks, most marks, withdrawals, ends of runs and measurements are then claims: kept and shown,
 but moving no belief. What they state before a result (a claim, a registration, a run, the goal) binds, because the
 result can be checked against it and its forecast is scored. Where the reading that trusts every writer differs, both are printed.
 
@@ -749,7 +761,7 @@ changes its fields leaves the stores written at it unreadable (rule 4 of AGENTS.
 
 - *A real number.* `Predicted(…, held_if_claim=0.8, …)` needs a field of a real type. Dialectic stores priors,
   probabilities and deliveries as integers in thousandths (`held_if_claim=800`) and checks their ranges in the reading.
-  Prodrome 0.11.0 has `Real()`.
+  Prodrome 0.11.0 has `Real()`, and the value of a measurement is one.
 - *A term.* `Aimed(…, term=Least(terms=(Ref(todo='saves_energy'), …)))` needs a field whose type is a Prodrome term.
   Dialectic stores the term's printed text, and the reading parses it and checks its references. Prodrome's main branch
   has `Term()`, and no release yet.
@@ -757,7 +769,7 @@ changes its fields leaves the stores written at it unreadable (rule 4 of AGENTS.
   writes to its own entity. So `Launched(…, tests=('<the object of A's registration>', …))` names the objects in a
   list of references. Their hashes prove that the run was written after them, but `verify` does not read the list, and
   only the reading refuses a reference to an object that is not a registration of the run's group. Prodrome 0.11.0 has
-  `Reference(to='Predicted')`, which an append checks.
+  `Reference(to='Predicted')`, which an append checks, and a measurement names so what it replaces.
 - *A count that only climbs.* `Register(name='runs_held', order=Total(), inflationary=True, …)` is refused, because an
   inflationary register needs a bottom and the integers have none. A count of runs takes the last write instead.
   Prodrome 0.11.0 has `Total(least=0)`, under which a count can be inflationary.
