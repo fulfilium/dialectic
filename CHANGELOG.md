@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A confidence is never said alone. Beside its word stands the number of settings (the reader's word for a cell) where
+  the claim was tested: "high confidence, tested in 1 of 3 settings". A claim made of others says the count of the part
+  that gives its word, and an untested claim says "not tested yet". The page of a claim, `dialectic context` and
+  `dialectic show` say it; the last has it in its `confidence` column, which replaces the columns `cells` and `confidence`.
+  - `dialectic json` has, under a claim made of others, `weakest_part` with `tested_pools` and `scope_pools`.
+    `tested_pools` counts the tested pools of the claim's scope only, so evidence from outside the scope no longer adds
+    to it.
+  - `weighed::Numbers::confidence` is a `grade::Rated` in place of a `scale::Confidence`. A program that showed it calls
+    `words::confidence`, and one that compared or stored the word alone calls `Rated::word`.
 - A finding is one thing that we learned from results: a statement, the claims it rests on and a picture. A micropaper is a
   short story of findings, with sections that only tell between them. `dialectic number` and `bars` write a view of
   measurements, `film` names a film that a run made, `finding` a finding, `part` a section that only tells, and `micropaper`

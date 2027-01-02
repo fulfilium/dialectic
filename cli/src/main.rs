@@ -18,13 +18,12 @@
 
 mod json;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::io::{BufWriter, ErrorKind, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
 use dialectic::Weighed;
-use dialectic::belief::tested_log_ratios;
 use dialectic::bounds::Interval;
 use dialectic::context::{Context, Exhibit, Node};
 use dialectic::finding::{Drawing, Drawn, draw};
@@ -32,8 +31,8 @@ use dialectic::grade::grade;
 use dialectic::plan::{DISCOUNT, plan};
 use dialectic::reading::{checked, tree};
 use dialectic::record::{
-    Concern, Correlation, Directness, End, Evidence, Film, Finding, Informativeness, Kind, Leaf, Measure, Micropaper,
-    NonEmpty, Outcome, Reach, Rule, Said, Scope, Section, Source, State, Status, Telling, Tree, pool_of,
+    Concern, Correlation, Directness, End, Evidence, Film, Finding, Informativeness, Kind, Measure, Micropaper,
+    NonEmpty, Outcome, Reach, Rule, Said, Scope, Section, Source, State, Status, Telling, Tree,
 };
 use dialectic::rows::Of;
 use dialectic::scale::{Likelihood, Step};
@@ -506,19 +505,16 @@ fn show(read: &Weighed) -> Vec<String> {
         None => format!("[{:.3}, {:.3}]", interval.low, interval.high),
     };
     let mut lines = vec![format!(
-        "{:<20} {:<16} {:<23} {:<16} {:<6} {:<11} {:<11} grade",
-        "claim", "belief", "likelihood", "next cell", "cells", "confidence", "usefulness"
+        "{:<20} {:<16} {:<23} {:<16} {:<58} {:<11} grade",
+        "claim", "belief", "likelihood", "next cell", "confidence", "usefulness"
     )];
     for (name, claim) in &tree.claims {
         let numbers = &read.claims[name];
         let belief = said(numbers.belief);
         let next = said(numbers.next);
         let word = numbers.belief.point.map_or("-".to_owned(), |p| Likelihood::of(p).to_string());
-        let (cells, notes) = match &claim.kind {
-            Kind::Leaf(leaf) => (
-                format!("{}/{}", tested_log_ratios(&leaf.evidence).len(), scope_pools(tree, leaf)),
-                grade(leaf).to_string(),
-            ),
+        let notes = match &claim.kind {
+            Kind::Leaf(leaf) => grade(leaf).to_string(),
             Kind::Parent(parent) => {
                 let rule = match parent.rule {
                     Rule::All => "all",
@@ -529,12 +525,12 @@ fn show(read: &Weighed) -> Vec<String> {
                     Correlation::Independent => "independent",
                     Correlation::Correlated => "correlated",
                 };
-                ("-".to_owned(), format!("{rule} of {}, {correlation}", parent.parts.join(", ")))
+                format!("{rule} of {}, {correlation}", parent.parts.join(", "))
             }
         };
         lines.push(format!(
-            "{name:<20} {belief:<16} {word:<23} {next:<16} {cells:<6} {:<11} {:<11.3} {notes}",
-            numbers.confidence.to_string(),
+            "{name:<20} {belief:<16} {word:<23} {next:<16} {:<58} {:<11.3} {notes}",
+            words::confidence(numbers.confidence),
             numbers.usefulness,
         ));
     }
@@ -602,11 +598,6 @@ fn show(read: &Weighed) -> Vec<String> {
         lines.push(format!("pool {}: {}", names.join(", "), cells.join(", ")));
     }
     lines
-}
-
-/// The number of pools in a claim's scope: its cells, with the cells of one pool counted once.
-fn scope_pools(tree: &Tree, leaf: &Leaf) -> usize {
-    leaf.cells.iter().map(|c| pool_of(&tree.pools, c)).collect::<BTreeSet<_>>().len()
 }
 
 /// The open proposals that can start, by index, then those that wait on others.

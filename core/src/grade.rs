@@ -5,11 +5,12 @@
 //! (exploratory or post-hoc reads, single runs, papers). Each concern found lowers it one level, however many pieces of
 //! evidence show it; an effect of a ratio of 100 or more in one pool of cells raises it one level.
 
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::belief::{ratio, tested_log_ratios};
-use crate::record::{Concern, Directness, Informativeness, Kind, Leaf, Scope, Source, Tree, Tuning};
+use crate::record::{Concern, Directness, Informativeness, Kind, Leaf, Scope, Source, Tree, Tuning, pool_of};
 use crate::scale::{Confidence, RATIOS};
 
 /// The independent units a registered prediction needs for the rating to start high.
@@ -155,13 +156,103 @@ pub fn grade(leaf: &Leaf) -> Grade {
     Grade { start, downgrades, upgrades }
 }
 
+/// The confidence in a claim together with the count of settings where it was tested. A setting is a cell of the claim's
+/// scope, with the cells of one pool counted once. Outside this library only `Weighed::of` makes one, and
+/// `words::confidence` says it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rated {
+    word: Confidence,
+    tested: usize,
+    settings: usize,
+    counted: Counted,
+}
+
+/// Whose settings a `Rated` counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Counted {
+    /// The claim's own: it is tested directly.
+    Claim,
+    /// Those of one part, at any depth, of a claim made of others: a part that gives the claim its word.
+    Part,
+}
+
+impl Rated {
+    /// The confidence word.
+    pub fn word(self) -> Confidence {
+        self.word
+    }
+
+    /// The settings where it was tested: those of the scope that hold direct and informative evidence that was read.
+    pub fn tested(self) -> usize {
+        self.tested
+    }
+
+    /// The settings of the scope, at least 1 and at least `tested`.
+    pub fn settings(self) -> usize {
+        self.settings
+    }
+
+    /// Whose settings these are.
+    pub fn counted(self) -> Counted {
+        self.counted
+    }
+
+    /// Which of two parts gives a claim its confidence: the one with the lower word; of two with one word, the one
+    /// tested in the smaller share of its settings; of two with one share, the one with more settings. Two parts that
+    /// compare equal read the same, so the order of the parts changes nothing.
+    fn weaker(&self, other: &Rated) -> Ordering {
+        self.word
+            .cmp(&other.word)
+            .then_with(|| (self.tested * other.settings).cmp(&(other.tested * self.settings)))
+            .then_with(|| other.settings.cmp(&self.settings))
+    }
+}
+
 /// A claim's confidence: a leaf's own rating; for a parent, the lowest of its parts', as GRADE rates a conclusion by
-/// its weakest critical outcome.
-pub(crate) fn confidence(tree: &Tree, name: &str) -> Confidence {
+/// its weakest critical outcome, with the count of the part that gives it.
+pub(crate) fn rated(tree: &Tree, name: &str) -> Rated {
     match &tree.claims[name].kind {
-        Kind::Leaf(leaf) => grade(leaf).confidence(),
+        Kind::Leaf(leaf) => {
+            let scope: BTreeSet<&str> = leaf.cells.iter().map(|cell| pool_of(&tree.pools, cell)).collect();
+            // Evidence from outside the scope tests none of its settings.
+            let tested = tested_log_ratios(&leaf.evidence).keys().filter(|pool| scope.contains(*pool)).count();
+            Rated { word: grade(leaf).confidence(), tested, settings: scope.len(), counted: Counted::Claim }
+        }
         Kind::Parent(parent) => {
-            parent.parts.iter().map(|p| confidence(tree, p)).min().expect("the reading refuses a parent without parts")
+            let weakest = parent.parts.iter().map(|part| rated(tree, part)).min_by(Rated::weaker);
+            Rated { counted: Counted::Part, ..weakest.expect("the reading refuses a parent without parts") }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A claim made of others says the lowest word of its parts and the count of a part that has that word, the least
+    /// tested one, whatever the order of the parts.
+    #[test]
+    fn the_part_that_gives_a_confidence_does_not_depend_on_the_order_of_the_parts() {
+        let words = [Confidence::Low, Confidence::High];
+        let parts: Vec<Rated> = words
+            .into_iter()
+            .flat_map(|word| {
+                (1..=4).flat_map(move |settings| {
+                    (0..=settings).map(move |tested| Rated { word, tested, settings, counted: Counted::Claim })
+                })
+            })
+            .collect();
+        for a in &parts {
+            for b in &parts {
+                let first = *[*a, *b].iter().min_by(|x, y| x.weaker(y)).expect("two parts");
+                let second = *[*b, *a].iter().min_by(|x, y| x.weaker(y)).expect("two parts");
+                assert_eq!(first, second, "{a:?} and {b:?}");
+                assert_eq!(first.word, a.word.min(b.word), "{a:?} and {b:?}");
+                for part in [a, b].into_iter().filter(|part| part.word == first.word) {
+                    let (chosen, other) = (first.tested * part.settings, part.tested * first.settings);
+                    assert!(chosen <= other, "{a:?} and {b:?}: {part:?} is tested in a smaller share");
+                }
+            }
         }
     }
 }
