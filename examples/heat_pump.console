@@ -84,7 +84,7 @@ $ dialectic recall pilot --store heat-pump --actor lead --at 2026-09-16T09:00:00
 # nothing. Its generality is lower than its belief, because one of its three climates was tested.
 $ dialectic show --store heat-pump
 read at 2026-09-16T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        confidence                                                 usefulness  grade
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 few_real_days        0.429            about as likely as not  0.543            very low confidence, tested in 1 of 1 setting              0.400       low -imprecision
 saves_energy         0.632            about as likely as not  0.411            medium confidence, tested in 1 of 3 settings               0.300       high -indirectness
 trains_in_an_hour    0.400            about as likely as not  0.400            very low confidence, not tested yet                        0.300       low -imprecision
@@ -107,7 +107,7 @@ base rate            3         0.222   (a constant forecast of 0.667: the bar to
 # What was believed before the study was cited: a reading at an earlier instant.
 $ dialectic show --store heat-pump --at 2026-09-11T00:00:00
 read at 2026-09-11T00:00:00, trusting every writer
-claim                belief           likelihood              next cell        confidence                                                 usefulness  grade
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 few_real_days        0.600            about as likely as not  0.600            very low confidence, not tested yet                        0.369       low -imprecision
 saves_energy         0.462            about as likely as not  0.354            high confidence, tested in 1 of 3 settings                 0.400       high
 trains_in_an_hour    0.400            about as likely as not  0.400            very low confidence, not tested yet                        0.369       low -imprecision
@@ -120,7 +120,7 @@ goal at the expected deliveries: 0.369
 $ dialectic outcome strong held --store heat-pump --actor assistant --at 2026-09-20T09:00:00
 $ dialectic show --store heat-pump --untrusted assistant
 read at 2026-09-16T09:00:00, not trusting assistant
-claim                belief           likelihood              next cell        confidence                                                 usefulness  grade
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 few_real_days        0.429            about as likely as not  0.543            very low confidence, tested in 1 of 1 setting              0.400       low -imprecision
 saves_energy         0.632            about as likely as not  0.411            medium confidence, tested in 1 of 3 settings               0.300       high -indirectness
 trains_in_an_hour    0.400            about as likely as not  0.400            very low confidence, not tested yet                        0.300       low -imprecision
@@ -143,7 +143,7 @@ $ dialectic observe cold-3 --store heat-pump --actor engineer --at 2026-09-27T09
     --claim saves_energy --cell cold --group cold-3 --seeds 4 --ratio 5
 $ dialectic show --store heat-pump
 read at 2026-09-27T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        confidence                                                 usefulness  grade
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 few_real_days        0.429            about as likely as not  0.543            very low confidence, tested in 1 of 1 setting              0.700       low -imprecision
 saves_energy         0.995            virtually certain       0.553            high confidence, tested in 2 of 3 settings                 0.300       high -indirectness +large
 trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.300       high
@@ -158,7 +158,7 @@ $ dialectic lineage cold-fixes --store heat-pump --actor lead --at 2026-09-28T09
     --group cold-1 --group cold-2 --group cold-3
 $ dialectic show --store heat-pump
 read at 2026-09-28T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        confidence                                                 usefulness  grade
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 few_real_days        0.429            about as likely as not  0.543            very low confidence, tested in 1 of 1 setting              0.700       low -imprecision
 saves_energy         0.896            likely                  0.478            medium confidence, tested in 2 of 3 settings               0.300       high -indirectness
 trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.300       high
@@ -170,7 +170,7 @@ lineage cold-fixes: cold-1, cold-2, cold-3
 # A lineage belongs to its instant: a reading from before it was declared counts the groups apart.
 $ dialectic show --store heat-pump --at 2026-09-27T12:00:00
 read at 2026-09-27T12:00:00, trusting every writer
-claim                belief           likelihood              next cell        confidence                                                 usefulness  grade
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 few_real_days        0.429            about as likely as not  0.543            very low confidence, tested in 1 of 1 setting              0.700       low -imprecision
 saves_energy         0.995            virtually certain       0.553            high confidence, tested in 2 of 3 settings                 0.300       high -indirectness +large
 trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.300       high
@@ -206,7 +206,7 @@ price  movement  usefulness  claim                prediction   more  P(h|H)   P(
 $ dialectic outcome retest held --store heat-pump --actor engineer --at 2026-10-10T09:00:00
 $ dialectic show --store heat-pump
 read at 2026-10-10T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        confidence                                                 usefulness  grade
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
 saves_energy         0.896            likely                  0.478            medium confidence, tested in 2 of 3 settings               0.420       high -indirectness
 trains_in_an_hour    0.769            likely                  0.523            high confidence, tested in 1 of 1 setting                  0.420       high
@@ -232,7 +232,7 @@ $ dialectic observe house-4 --store heat-pump --actor engineer --at 2026-10-13T0
     --claim any_house --cell house-4 --group houses --seeds 4 --ratio 5
 $ dialectic show --store heat-pump
 read at 2026-10-13T09:15:00, trusting every writer
-claim                belief           likelihood              next cell        confidence                                                 usefulness  grade
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 any_house            0.996            virtually certain       0.555            low confidence, tested in 4 of 4 settings                  0.000       low
 few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
 saves_energy         0.896            likely                  0.478            medium confidence, tested in 2 of 3 settings               0.420       high -indirectness
@@ -249,7 +249,7 @@ $ dialectic pool generator --store heat-pump --actor lead --at 2026-10-14T09:00:
     --cell house-1 --cell house-2 --cell house-3 --cell house-4
 $ dialectic show --store heat-pump
 read at 2026-10-14T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        confidence                                                 usefulness  grade
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 any_house            0.682            likely                  0.427            low confidence, tested in 1 of 1 setting                   0.000       low
 few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
 saves_energy         0.896            likely                  0.478            medium confidence, tested in 2 of 3 settings               0.420       high -indirectness
@@ -284,7 +284,7 @@ dialectic serve: the goal edges loop: few_real_days -> one_number -> few_real_da
 $ dialectic serve attic --to few_real_days --weight 0.3 --store heat-pump --actor lead --at 2026-10-20T09:13:00
 $ dialectic show --store heat-pump
 read at 2026-10-20T09:13:00, trusting every writer
-claim                belief           likelihood              next cell        confidence                                                 usefulness  grade
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 any_house            0.682            likely                  0.427            low confidence, tested in 1 of 1 setting                   0.000       low
 attic                0.600            about as likely as not  0.600            very low confidence, not tested yet                        0.210       low -imprecision
 few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
@@ -370,7 +370,7 @@ $ dialectic observe quiet-real --store heat-pump --actor engineer --at 2026-10-2
     --claim quiet --cell real --group real-week --seeds 4 --ratio 5
 $ dialectic show --store heat-pump
 read at 2026-10-23T11:00:00, trusting every writer
-claim                belief           likelihood              next cell        confidence                                                 usefulness  grade
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 any_house            0.682            likely                  0.427            low confidence, tested in 1 of 1 setting                   0.000       low
 attic                0.600            about as likely as not  0.600            very low confidence, not tested yet                        0.210       low -imprecision
 few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
@@ -396,7 +396,7 @@ $ dialectic indirect quiet-rig --store heat-pump --actor lead --at 2026-10-24T09
     --why "the rig replays a house's weather, but its fan and walls are not a house's"
 $ dialectic show --store heat-pump
 read at 2026-10-24T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        confidence                                                 usefulness  grade
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 any_house            0.682            likely                  0.427            low confidence, tested in 1 of 1 setting                   0.000       low
 attic                0.600            about as likely as not  0.600            very low confidence, not tested yet                        0.210       low -imprecision
 few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
@@ -427,7 +427,7 @@ $ dialectic predict warm-week --store heat-pump --actor engineer --at 2026-10-25
 $ dialectic outcome warm-week held --store heat-pump --actor engineer --at 2026-10-26T09:00:00
 $ dialectic show --store heat-pump
 read at 2026-10-26T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        confidence                                                 usefulness  grade
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 any_house            0.682            likely                  0.427            low confidence, tested in 1 of 1 setting                   0.000       low
 attic                0.600            about as likely as not  0.600            very low confidence, not tested yet                        0.210       low -imprecision
 few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
@@ -466,7 +466,7 @@ $ dialectic uninformative warm-week --store heat-pump --actor lead --at 2026-10-
     --why "the home stayed above 20 degrees with the heat pump off, so a constant command meets the line too"
 $ dialectic show --store heat-pump
 read at 2026-10-27T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        confidence                                                 usefulness  grade
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 any_house            0.682            likely                  0.427            low confidence, tested in 1 of 1 setting                   0.000       low
 attic                0.600            about as likely as not  0.600            very low confidence, not tested yet                        0.210       low -imprecision
 few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
@@ -513,7 +513,7 @@ $ dialectic observe porto-log --claim most_towns --cell porto --group porto --ra
     --store heat-pump --actor engineer --at 2026-11-09T09:20:00
 $ dialectic show --store heat-pump
 read at 2026-11-09T09:20:00, trusting every writer
-claim                belief           likelihood              next cell        confidence                                                 usefulness  grade
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 any_house            0.682            likely                  0.427            low confidence, tested in 1 of 1 setting                   0.000       low
 attic                0.600            about as likely as not  0.600            very low confidence, not tested yet                        0.210       low -imprecision
 few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned
@@ -538,7 +538,7 @@ $ dialectic most most_towns --store heat-pump --actor lead --at 2026-11-10T09:00
     --why "it speaks of most towns, and each town is one draw"
 $ dialectic show --store heat-pump
 read at 2026-11-10T09:00:00, trusting every writer
-claim                belief           likelihood              next cell        confidence                                                 usefulness  grade
+claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 any_house            0.682            likely                  0.427            low confidence, tested in 1 of 1 setting                   0.000       low
 attic                0.600            about as likely as not  0.600            very low confidence, not tested yet                        0.210       low -imprecision
 few_real_days        0.600            about as likely as not  0.600            low confidence, tested in 1 of 1 setting                   0.700       high -inconsistency -tuned

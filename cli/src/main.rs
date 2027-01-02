@@ -5,8 +5,8 @@
 //! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `tuned`, `indirect`, `uninformative`, `most`, `void`, `observe`, `paper`,
 //!   `lineage`, `pool`, `run`, `end`, `measure`, `film`, `number`, `bars`, `finding`, `part`, `micropaper`, `goal`, `serve`, `propose`, `done` and `drop` each append one event under `--actor`, dated `--at` (the clock when it is absent), and print the new
 //!   object's name. A record that a reading of the store would refuse is not written.
-//! - `show` prints each claim's belief, likelihood word, generality to the next pool of cells, tested pools over the
-//!   pools of its scope, confidence and usefulness, then the goal as a Prodrome term and its value, then each lineage of
+//! - `show` prints each claim's belief, likelihood word, chance in a new setting, confidence with the count of the settings
+//!   where it was tested, and usefulness, then the goal as a Prodrome term and its value, then each lineage of
 //!   groups and each pool of cells that the reading counts as one unit of evidence; `moved` prints the claims whose belief has moved, the last first; `tests` prints the
 //!   claims with an open prediction by the most urgent one of each, and `tests CLAIM` every open prediction on a claim; `score` prints the Brier score of each registrant's stated predictions, beside the base rate's;
 //!   `plan` prints the open proposals that can start, ranked by the Gittins index of their best chain, then those that
@@ -506,7 +506,7 @@ fn show(read: &Weighed) -> Vec<String> {
     };
     let mut lines = vec![format!(
         "{:<20} {:<16} {:<23} {:<16} {:<58} {:<11} grade",
-        "claim", "belief", "likelihood", "next cell", "confidence", "usefulness"
+        "claim", "belief", "likelihood", "new setting", "confidence", "usefulness"
     )];
     for (name, claim) in &tree.claims {
         let numbers = &read.claims[name];
