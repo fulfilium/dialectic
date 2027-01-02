@@ -1,83 +1,118 @@
-//! The program of one page: it is told what the page says, and draws it. Every press is a link, but the one that copies a
-//! claim's name. It names roles and no colour or size, so the program it stands in gives it its look.
+//! The program of one page: it is told what the page says, and draws it. Every press is a link, but the ones that fold a
+//! list, copy a claim's name and say "I have seen these". It names roles and no colour or size, so the program it stands
+//! in gives it its look.
 
+use std::collections::BTreeSet;
 use std::time::Duration;
 
-use components::{Back, Go, Sentence, Shape, Share, Steps, Telling, Title, film, item, label, link, sentence};
+use components::{
+    Back, Field, Fold, Go, Heard, Keyed, Places, Rows, Sentence, Shape, Share, Sign, Steps, Telling, Title, Typed,
+    button, column, field, film, item, link, rows, section, sentence,
+};
+use prosopon::Never;
 use viewtree::gap::Mark;
 use viewtree::host::Hosted;
-use viewtree::kit::disclosure;
-use viewtree::node::Never;
-use viewtree::{Beside, Handle, Node, Program, view};
+use viewtree::{Beside, Handle, Node, Program, Subs};
 
-use crate::sheet::{Bar, Belief, Level, Part, Row, Sheet, To};
-
-/// How many rows a list shows before it folds.
-const FEW: usize = 7;
+use crate::claims::Posted;
+use crate::sheet::{Belief, Cut, FEW, Found, Level, Part, Row, Sheet, Sought, To, Value};
 
 /// The program of one page of the application.
 pub struct Shown;
 
-/// What happens: the page says something else, or a claim's name is copied.
+/// What the page says, and what the person did on it, which goes with its window.
+#[derive(Debug, Clone)]
+pub struct Model {
+    sheet: Sheet,
+    /// The lists that the person unfolded, by their places and headings.
+    unfolded: BTreeSet<String>,
+    /// What stands in the search field.
+    typed: String,
+}
+
+/// What happens.
 #[derive(Debug, Clone)]
 pub enum Msg {
     /// The page says something else.
     Told(Box<Sheet>),
+    /// The person folds or unfolds this list.
+    Folded(String),
+    /// The search field holds these words.
+    Typed(String),
     /// This text goes to the clipboard.
     Copied(String),
+    /// This goes to the program that the page stands in.
+    Posts(Posted),
+    /// Nothing follows: a key that types nothing, or the answer to a post, whose news comes as `Told`.
+    Nothing,
 }
 
-/// The program asks for nothing, so these are never made.
-type Asks = prosopon::Never;
+/// The one ask that is answered: the post.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Asks {
+    /// It was taken.
+    Posted,
+}
+viewtree::kinded!(Asks: Posted);
+
+type Effect = prosopon::Effect<Asks, Posted, Never>;
+type Slot = prosopon::Slot<Never, Asks, Never>;
 
 impl Program for Shown {
-    type Model = Sheet;
+    type Model = Model;
     type Msg = Msg;
-    type Effect = prosopon::Effect<Asks, Asks, Asks>;
+    type Effect = Effect;
     /// What the page says when it opens.
     type Flags = Sheet;
-    type Slot = Never;
-    type Sub = Never;
+    type Slot = Slot;
+    type Sub = prosopon::Sub<Never>;
 
-    fn init(sheet: Sheet) -> (Sheet, Vec<Self::Effect>) {
-        (sheet, Vec::new())
+    fn init(sheet: Sheet) -> (Model, Vec<Effect>) {
+        (Model { sheet, unfolded: BTreeSet::new(), typed: String::new() }, Vec::new())
     }
 
-    fn update(sheet: &mut Sheet, msg: Msg) -> Vec<Self::Effect> {
+    fn update(model: &mut Model, msg: Msg) -> Vec<Effect> {
         match msg {
-            Msg::Told(told) => *sheet = *told,
-            Msg::Copied(text) => return vec![prosopon::Effect::Copy { text }],
+            Msg::Told(told) => model.sheet = *told,
+            Msg::Folded(list) => {
+                if !model.unfolded.remove(&list) {
+                    model.unfolded.insert(list);
+                }
+            }
+            Msg::Typed(typed) => model.typed = typed,
+            Msg::Copied(text) => return vec![Effect::Copy { text }],
+            Msg::Posts(body) => return vec![Effect::Post { ask: Asks::Posted, path: "/desk".to_owned(), body }],
+            Msg::Nothing => {}
         }
         Vec::new()
     }
 
-    fn view(sheet: &Sheet) -> Node<Msg> {
-        let parts = sheet.parts.iter().enumerate().map(|(n, part)| (n.to_string(), drawn(part)));
-        components::page(sheet.title.clone(), Back::Nowhere, components::column(parts))
+    fn subscriptions(_: &Model) -> Subs<Slot, Self::Sub> {
+        Subs::new()
+    }
+
+    fn view(model: &Model) -> Node<Msg> {
+        let Sheet { title, facts, parts } = &model.sheet;
+        components::page(Title::new(title.clone()).facts(facts.clone()), Back::Nowhere, column(model.drawn("", parts)))
     }
 }
 
-/// The program's boundary: it is told what its page says, and asks for nothing.
-pub type Told = prosopon::Input<Sheet, Asks, Asks, Asks, Beside>;
-
+/// The program's boundary: it is told what its page says, and asks for its post alone.
 impl Hosted for Shown {
-    type Told = prosopon::Effect<Handle, Asks, Asks>;
+    type Told = prosopon::Effect<Handle, Posted, Never>;
 
-    fn told(effect: Self::Effect, _: impl FnMut(Never) -> Handle) -> Self::Told {
-        prosopon::told(effect, |slot: prosopon::Slot<Asks, Asks, Asks>| match slot {
-            prosopon::Slot::Held(ask) | prosopon::Slot::Asked(ask) | prosopon::Slot::Streamed(ask) => match ask {},
-        })
+    fn told(effect: Effect, ask: impl FnMut(Slot) -> Handle) -> Self::Told {
+        prosopon::told(effect, ask)
     }
 
-    type Input = Told;
-    fn input(input: Told, _: impl FnOnce(Handle) -> Option<Never>) -> Option<Msg> {
-        match input {
+    type Input = prosopon::Input<Sheet, Handle, Handle, Handle, Beside>;
+    fn input(input: Self::Input, slot: impl FnOnce(Handle) -> Option<Slot>) -> Option<Msg> {
+        match input.resolve(slot)? {
             prosopon::Input::Context(sheet) => Some(Msg::Told(Box::new(sheet))),
-            // A window's program keeps no place in the address: the desktop does.
-            prosopon::Input::Moved { .. } => None,
-            prosopon::Input::Answered { ask, .. }
-            | prosopon::Input::Kept { ask, .. }
-            | prosopon::Input::Held { ask, .. }
+            prosopon::Input::Answered { ask: Asks::Posted, .. } => Some(Msg::Nothing),
+            // A window's program keeps nothing on the device and no place in the address: the desktop does.
+            prosopon::Input::Moved { .. } | prosopon::Input::Kept { ask: Asks::Posted, .. } => None,
+            prosopon::Input::Held { ask, .. }
             | prosopon::Input::Changed { ask, .. }
             | prosopon::Input::Heard { ask, .. }
             | prosopon::Input::Opened { ask }
@@ -85,78 +120,103 @@ impl Hosted for Shown {
         }
     }
 
-    type Reply = Never;
-    fn reply(reply: Never, _: Vec<u8>, _: impl FnOnce(Handle) -> Option<Never>) -> Option<Msg> {
-        match reply {}
+    type Reply = prosopon::Reply<Handle, Handle>;
+    fn reply(reply: Self::Reply, _: Vec<u8>, slot: impl FnOnce(Handle) -> Option<Slot>) -> Option<Msg> {
+        reply.resolve(slot).map(|_| Msg::Nothing)
     }
 }
 
-fn drawn(part: &Part) -> Node<Msg> {
-    match part {
-        Part::Sure { sure, standing } => components::column([
-            ("sure", sentence(Telling::Read, sure.clone())),
-            ("standing", sentence(Telling::Read, standing.clone())),
-        ]),
-        Part::Sentence { words } => sentence(Telling::Read, words.clone()),
-        Part::Belief { belief } => line(belief),
-        Part::Section { heading, rows, idle } => {
-            let mut shown: Vec<Node<Msg>> = rows.iter().map(row).collect();
-            let rest = shown.split_off(shown.len().min(FEW));
-            let more = fold(format!("{} more", rest.len()), rest);
-            let still: Vec<Node<Msg>> = idle.iter().map(row).collect();
-            let still = fold(format!("{} that moved nothing", still.len()), still);
-            components::section(heading.clone(), view! { Div [pile(shown), more, still] })
+impl Model {
+    /// `parts`, which stand in the place `under`, each known by its own place there.
+    fn drawn(&self, under: &str, parts: &[Part]) -> Vec<(String, Node<Msg>)> {
+        parts.iter().enumerate().map(|(n, part)| (n.to_string(), self.part(&format!("{under}/{n}"), part))).collect()
+    }
+
+    fn part(&self, place: &str, part: &Part) -> Node<Msg> {
+        match part {
+            Part::Sentence { words } => sentence(Telling::Read, words.clone()),
+            Part::Note { words } => sentence(Telling::Note, words.clone()),
+            Part::Belief { belief } => line(belief),
+            Part::Rows { heading, rows, cut } => {
+                let list = format!("{place} {}", heading.as_deref().unwrap_or_default());
+                let drawn = self.cut(list, pile(rows), *cut);
+                match heading {
+                    Some(heading) => section(heading.clone(), drawn),
+                    None => drawn,
+                }
+            }
+            Part::Search { label, lists } => self.search(label, lists),
+            Part::Seen { look } => {
+                button("I have seen these", Go::Act(Msg::Posts(Posted::Seen { look: look.clone() })))
+            }
+            Part::Named { name } => {
+                let named = item(Title::new(name.clone()).facts(["Its name in a command"]));
+                rows([("name", named.press("Copy", Msg::Copied(name.clone())).draw(Mark::Quiet))]).into()
+            }
+            Part::Chapter { heading, parts } => section(heading.clone(), column(self.drawn(place, parts))),
+            Part::Quoted { before, number, href, after } => {
+                let words = [before.clone().into(), link(number.clone(), href.clone()), after.clone().into()];
+                sentence(Telling::Read, Sentence::from(words))
+            }
+            Part::Film { source, label, wide, high } => {
+                let shape = Shape::of(*wide, *high).expect("a film's sides are above 0");
+                film(source, label, shape)
+            }
         }
-        Part::Every { heading, rows } => components::section(heading.clone(), pile(rows.iter().map(row).collect())),
-        Part::Named { name } => {
-            let named = item(Title::new(name.clone()).facts(["Its name in a command"]));
-            pile(vec![named.press("Copy", Msg::Copied(name.clone())).draw(Mark::Quiet)])
+    }
+
+    fn cut(&self, list: String, rows: Rows<Msg>, cut: Cut) -> Node<Msg> {
+        match cut {
+            Cut::Nowhere => rows.into(),
+            Cut::After { rows: few } => {
+                let fold = Fold::of_open(self.unfolded.contains(&list));
+                rows.first(usize::from(few), fold, Msg::Folded(list))
+            }
         }
-        Part::Note { words } => sentence(Telling::Note, words.clone()),
-        Part::Rows { rows } => {
-            let mut shown: Vec<Node<Msg>> = rows.iter().map(row).collect();
-            let rest = shown.split_off(shown.len().min(FEW));
-            view! { Div [pile(shown), fold(format!("{} more", rest.len()), rest)] }
+    }
+
+    /// The field, and of each list the rows that hold all that is typed, or a sentence where no row does.
+    fn search(&self, label: &str, lists: &[Found]) -> Node<Msg> {
+        let typed = self.typed.trim().to_lowercase();
+        let typed: Vec<&str> = typed.split_whitespace().collect();
+        let holds = |sought: &&Sought| typed.iter().all(|word| sought.words.contains(word));
+        let found = lists.iter().filter_map(|Found { heading, rows }| {
+            let rows: Vec<&Row> = rows.iter().filter(holds).map(|sought| &sought.row).collect();
+            // What was searched for is shown whole.
+            let cut = if typed.is_empty() { Cut::After { rows: FEW } } else { Cut::Nowhere };
+            let drawn = (!rows.is_empty()).then(|| self.cut(heading.clone(), pile(rows), cut))?;
+            Some((heading.clone(), section(heading.clone(), drawn)))
+        });
+        let mut found: Vec<(String, Node<Msg>)> = found.collect();
+        if found.is_empty() {
+            found.push(("none".to_owned(), sentence(Telling::Read, "None has these words.")));
         }
-        Part::Chapter { heading, parts } => {
-            let parts = parts.iter().enumerate().map(|(n, part)| (n.to_string(), drawn(part)));
-            components::section(heading.clone(), components::column(parts))
-        }
-        Part::Bars { caption, bars } => components::column([
-            ("caption", sentence(Telling::Note, caption.clone())),
-            ("bars", pile(bars.iter().map(bar).collect())),
-        ]),
-        Part::Quoted { before, number, href, after } => {
-            let words = [before.clone().into(), link(number.clone(), href.clone()), after.clone().into()];
-            sentence(Telling::Read, Sentence::from(words))
-        }
-        Part::Film { source, label, wide, high } => {
-            let shape = Shape::of(*wide, *high).expect("a film's sides are above 0");
-            film(source, label, shape)
-        }
+        let typing = Field::new("search", label, Keyed::Search { most: None }, self.typed.as_str());
+        let typing = field(&typing, |heard| match heard {
+            Heard::Typed(Typed(words)) => Msg::Typed(words),
+            Heard::Escape => Msg::Typed(String::new()),
+            Heard::Enter => Msg::Nothing,
+        });
+        column(std::iter::once(("field".to_owned(), typing)).chain(found))
     }
 }
 
-fn bar(bar: &Bar) -> Node<Msg> {
-    let facts = (!bar.facts.is_empty()).then(|| bar.facts.clone());
-    let row = item(Title::new(bar.label.clone()).facts(facts)).measured(bar.value.clone(), Share::clamped(bar.share));
-    press(row, &bar.to)
-}
-
-fn press(row: components::Item<Msg>, to: &To) -> Node<Msg> {
+fn row(Row { title, facts, value, to }: &Row) -> Node<Msg> {
+    let row = item(Title::new(title.clone()).facts(facts.clone()));
+    let row = match value {
+        Some(Value { words, place, was, could }) => {
+            let places = Places::from(Share::clamped(*place)).with(Sign::Before, was.map(Share::clamped));
+            let places = could.iter().fold(places, |all, end| all.with(Sign::Against, Share::clamped(*end)));
+            row.measured(words.clone(), places)
+        }
+        None => row,
+    };
     let row = match to {
         To::Nowhere => row,
         To::Page { href } => row.opens(Go::Link(href.clone())),
         To::Open { href } => row.current(Go::Link(href.clone())),
     };
     row.draw(Mark::Quiet)
-}
-
-fn row(row: &Row) -> Node<Msg> {
-    match row {
-        Row::Said { words } => label(words.clone()),
-        Row::Item { title, facts, to } => press(item(Title::new(title.clone()).facts([facts.clone()])), to),
-    }
 }
 
 fn line(belief: &Belief) -> Node<Msg> {
@@ -167,12 +227,7 @@ fn line(belief: &Belief) -> Node<Msg> {
     components::steps(&line, bands, ends, belief.said.clone())
 }
 
-/// Rows behind their number, and nothing where there are none.
-fn fold(number: String, rows: Vec<Node<Msg>>) -> Option<Node<Msg>> {
-    (!rows.is_empty()).then(|| disclosure("", number, pile(rows)))
-}
-
-/// Rows, each known by where it stands: the page of one address holds the same ones until it is left.
-fn pile(rows: Vec<Node<Msg>>) -> Node<Msg> {
-    components::rows(rows.into_iter().enumerate().map(|(n, row)| (n.to_string(), row))).into()
+/// Rows, each known by where it stands.
+fn pile<'a>(of: impl IntoIterator<Item = &'a Row>) -> Rows<Msg> {
+    rows(of.into_iter().enumerate().map(|(n, of)| (n.to_string(), row(of))))
 }

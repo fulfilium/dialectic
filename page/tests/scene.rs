@@ -3,7 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
-use dialectic_app::{Came, Fetched, Page, Part, Reader, Row, Shown, To};
+use dialectic::words::TOO_MUCH;
+use dialectic_app::{Came, Fetched, Found, Look, Page, Part, Posted, Reader, Row, Shown, To, Until};
 use dialectic_page::Desk;
 use serde_json::Value;
 use tiles::{Address, Px, Size};
@@ -17,14 +18,14 @@ fn here(path: &str) -> PathBuf {
 }
 
 /// What a fetch of the example store gives.
-fn fetched() -> Fetched {
+fn fetched() -> Posted {
     let objects = std::fs::read_dir(here("example/store/objects")).expect("the store");
     let objects = objects.map(|entry| {
         let path = entry.expect("an entry").path();
         let name = path.file_stem().and_then(|name| name.to_str()).expect("a name").to_owned();
         (name, std::fs::read_to_string(&path).expect("an object"))
     });
-    Fetched { store: None, came: Came::Objects { objects: objects.collect(), missing: 0 } }
+    Posted::Fetched(Fetched { store: None, came: Came::Objects { objects: objects.collect(), missing: 0 } })
 }
 
 /// The desktop of a document opened at `address`, in a window of this size, with the store read.
@@ -101,104 +102,167 @@ fn golden() -> Vec<(String, f64)> {
     .collect()
 }
 
+/// The rows of a page, those of its sections too.
+fn rows<'a>(parts: &'a [Part]) -> Vec<&'a Row> {
+    let of = |part: &'a Part| match part {
+        Part::Rows { rows, .. } => rows.iter().collect(),
+        Part::Search { lists, .. } => {
+            lists.iter().flat_map(|list: &Found| list.rows.iter().map(|sought| &sought.row)).collect()
+        }
+        Part::Chapter { parts, .. } => rows(parts),
+        Part::Sentence { .. }
+        | Part::Note { .. }
+        | Part::Belief { .. }
+        | Part::Seen { .. }
+        | Part::Named { .. }
+        | Part::Quoted { .. }
+        | Part::Film { .. } => Vec::new(),
+    };
+    parts.iter().flat_map(of).collect()
+}
+
+fn seen(desk: &mut Desk, at: &str) {
+    let at = Until::try_from(at.to_owned()).expect("an instant");
+    desk.posted(Posted::Seen { look: Look { store: None, at } });
+}
+
 #[test]
 fn the_page_says_what_the_command_line_prints() {
     let desk = open("/", (412, 870));
-    let home = Drawn::of(&desk, "/").page();
-    for words in [
-        "The goal",
-        "The learned controller uses less energy",
-        "What moved a belief last",
-        "What to test next",
-        "Every claim (11)",
-    ] {
-        assert!(home.contains(words), "{words} is not in\n{home}");
-    }
-    let rows = home.matches("The learned controller uses less energy than the stock thermostat").count();
-    assert_eq!(
-        rows, 3,
-        "a claim stands once in a list: among the goal's, among what moved last, by its three results, and among them all"
-    );
-    assert!(home.contains("0.30 to 0.90 by 3 results, last 25 September"), "{home}");
-
-    let sheet = desk.told(&Page::parse("/").expect("the list"));
-    let every = sheet.parts.iter().find_map(|part| match part {
-        Part::Every { rows, .. } => Some(rows),
-        _ => None,
-    });
-    let every = every.expect("every claim");
-    assert_eq!(every.len(), 11);
+    let sheet = desk.told(&Page::parse("/beliefs").expect("the list"));
+    let every = rows(&sheet.parts);
+    assert_eq!(every.len(), 11, "each claim stands once");
     let golden = golden();
     assert_eq!(golden.len(), 10, "one claim of the eleven is composed, and its belief is an interval");
     for (name, belief) in golden {
-        let href = format!("#/claim.{name}");
-        let facts = every.iter().find_map(|row| match row {
-            Row::Item { facts, to: To::Page { href: to }, .. } if *to == href => Some(facts),
-            _ => None,
-        });
-        let facts = facts.unwrap_or_else(|| panic!("{name} is not listed"));
-        let shown: f64 = facts.rsplit(", ").next().and_then(|b| b.parse().ok()).expect(facts);
-        assert!((shown - belief).abs() < 0.0056, "{name}: the page says {shown} and the command line {belief}");
+        let href = format!("#/beliefs/{name}");
+        let row = every.iter().find(|row| matches!(&row.to, To::Page { href: to } if *to == href));
+        let row = row.unwrap_or_else(|| panic!("{name} is not listed"));
+        let value = row.value.as_ref().expect("a belief has a number");
+        assert!(
+            (value.place - belief).abs() < 6e-4,
+            "{name}: the page has {} and the command line {belief}",
+            value.place
+        );
+        assert_eq!(value.words, format!("{:.0}%", 100.0 * value.place), "{name}");
+        let tested = row.facts.last().expect("a fact");
+        assert!(tested.contains(" confidence, tested in "), "{name}: {tested}");
     }
 
     let page = |address: &str| Drawn::of(&desk, address);
-    // A result of a lineage that has counted already, and a claim that the goal does not name.
-    let claim = page("/claim.saves_energy");
-    assert!(
-        claim
-            .page()
-            .contains("The observation on 27 September came out for the claim, but counts with an earlier result")
-    );
-    // A claim leads to its evidence, and the evidence back to its claim.
-    assert!(claim.page().contains("cold-1, in cold: 0.63 to 0.90"));
-    assert!(claim.links().contains(&"#/claim.saves_energy/evidence.A".to_owned()));
-    let evidence = page("/claim.saves_energy/evidence.A");
-    for words in
-        ["came out for the claim: from 0.30 to 0.46", "it should hold 8 times in 10", "It held.", "by engineer"]
-    {
+    let claim = page("/beliefs/saves_energy");
+    assert!(claim.links().contains(&"#/beliefs/saves_energy/A".to_owned()), "a claim leads to its evidence");
+    let evidence = page("/beliefs/saves_energy/A");
+    for words in ["came out for the claim: from 30% to 46%", "it should hold 8 times in 10", "by engineer"] {
         assert!(evidence.page().contains(words), "{words} is not in\n{}", evidence.page());
     }
-    assert_eq!(evidence.links(), ["#/claim.saves_energy", "#/run.mild-1", "#/run.stock-mild", "#/run.mild-2"]);
-    assert_eq!(
-        page("/claim.one_number").links(),
-        ["#/claim.few_real_days", "#/claim.attic"],
-        "its way to the goal, and what stands beside it"
-    );
-    assert!(
-        page("/claim.worth_it").all("prosopon-sentence")[1]
-            .ends_with("As things stand, it adds next to nothing to the goal.")
-    );
+    assert_eq!(evidence.links(), ["#/beliefs/saves_energy", "#/runs/mild-1", "#/runs/stock-mild", "#/runs/mild-2"]);
+    let open = page("/beliefs/few_real_days");
+    assert!(open.page().contains("no 23%, yes 88%"), "an open test says both ends\n{}", open.page());
 
     // The same objects read at another instant, and without a writer: the numbers of the example's earlier tables.
-    let earlier = page("/claim.saves_energy?at=2026-09-11T00:00:00");
-    assert_eq!(earlier.all("prosopon-sentence")[0], "About as likely as not, 0.46");
-    assert!(earlier.page().contains("The savings come from a lower set point"), "the rival stands beside the claim");
-    assert_eq!(page("/claim.trains_in_an_hour?at=2026-09-21T00:00:00").all("prosopon-sentence")[0], "Likely, 0.77");
-    assert_eq!(
-        page("/claim.trains_in_an_hour?at=2026-09-21T00:00:00&without=assistant").all("prosopon-sentence")[0],
-        "About as likely as not, 0.40"
-    );
-
     for (address, words) in [
-        ("/claim.none", "This store holds no claim none"),
-        ("/claim.attic/evidence.none", "This store holds no evidence none on the claim attic"),
-        ("/claim.attic/evidence.A", "This store holds no evidence A on the claim attic"),
+        ("/beliefs/saves_energy?at=2026-09-11T00:00:00", "About as likely as not, 46%."),
+        ("/beliefs/trains_in_an_hour?at=2026-09-21T00:00:00", "Likely, 77%."),
+        ("/beliefs/trains_in_an_hour?at=2026-09-21T00:00:00&without=assistant", "About as likely as not, 40%."),
+        ("/beliefs/none", "This store holds no claim none"),
+        ("/beliefs/attic/none", "This store holds no evidence none on the claim attic"),
+        ("/beliefs/attic/A", "This store holds no evidence A on the claim attic"),
+        ("/micropapers/none", "This store holds no micropaper none"),
+        ("/runs/none", "This store holds no run none"),
     ] {
         let said = page(address).all("prosopon-sentence");
         assert!(said[0].starts_with(words), "{address}: {said:?}");
     }
 }
 
+/// The first page is the difference of two readings: what came after the last look, and only that. A look at an older
+/// instant that comes later, from another tab, changes nothing.
+#[test]
+fn today_says_what_is_new_since_the_person_looked() {
+    let papers = |desk: &Desk| -> Vec<String> {
+        let sheet = desk.told(&Page::parse("/").expect("the first page"));
+        let told = rows(&sheet.parts).into_iter().filter_map(|row| match &row.to {
+            To::Page { href } => href.strip_prefix("#/micropapers/").map(str::to_owned),
+            To::Nowhere | To::Open { .. } => None,
+        });
+        told.collect()
+    };
+    let title = |desk: &Desk| desk.told(&Page::parse("/").expect("the first page")).title;
+    let mut desk = open("/", (390, 844));
+    assert_eq!(title(&desk), "New to you");
+    assert_eq!(papers(&desk), ["controller_saves", "towns_agree", "an_hour_is_enough"]);
+    seen(&mut desk, "2026-11-08T00:00:00");
+    assert_eq!(papers(&desk), ["controller_saves", "towns_agree"]);
+    let sheet = desk.told(&Page::parse("/").expect("the first page"));
+    let moved: Vec<&Row> =
+        rows(&sheet.parts).into_iter().filter(|row| row.facts.contains(&"It was 50%".to_owned())).collect();
+    assert_eq!(moved.len(), 1, "the one claim that moved since, with what it was");
+
+    let Some(Part::Seen { look }) = sheet.parts.iter().find(|part| matches!(part, Part::Seen { .. })) else {
+        panic!("a page with news takes a look")
+    };
+    desk.posted(Posted::Seen { look: look.clone() });
+    assert_eq!(title(&desk), "Nothing new");
+    let older = Look { store: None, at: Until::try_from("2026-09-01T09:00:00".to_owned()).expect("an instant") };
+    desk.posted(Posted::Kept { looks: [older].into() });
+    assert_eq!(title(&desk), "Nothing new", "a set of looks only grows");
+    let mut again = Desk::open(desk.kept().as_deref(), "/");
+    again.posted(fetched());
+    assert_eq!(title(&again), "Nothing new", "the device keeps the looks");
+}
+
+/// Where a belief has fallen since the words were written, the sign stands at that finding and at no other, and the top
+/// counts it.
+#[test]
+fn a_fallen_belief_is_signed_at_its_finding() {
+    let desk = open("/", (390, 844));
+    let sheet = desk.told(&Page::parse("/micropapers/towns_agree").expect("a micropaper"));
+    let notes = |parts: &[Part]| -> Vec<String> {
+        let notes = parts.iter().filter_map(|part| match part {
+            Part::Note { words } => Some(words.clone()),
+            _ => None,
+        });
+        notes.collect()
+    };
+    assert_eq!(notes(&sheet.parts), ["Since this was written, a belief under 1 of its 2 findings has fallen."]);
+    let signed: Vec<&str> = sheet
+        .parts
+        .iter()
+        .filter_map(|part| match part {
+            Part::Chapter { heading, parts } if notes(parts).iter().any(|words| words == TOO_MUCH) => {
+                Some(heading.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(signed, ["Four of the first five towns used less energy."]);
+    let then = rows(&sheet.parts).into_iter().filter(|row| row.facts[0] == "It was 99% when this was written");
+    assert_eq!(then.count(), 1);
+}
+
+/// A store with nothing in it draws no list, and the bar names none.
+#[test]
+fn an_empty_list_has_no_name() {
+    let mut desk = Desk::open(None, "/");
+    desk.posted(Posted::Fetched(Fetched { store: None, came: Came::Objects { objects: Vec::new(), missing: 0 } }));
+    let sheet = desk.told(&Page::parse("/").expect("the first page"));
+    assert!(sheet.parts.iter().all(|part| matches!(part, Part::Note { .. })), "{:?}", sheet.parts);
+    let names: Vec<String> = desk.applications().into_iter().map(|application| application.name).collect();
+    assert_eq!(names, ["Today"]);
+}
+
 /// A claim's address that somebody kept opens that claim, with the list over its window, and another reading of one store
 /// fetches nothing.
 #[test]
 fn a_kept_address_of_a_claim_opens_it() {
-    for address in ["/claim.saves_energy", "/claim.saves_energy?at=2026-09-11T00:00:00&without=assistant"] {
+    for address in ["/beliefs/saves_energy", "/beliefs/saves_energy?at=2026-09-11T00:00:00&without=assistant"] {
         for size in [(412, 870), (1440, 900)] {
             let mut desk = open(address, size);
             assert_eq!(desk.stage.desktop().focused().print(), address);
             let drawing = desk.stage.drawing();
-            assert!(drawing.windows[0].names.len() == 2, "{address}: the list is over the claim's window");
+            let claim = drawing.windows.iter().find(|window| window.names.iter().any(|name| name.page == address));
+            assert_eq!(claim.expect(address).names.len(), 2, "{address}: the list is over the claim's window");
             assert!(desk.wanted().is_empty(), "{address}: the store is read once");
             let again = desk.stage.arrives(address, None, Front::Windows);
             let mut reopened = open(&again, size);
@@ -210,17 +274,13 @@ fn a_kept_address_of_a_claim_opens_it() {
 /// A row that names another claim opens it in a window of its own, and the list marks what is open.
 #[test]
 fn a_claim_named_by_a_claim_opens_beside_it() {
-    let mut desk = open("/claim.one_number", (1440, 900));
-    let from = "/claim.one_number".to_owned();
-    let Followed::Leads { press, .. } = desk.stage.followed(&from, "/claim.attic") else { panic!("no link") };
+    let mut desk = open("/beliefs/one_number", (1440, 900));
+    let from = "/beliefs/one_number".to_owned();
+    let Followed::Leads { press, .. } = desk.stage.followed(&from, "/beliefs/attic") else { panic!("no link") };
     desk.stage.pressed(&press).expect("a window opens");
-    assert_eq!(desk.stage.drawing().windows.len(), 2);
-    let marked = desk.told(&Page::parse("/").expect("the list")).parts.iter().any(|part| match part {
-        Part::Every { rows, .. } => {
-            rows.iter().any(|row| matches!(row, Row::Item { to: To::Open { href }, .. } if href == "#/claim.attic"))
-        }
-        _ => false,
-    });
+    assert_eq!(desk.stage.drawing().windows.len(), 3, "the first page, the claim, and the one it names");
+    let list = desk.told(&Page::parse("/beliefs").expect("the list"));
+    let marked = rows(&list.parts).iter().any(|row| matches!(&row.to, To::Open { href } if href == "#/beliefs/attic"));
     assert!(marked);
     // ↓ turns the claim to the next one that is not open.
     let turns = serde_json::to_value(Beside::of(&desk).line.turn).expect("JSON");
@@ -228,7 +288,7 @@ fn a_claim_named_by_a_claim_opens_beside_it() {
     let next: Press = serde_json::from_value(turns["next"].clone()).expect("a claim after it");
     desk.stage.pressed(&next).expect("it turns");
     assert_eq!(
-        Value::from(desk.stage.desktop().focused().print()).as_str().map(|a| a.starts_with("/claim.")),
+        Value::from(desk.stage.desktop().focused().print()).as_str().map(|a| a.starts_with("/beliefs/")),
         Some(true)
     );
 }
@@ -239,26 +299,27 @@ fn an_address_is_read_as_it_is_written() {
     for address in [
         "/",
         "/?without=a",
-        "/claim.warm?store=gh:owner/repo/dir&at=2026-09-11T00:00:00&without=a&without=b",
-        "/claim.a%2Fb%3F%7Ec%20d/evidence.%C3%A9",
-        "/claim.warm?store=https://example.org/a%7Eb%26c/",
+        "/beliefs/warm?store=gh:owner/repo/dir&at=2026-09-11T00:00:00&without=a&without=b",
+        "/beliefs/a%2Fb%3F%7Ec%20d/%C3%A9",
+        "/beliefs/warm?store=https://example.org/a%7Eb%26c/",
     ] {
         assert_eq!(Page::parse(address).expect(address).print(), address);
     }
-    for address in ["/claims", "/evidence.A", "/claim.a/b", "/?at=yesterday", "/?colour=red", "claim.warm"] {
+    for address in ["/claims", "/beliefs/", "/beliefs/a/b/c", "/runs", "/?at=yesterday", "/?colour=red", "beliefs/warm"]
+    {
         assert!(Page::parse(address).is_none(), "{address}");
     }
-    assert_eq!(Reader::of("/claims?store=gh:owner/repo").store.as_deref(), Some("gh:owner/repo"));
+    assert_eq!(Reader::of("/nowhere?store=gh:owner/repo").store.as_deref(), Some("gh:owner/repo"));
     // An instant that does not read leaves the named store, and not the one beside the page.
-    let address = "/claim.warm?store=gh:owner/repo&at=yesterday";
+    let address = "/beliefs/warm?store=gh:owner/repo&at=yesterday";
     let desk = Desk::open(None, address);
     let first = desk.stage.desktop().focused();
     assert_eq!((first.print().as_str(), first.reader.at), ("/?store=gh:owner/repo", None), "{address}");
-    let mut desk = open("/claim.attic", (412, 870));
+    let mut desk = open("/beliefs/attic", (412, 870));
     for nowhere in ["/nowhere", "/?at=yesterday"] {
         assert_eq!(
             desk.stage.arrives(nowhere, None, Front::Windows),
-            desk.stage.arrives("/claim.attic", None, Front::Windows)
+            desk.stage.arrives("/beliefs/attic", None, Front::Windows)
         );
     }
 }

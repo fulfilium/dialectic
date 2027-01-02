@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use prodrome_fpl::fpl::Instant;
 
 use crate::record::{
-    Bar, Film, Finding, Kind, Measurement, Named, NonEmpty, Outcome, Picture, Run, Said, Source, Telling, Tree, View,
+    Bar, Film, Finding, Kind, Measurement, Named, NonEmpty, Outcome, Picture, Run, Said, Source, Tree, View,
 };
 
 /// A picture as it is drawn from one reading.
@@ -139,8 +139,12 @@ pub fn newer(finding: &Finding, tree: &Tree) -> Option<Instant> {
     dates.into_iter().max().filter(|at| *at > finding.written.at)
 }
 
-/// The date of the latest correction, since `telling` was written, of a number that it shows.
-pub fn corrected(telling: &Telling, tree: &Tree) -> Option<Instant> {
-    let dates = telling.pictures.iter().flat_map(|picture| corrections(picture, &tree.runs));
-    dates.max().filter(|at| *at > telling.written.at)
+/// The date of the latest correction, since `written`, of a number that one of `pictures` shows.
+pub fn corrected<'a>(
+    pictures: impl IntoIterator<Item = &'a Picture>,
+    written: Instant,
+    tree: &'a Tree,
+) -> Option<Instant> {
+    let dates = pictures.into_iter().flat_map(|picture| corrections(picture, &tree.runs));
+    dates.max().filter(|at| *at > written)
 }

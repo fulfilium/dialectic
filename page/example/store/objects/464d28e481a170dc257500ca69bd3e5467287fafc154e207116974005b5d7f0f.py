@@ -1,0 +1,1 @@
+Change(genesis='e2f53ba6d78d47d4340d0913a741cb1672f67fa52d8f7357d18479ec64bd517c', deps=(), event=Charted(name='towns_save', at=datetime(2026, 11, 9, 12, 0, 0), actor='lead', labels=('the field trial', 'the week before it'), bars=('9968597ef27ef1e3c78b4bbd995faf4aba08f66d9e0d9308dc6602075836bb31', '5c2b8ee82b30f2c3c566b486a7bfb9920ffdbd6cbf5bcca05fa6ae280cc7b2ca')))

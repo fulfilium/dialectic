@@ -12,7 +12,7 @@ fn a_belief_named_in_a_text_opens_beside_it() {
         desk.stage.room(Size { w: Px(w), h: Px(h) }, HomeStands::Nowhere);
         let text = desk.stage.arrives("/", None, tileshost::Front::Windows);
         let notes = Screen::from(Notebook).print();
-        let link = tileshost::mention(&dialectic_app::Page::claim(NAMED));
+        let link = tileshost::mention(&dialectic_app::Page::belief(NAMED));
         let Followed::Leads { press, .. } = desk.stage.followed(&notes, &link[1..]) else {
             panic!("{w}: the link leads nowhere, from {text}");
         };
@@ -22,6 +22,6 @@ fn a_belief_named_in_a_text_opens_beside_it() {
             drawing.windows.iter().flat_map(|window| &window.pages).map(|page| page.page.as_str()).collect();
         assert_eq!(drawing.windows.len(), 2, "{w}: {drawn:?}");
         assert!(drawn.contains(&notes.as_str()), "{w}: the text is not in view, but {drawn:?}");
-        assert!(drawn.contains(&"/dialectic/claim.few_real_days"), "{w}: {drawn:?}");
+        assert!(drawn.contains(&"/dialectic/beliefs/few_real_days"), "{w}: {drawn:?}");
     }
 }

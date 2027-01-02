@@ -1,5 +1,5 @@
-//! A dialectic store in a browser: what we found, what we believe, why, and what to test next (AGENTS.md, "Rules for
-//! the page"). It is the application of `dialectic-app` alone on a desktop of windows. The address is the whole state.
+//! A dialectic store in a browser: what is new, what we found, what we believe and why, and what runs (AGENTS.md, "Rules
+//! for the page"). It is the application of `dialectic-app` alone on a desktop of windows.
 #![forbid(unsafe_code)]
 
 mod desk;

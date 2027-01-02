@@ -194,6 +194,7 @@ dependencies = [
 name = "dialectic-page"
 version = "0.1.0"
 dependencies = [
+ "components",
  "dialectic",
  "dialectic-app",
  "prodrome-data",

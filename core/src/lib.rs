@@ -10,6 +10,7 @@
 //!   It is computed in each reading, never stored.
 //! - Confidence is GRADE's rating, computed from the record and reported in the IPCC's words (`grade`, `scale`).
 //! - The numbers and orders of one reading are one value (`weighed`), which a view looks them up in.
+//! - What is new to a reader is the difference of two readings (`news`).
 //! - Usefulness and price are Prodrome terms in FPL, read by Prodrome's evaluator (`worth`).
 //! - Proposals, the actions not yet taken, are ranked by the value they add to the goal per hour of cost (`plan`).
 //! - Forecasts implied by registered predictions are scored by Brier's rule against the base rate (`score`).
@@ -49,6 +50,7 @@ pub mod bounds;
 pub mod context;
 pub mod finding;
 pub mod grade;
+pub mod news;
 pub mod picture;
 pub mod plan;
 pub mod reading;

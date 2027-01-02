@@ -11,7 +11,7 @@ use serde::Serialize;
 use viewtree::host::Hosted;
 use viewtree::{Answer, Beside, Handle, Node, Program, Text, view};
 
-use crate::claims::{Came, Fetched};
+use crate::claims::{Came, Fetched, Posted};
 
 /// The program of one store's fetch.
 pub struct Fetch;
@@ -47,7 +47,7 @@ viewtree::kinded!(Asks: Reading, Posted);
 #[derive(Debug, Clone)]
 pub struct Msg(Asks, Answer<Text>);
 
-type Effect = prosopon::Effect<Asks, Fetched, Never>;
+type Effect = prosopon::Effect<Asks, Posted, Never>;
 type Slot = prosopon::Slot<Never, Asks>;
 
 /// How far the store is read.
@@ -107,7 +107,7 @@ impl Program for Fetch {
 }
 
 fn posted(store: Option<String>, came: Came) -> Effect {
-    Effect::Post { ask: Asks::Posted, path: Fetch::PATH.to_owned(), body: Fetched { store, came } }
+    Effect::Post { ask: Asks::Posted, path: Fetch::PATH.to_owned(), body: Posted::Fetched(Fetched { store, came }) }
 }
 
 /// An effect of the reading as one of this program's. A reading asks for files and for the time, and nothing else.
@@ -153,7 +153,7 @@ fn heard(input: prosopon::Input<Never, Never, Asks, Never>) -> Option<Msg> {
 }
 
 impl Hosted for Fetch {
-    type Told = prosopon::Effect<Handle, Fetched, Never>;
+    type Told = prosopon::Effect<Handle, Posted, Never>;
 
     fn told(effect: Effect, ask: impl FnMut(Slot) -> Handle) -> Self::Told {
         prosopon::told(effect, ask)

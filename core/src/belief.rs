@@ -345,6 +345,30 @@ pub fn rivals(leaf: &Leaf) -> BTreeSet<&str> {
     named.collect()
 }
 
+/// What a belief would be after an open test is read.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct After {
+    /// If its line holds.
+    pub held: f64,
+    /// If its line fails.
+    pub failed: f64,
+}
+
+/// The belief in `leaf` after its open prediction `id` is read, by either outcome. It is the belief that the reading will
+/// have once the outcome is written, with the same marks and the same counting of evidence that shares runs.
+pub fn after(leaf: &Leaf, id: &str) -> After {
+    let read = |outcome: Outcome| {
+        let mut leaf = leaf.clone();
+        for evidence in leaf.evidence.iter_mut().filter(|evidence| evidence.id == id) {
+            if let Source::Prediction(prediction) = &mut evidence.source {
+                prediction.outcome = outcome;
+            }
+        }
+        held(&leaf)
+    };
+    After { held: read(Outcome::Held), failed: read(Outcome::Failed) }
+}
+
 /// How far a test in a pool not yet read is expected to move the belief in `leaf`, as `movement` finds it.
 pub fn moved(leaf: &Leaf, held_if_claim: f64, held_if_rival: f64, steps: u8) -> f64 {
     match leaf.reach {

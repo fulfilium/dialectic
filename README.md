@@ -114,7 +114,7 @@ $ dialectic micropaper controller_saves --store heat-pump --actor lead --title "
 
 `dialectic context MICROPAPER` prints it as the page shows it. Beside each finding it says when evidence newer than its
 words has come out, and when a claim under it is no longer believed as it was when the words were written, with the belief
-then and now. At the top it says how many findings that touches.
+then and now. At the top it says how many findings rest on a claim that has fallen.
 
 `dialectic json --store DIR` prints the same reading as one JSON object, for a program: each claim's statement,
 belief and next cell (low, high and point), confidence, usefulness, and its evidence with outcomes and writers. The
@@ -125,27 +125,38 @@ this, never the table that `show` lays out for a person.
 
 ## The page
 
-`page/` shows a store in a browser: what we found, what we believe, why, and what to test next. It is a
-[Prosopon](https://github.com/fulfilium/prosopon) application on a desktop of windows: a list, a micropaper or a claim in a
-window beside it, and a run or a piece of evidence beside that, as far as the screen has room. Every number on it is one the
-library computes. A press on a bar of a finding opens the run it was measured on, a press there on a prediction opens what
-it said, and a press there on the claim opens the claim: three presses from a picture to the claim behind it.
-`nix run ./page` serves it with the worked example's store. It needs Chrome 105, Safari 26.2 or Firefox 147, or a later one.
+`page/` is the desk of a project: it shows a store in a browser, so that somebody who was away for three days knows in one
+minute what was found and what runs. It is a [Prosopon](https://github.com/fulfilium/prosopon) application on a desktop of
+windows: a page opens beside the one that it was opened from, as far as the screen has room. Every number on it is one the
+library computes, and a press on it opens what it rests on. `nix run ./page` serves it with the worked example's store. It
+needs Chrome 105, Safari 26.2 or Firefox 147, or a later one.
 
-![Two pages on a phone, before findings. The first, "What we believe", lists the goal's three claims with how sure we are of each, then the claims whose belief moved last, and a line at the bottom. The second is one claim in its window: "Likely, 0.90", its belief drawn as a line that steps from 0.30 to 0.90, and the evidence behind it. The claim's names stand over it, and the line at the bottom goes up and turns to the next claim.](docs/the-page.png)
+![Three pages on a phone. The first, "New to you", since 8 November: the micropaper "The controller saves a seventh" with what it found and its bars, and another that is new, which says that a belief under it has fallen from 99% to 85%. The second is that other micropaper: at the top it counts one finding of two, and at that finding the belief stands at 85% with a circle at 99%, where it was. The third is a belief in its window: how sure we are, its line over time, and the first of what it rests on.](docs/the-page.png)
 
-Its address says what is read and which windows are open, so a link shows everyone the same page:
+A project that has only a store writes no code for it. This puts its desk, with the films of the directory `things` beside
+the store, into the directory `site`:
 
-- `#` is the first page: the micropapers, the goal, what moved last, the tests to run next, every claim, the most useful first,
-  and the runs that are going. The list of every claim folds nothing, so the browser's own search finds a claim by its words.
-  The claims that add nothing to the goal stand at its end.
-- `#micropaper.NAME` is a micropaper, and `#run.NAME` is a run: its command, whether it is going or how it ended, what was
-  measured on it, the films it made and what it tested. A film of a micropaper is the file `things/SHA256` beside the store. Where the file is
-  not there, the page says in its place what the film shows and which file it is.
-- `#claim.NAME` is a claim, and `#claim.NAME/evidence.ID` a piece of its evidence. A claim is titled by its sentence, and
-  its own page shows the name that a command takes and copies it. The windows follow after a `~`.
+```console
+$ nix run "github:fulfilium/dialectic?dir=page#carry" -- my-project/store site
+```
+
+- `#` is Today: what is new, the newest micropaper with its picture first, then the beliefs that moved most, and what runs.
+  "New" means since you pressed "I have seen these", which this device keeps.
+- `#micropapers` is every micropaper, with a search, and `#micropapers/NAME` is one: its question, each finding with its
+  picture and the beliefs under it, and the tests that are still open on them. Where a belief has fallen since the words
+  were written, a sign stands at that finding. A film is the file `things/SHA256` beside the store. Where the file is not
+  there, the page says in its place what the film shows and which file it is.
+- `#beliefs` is every claim: those that moved since you looked, then the most useful first. `#beliefs/NAME` is one: how sure we
+  are, its line over time, what it rests on, and what would change it, with the number after a no and after a yes. A claim is
+  titled by its sentence, and its own page shows the name that a command takes and copies it.
+- `#beliefs/NAME/ID` is a piece of its evidence, and `#runs/NAME` is a run: its command, whether it is going or how it ended,
+  what was measured on it, the films it made and what it tested.
 - After a `?`, `store=` names another store (a URL, or `gh:owner/repo@rev/dir` for one on GitHub), `at=` an instant, and
-  `without=` a writer whose results are read as claims only.
+  `without=` a writer whose results are read as claims only. The windows follow after a `~`, so a link shows everyone the
+  same things.
+
+[`docs/desk.md`](docs/desk.md) says what each page is a function of, and what comes next: experiments, goals, and questions to
+a person.
 
 ### The claims beside your own pages
 
@@ -159,7 +170,7 @@ browser is Prosopon's (`desktop.mount`), and the fetching of a store is `page/ap
 serves a few files, and for a store of many objects: a store beside the page is one request for each object, and a page
 that carries its store makes none. It copies the films of the directory `things` beside STORE.
 
-`AGENTS.md` holds the seven rules that keep the page small.
+`AGENTS.md` holds the eight rules that keep the page small.
 
 ## Goal edges and the plan
 

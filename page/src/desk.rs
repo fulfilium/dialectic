@@ -1,20 +1,21 @@
-//! The application alone on a desktop. It keeps nothing on the device: the address says every window.
+//! The application alone on a desktop. The address says every window, and the device keeps what the person has seen.
 
-use dialectic_app::{Claims, Fetched, Page, Reader, Sheet};
+use components::Application;
+use dialectic_app::{Claims, Page, Posted, Reader, Sheet};
 use prosopon::Never;
 use tiles::{Address, Px, Size};
 use tileshost::{Rules, Stage, Step};
 
-/// The lengths of the desktop, in pixels at the 16px root. A side is comfortable from 320 px high, so that on a phone a
-/// window that opens stands under the one it was opened from.
+/// The lengths of the desktop, in pixels at the 16px root. A side is comfortable from 420 px high, so that on a phone a
+/// window that opens covers the one it was opened from, and a page is read whole.
 pub const RULES: Rules = Rules {
     measures: tiles::Measures {
         divider: Px(16),
         bar: Px(24),
         names: Px(48),
-        easy: Size { w: Px(340), h: Px(320) },
+        easy: Size { w: Px(340), h: Px(420) },
         tight: Size { w: Px(210), h: Px(150) },
-        tall: Px(320),
+        tall: Px(420),
     },
     tap: Px(44),
     keep: 8,
@@ -45,13 +46,13 @@ impl tileshost::Desk for Desk {
     type Page = Page;
     type Told = Sheet;
     type Act = Never;
-    type Posted = Fetched;
+    type Posted = Posted;
 
-    /// The desktop of a document that opens at `address`: the list of claims alone, of the store the address names, until
-    /// the host says it arrives there.
-    fn open(_: Option<&str>, address: &str) -> Desk {
-        let first = Page::claims(Reader::of(address));
-        Desk { stage: Stage::restored(None, &first, RULES), claims: Claims::default() }
+    /// The desktop of a document that opens at `address`: the first page alone, of the store the address names, until the
+    /// host says it arrives there.
+    fn open(kept: Option<&str>, address: &str) -> Desk {
+        let first = Page::today(Reader::of(address));
+        Desk { stage: Stage::restored(None, &first, RULES), claims: Claims::open(kept) }
     }
 
     fn stage(&self) -> &Stage<Page> {
@@ -74,11 +75,19 @@ impl tileshost::Desk for Desk {
         match act {}
     }
 
-    fn posted(&mut self, fetched: Fetched) {
-        self.claims.fetched(fetched);
+    fn posted(&mut self, posted: Posted) {
+        self.claims.posted(posted);
+    }
+
+    fn kept(&self) -> Option<String> {
+        Some(self.claims.kept())
     }
 
     fn things(&self, list: &Page) -> Vec<Page> {
         self.claims.things(list)
+    }
+
+    fn applications(&self) -> Vec<Application> {
+        self.claims.applications(&self.stage.desktop().focused().reader)
     }
 }

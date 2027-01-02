@@ -1,28 +1,37 @@
-//! What a page says: which of the library's numbers stand where, as data. [`Claims::sheet`] makes one from the store and a
-//! place, and [`crate::Shown`] draws it. Nothing here computes a number.
+//! What a page says: which of the library's numbers stand where, as data. [`Claims::sheet`] makes one from the store, what
+//! the person has seen and a place, and [`crate::Shown`] draws it. Nothing here computes a number.
 
 use std::time::Duration;
 
 use dialectic::Weighed;
 use dialectic::belief::rivals;
-use dialectic::context::{Context, Exhibit};
+use dialectic::context::{Above, Context, Exhibit, Stands};
 use dialectic::finding::{Drawing, Drawn, draw};
+use dialectic::news::Change;
 use dialectic::picture::{self, Picture};
-use dialectic::record::{Film, Finding, Kind, Run, Section, State, Telling};
-use dialectic::weighed::{Dated, Since};
+use dialectic::record::{Film, Finding, Kind, Micropaper, Run, Section, State, Telling};
+use dialectic::weighed::{Dated, Shifted, Since};
 use dialectic::words;
+use dialectic::worth::OpenTest;
 use prodrome_fpl::fpl::Instant;
 use prodrome_json::FromJson;
 use serde::{Deserialize, Serialize};
 
-use crate::claims::{Claims, Read};
+use crate::claims::{Claims, Look, Read};
 use crate::place::{Page, Sight};
+
+/// How many rows a list shows before it folds.
+pub(crate) const FEW: u16 = 7;
+/// How many rows a list shows that stands among others on a page.
+const AMONG: u16 = 3;
 
 /// One page.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, FromJson)]
 pub struct Sheet {
     /// The page's title.
     pub title: String,
+    /// What stands under the title.
+    pub facts: Vec<String>,
     /// What it holds.
     pub parts: Vec<Part>,
 }
@@ -31,15 +40,13 @@ pub struct Sheet {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, FromJson)]
 #[serde(tag = "type")]
 pub enum Part {
-    /// How sure we are of a claim, and what stands beside that.
-    Sure {
-        /// The word and its number.
-        sure: String,
-        /// The confidence, the next cell and the worth.
-        standing: String,
-    },
     /// A sentence of the page.
     Sentence {
+        /// In words.
+        words: String,
+    },
+    /// A sentence in the small type.
+    Note {
         /// In words.
         words: String,
     },
@@ -48,36 +55,31 @@ pub enum Part {
         /// Its line.
         belief: Belief,
     },
-    /// Rows under a heading: the first seven, the others folded, and those that moved nothing folded after them.
-    Section {
+    /// Rows, under a heading if they have one.
+    Rows {
         /// The heading.
-        heading: String,
-        /// The rows.
+        heading: Option<String>,
+        /// The rows, of which there is at least one.
         rows: Vec<Row>,
-        /// The rows that moved nothing.
-        idle: Vec<Row>,
+        /// Where the list folds.
+        cut: Cut,
     },
-    /// Rows under a heading that never fold, so that a browser's search finds each by its words.
-    Every {
-        /// The heading.
-        heading: String,
-        /// The rows.
-        rows: Vec<Row>,
+    /// A field to search with, and the lists that it searches.
+    Search {
+        /// What the field says while it is empty.
+        label: String,
+        /// The lists.
+        lists: Vec<Found>,
+    },
+    /// "I have seen these", which posts the look.
+    Seen {
+        /// What the person has then seen.
+        look: Look,
     },
     /// The claim's name in a command, with a button that copies it.
     Named {
         /// The name.
         name: String,
-    },
-    /// How the store was read, and what of it was not.
-    Note {
-        /// In words.
-        words: String,
-    },
-    /// The first seven rows under no heading, and the others folded.
-    Rows {
-        /// The rows.
-        rows: Vec<Row>,
     },
     /// A section of a micropaper: its heading, and what stands under it.
     Chapter {
@@ -85,13 +87,6 @@ pub enum Part {
         heading: String,
         /// What stands under the heading.
         parts: Vec<Part>,
-    },
-    /// Bars on one scale, each a press away from its run.
-    Bars {
-        /// What they measure.
-        caption: String,
-        /// The bars.
-        bars: Vec<Bar>,
     },
     /// A number in a sentence, the number a press away from its run.
     Quoted {
@@ -117,39 +112,61 @@ pub enum Part {
     },
 }
 
-/// One bar.
+/// Where a list folds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, FromJson)]
+#[serde(tag = "type")]
+pub enum Cut {
+    /// After so many rows.
+    After {
+        /// How many.
+        rows: u16,
+    },
+    /// Nowhere, so that the browser's own search finds each row by its words.
+    Nowhere,
+}
+
+/// A list that a field searches.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, FromJson)]
-pub struct Bar {
-    /// What it is called.
-    pub label: String,
-    /// Its number with its unit.
-    pub value: String,
-    /// Its length, from 0 to 1.
-    pub share: f64,
-    /// What it was measured on, where the bars differ in it.
-    pub facts: String,
+pub struct Found {
+    /// Its heading.
+    pub heading: String,
+    /// Its rows.
+    pub rows: Vec<Sought>,
+}
+
+/// A row that is found by words that it does not show.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, FromJson)]
+pub struct Sought {
+    /// All the words it is found by, in small letters.
+    pub words: String,
+    /// The row.
+    pub row: Row,
+}
+
+/// One row: a thing, what stands under it, and its number on a scale if it has one.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, FromJson)]
+pub struct Row {
+    /// Its words.
+    pub title: String,
+    /// The line under them.
+    pub facts: Vec<String>,
+    /// Its number.
+    pub value: Option<Value>,
     /// Where a press leads.
     pub to: To,
 }
 
-/// One row.
+/// A number with its place on a scale from 0 to 1.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, FromJson)]
-#[serde(tag = "type")]
-pub enum Row {
-    /// A thing with a line under it.
-    Item {
-        /// Its words.
-        title: String,
-        /// The line under them.
-        facts: String,
-        /// Where a press leads.
-        to: To,
-    },
-    /// A sentence alone.
-    Said {
-        /// It.
-        words: String,
-    },
+pub struct Value {
+    /// The number in words.
+    pub words: String,
+    /// The place.
+    pub place: f64,
+    /// Where it stood before.
+    pub was: Option<f64>,
+    /// Where else it could stand.
+    pub could: Vec<f64>,
 }
 
 /// Where a press on a row leads.
@@ -217,22 +234,65 @@ pub struct End {
 impl Claims {
     /// What `page` says. `open` is every page that stands in a window, which its rows mark.
     pub fn sheet(&self, page: &Page, open: &[Page]) -> Sheet {
-        let only = |words: String| Sheet { title: self.name(page), parts: vec![Part::Sentence { words }] };
+        let only =
+            |words: String| Sheet { title: self.title(page), facts: Vec::new(), parts: vec![Part::Sentence { words }] };
         let (read, left_out) = match self.read(&page.reader) {
             Read::Coming => return only("Reading the store".to_owned()),
             Read::Failed(words) => return only(words),
             Read::Held(read, left_out) => (read, left_out),
         };
         let at = At { page, read: &read, open };
-        let mut parts = match &page.sight {
-            Sight::Claims => at.claims(),
-            Sight::Claim(name) => at.claim(name),
-            Sight::Evidence { claim, id } => at.evidence(claim, id),
+        let (facts, parts) = match &page.sight {
+            Sight::Today => match self.today(&at, left_out) {
+                Ok(today) => return today,
+                Err(words) => return only(words),
+            },
+            Sight::Micropapers => match self.news(&page.reader, &read) {
+                Ok((_, news)) => (Vec::new(), at.micropapers(&news.micropapers)),
+                Err(words) => return only(words),
+            },
+            Sight::Beliefs => match self.news(&page.reader, &read) {
+                Ok((looked, news)) => (Vec::new(), at.beliefs(looked, &news.moved)),
+                Err(words) => return only(words),
+            },
+            Sight::Belief(name) => (Vec::new(), at.belief(name)),
+            Sight::Evidence { claim, id } => (Vec::new(), at.evidence(claim, id)),
             Sight::Micropaper(name) => at.micropaper(name),
-            Sight::Run(name) => at.run(name),
+            Sight::Run(name) => (Vec::new(), at.run(name)),
         };
+        Sheet { title: self.title(page), facts, parts }
+    }
+
+    /// The first page: the newest micropaper with its picture, the others that are new, the beliefs that moved most, and
+    /// what runs. Where no micropaper is new, the latest ones stand there.
+    fn today(&self, at: &At<'_>, left_out: usize) -> Result<Sheet, String> {
+        let read = at.read;
+        let (looked, news) = self.news(&at.page.reader, read)?;
+        let seen = |at: Instant| words::day(at, read.tree.at);
+        let (title, facts) = match looked {
+            _ if news.is_empty() => ("Nothing new", looked.map(|at| format!("You have seen all up to {}", seen(at)))),
+            _ => ("New to you", looked.map(|at| format!("Since {}", seen(at)))),
+        };
+        let mut parts = Vec::new();
+        let new: Vec<&Dated> = read.micropapers.iter().filter(|dated| news.micropapers.contains(&dated.name)).collect();
+        if let Some((first, others)) = new.split_first() {
+            parts.push(Part::Rows { heading: None, rows: vec![at.micropaper_row(first)], cut: Cut::Nowhere });
+            let finding = &read.tree.micropapers[&first.name].findings.first.finding;
+            parts
+                .push(Part::Chapter { heading: finding.says.as_str().to_owned(), parts: at.picture(&finding.picture) });
+            parts.extend(list("Also new", FEW, others.iter().map(|dated| at.micropaper_row(dated)).collect()));
+        }
+        parts.extend(list("What moved", AMONG, news.moved.iter().map(|change| at.moved(change)).collect()));
+        if !news.is_empty() {
+            parts.push(Part::Seen { look: Claims::look(&at.page.reader, read) });
+        }
+        if new.is_empty() {
+            let latest = read.micropapers.iter().take(usize::from(AMONG)).map(|dated| at.micropaper_row(dated));
+            parts.extend(list("The latest", AMONG, latest.collect()));
+        }
+        parts.extend(list("Running now", FEW, read.going.iter().map(|name| at.going(name)).collect()));
         parts.push(Part::Note { words: at.note(left_out) });
-        Sheet { title: self.name(page), parts }
+        Ok(Sheet { title: title.to_owned(), facts: facts.into_iter().collect(), parts })
     }
 }
 
@@ -244,94 +304,95 @@ struct At<'a> {
 }
 
 impl At<'_> {
-    /// The micropapers, the goal's claims, what moved a belief last, the tests to run next, every claim, the most useful
-    /// first, and the runs that are going.
-    fn claims(&self) -> Vec<Part> {
+    fn micropapers(&self, new: &[String]) -> Vec<Part> {
         let read = self.read;
-        let micropapers: Vec<Row> = read.micropapers.iter().map(|dated| self.micropaper_row(dated)).collect();
-        let micropapers = list("Micropapers", micropapers);
-        let going = read.going.iter().map(|name| {
-            let since = words::since(&read.tree.runs[name], read.tree.at);
-            Row::Item { title: name.clone(), facts: since, to: self.to(Sight::Run(name.clone())) }
-        });
-        let going = list("Runs that are going", going.collect());
-        let goal = read.by_usefulness.iter().filter(|name| read.tree.delivers.contains_key(*name));
-        let goal = goal.map(|name| self.row(name)).collect();
-        let last = read.latest.iter().map(|of| self.claim_row(&of.claim, words::moves(of, read.tree.at))).collect();
-        let tests = read.tests.iter().map(|of| self.claim_row(&of.claim, words::test(of))).collect();
-        let every: Vec<Row> = read.by_usefulness.iter().map(|name| self.row(name)).collect();
-        let every =
-            (!every.is_empty()).then(|| Part::Every { heading: format!("Every claim ({})", every.len()), rows: every });
-        let claims = [list("The goal", goal), list("What moved a belief last", last), list("What to test next", tests)];
-        std::iter::once(micropapers).chain(claims).chain([every, going]).flatten().collect()
+        let sought = |dated: &Dated| Sought {
+            words: words_of(&read.tree.micropapers[&dated.name]).to_lowercase(),
+            row: self.micropaper_row(dated),
+        };
+        let (new, seen): (Vec<&Dated>, Vec<&Dated>) =
+            read.micropapers.iter().partition(|dated| new.contains(&dated.name));
+        let found = |heading: &str, of: Vec<&Dated>| {
+            (!of.is_empty()).then(|| Found { heading: heading.to_owned(), rows: of.into_iter().map(sought).collect() })
+        };
+        let lists = [found("New to you", new), found("Seen", seen)].into_iter().flatten().collect();
+        vec![Part::Search { label: "Find a micropaper".to_owned(), lists }]
     }
 
+    /// A micropaper in a list. Where a belief under it has fallen since, it says which way the numbers went.
     fn micropaper_row(&self, dated: &Dated) -> Row {
         let micropaper = &self.read.tree.micropapers[&dated.name];
-        let beliefs = micropaper.claims().into_iter().map(|claim| self.read.claims[claim].belief);
-        let moved = (dated.moved(), micropaper.findings().count());
-        let newer = dated.sections.iter().filter_map(|since| since.newer).max();
-        Row::Item {
+        let fell = dated.sections.iter().flat_map(|since| &since.shifted).find(|shifted| shifted.fell());
+        let day = words::day(micropaper.written.at, self.read.tree.at);
+        Row {
             title: words::sentence(micropaper.title.as_str()),
-            facts: words::listed(beliefs, &micropaper.written, moved, newer, self.read.tree.at),
+            facts: std::iter::once(day).chain(fell.map(|of| words::fell(of.then, of.now))).collect(),
+            value: None,
             to: self.to(Sight::Micropaper(dated.name.clone())),
         }
     }
 
-    /// One micropaper: how many of its findings rest on a belief that has moved, the question, its sections in order and
-    /// what it builds on. Its title is the page's.
-    fn micropaper(&self, name: &str) -> Vec<Part> {
+    /// One micropaper: how many of its findings rest on a belief that has fallen, the question, its sections in order,
+    /// what is still open and what it builds on. Its title is the page's.
+    fn micropaper(&self, name: &str) -> (Vec<String>, Vec<Part>) {
         let read = self.read;
-        let seen = read.tree.at;
         let Some(dated) = read.micropapers.iter().find(|dated| dated.name == name) else {
-            return vec![Part::Sentence { words: format!("This store holds no micropaper {name} at this instant.") }];
+            let words = format!("This store holds no micropaper {name} at this instant.");
+            return (Vec::new(), vec![Part::Sentence { words }]);
         };
         let micropaper = &read.tree.micropapers[name];
-        let mut parts = Vec::new();
-        if dated.moved() > 0 {
-            let words = words::moved_findings(dated.moved(), micropaper.findings().count());
-            parts.push(Part::Sentence { words });
-        }
-        parts.push(Part::Sentence { words: micropaper.asks.as_str().to_owned() });
-        parts.extend(micropaper.sections().zip(&dated.sections).map(|(section, since)| match section {
+        let fallen = dated.fallen();
+        let fallen =
+            (fallen > 0).then(|| Part::Note { words: words::fallen(fallen, micropaper.findings().count()) + "." });
+        let asks = Part::Sentence { words: micropaper.asks.as_str().to_owned() };
+        let sections = micropaper.sections().zip(&dated.sections).map(|(section, since)| match section {
             Section::Finding(finding) => self.finding(finding, since),
             Section::Telling(telling) => self.telling(telling, since),
-        }));
-        let builds_on = micropaper.builds_on.iter().map(|on| Row::Said { words: words::sentence(on.as_str()) });
-        parts.extend(list("It builds on", builds_on.collect()));
-        parts.push(Part::Note { words: words::micropaper(&micropaper.written, seen) });
-        parts
+        });
+        let claims = micropaper.claims();
+        let open = read.tests.iter().filter(|of| claims.contains(&of.claim.as_str()));
+        let open = open.flat_map(|of| of.rows().map(|test| (of.claim.as_str(), test)));
+        let open = open.map(|(claim, test)| {
+            let title = words::title(claim, &read.tree.claims[claim]);
+            self.test(claim, test, title, vec![words::named(&test.evidence)])
+        });
+        let builds_on = micropaper.builds_on.iter().map(|on| words_alone(words::sentence(on.as_str())));
+        let after = [list("Still open", AMONG, open.collect()), list("It builds on", FEW, builds_on.collect())];
+        let parts = fallen.into_iter().chain([asks]).chain(sections).chain(after.into_iter().flatten()).collect();
+        let written = &micropaper.written;
+        (vec![words::day(written.at, read.tree.at), format!("by {}", written.by)], parts)
     }
 
-    /// A finding under its statement: what has been learned since it was written, its picture and the claims it rests on.
+    /// A finding under its statement: its picture, the claims it rests on, and a sign where one of them has fallen or a
+    /// number was corrected since it was written.
     fn finding(&self, finding: &Finding, since: &Since) -> Part {
-        let read = self.read;
-        let several = !finding.claims.rest.is_empty();
-        let mut parts: Vec<Part> = since
-            .shifted
-            .iter()
-            .map(|s| {
-                let title = several.then(|| words::title(&s.claim, &read.tree.claims[&s.claim]));
-                Part::Sentence { words: words::shifted(title.as_deref(), s.then, s.now) }
-            })
-            .collect();
-        parts.extend(since.newer.map(|at| Part::Sentence { words: words::newer(at, read.tree.at) }));
-        parts.extend(self.picture(&finding.picture));
-        parts.push(Part::Note { words: "It rests on".to_owned() });
-        parts.push(Part::Rows { rows: finding.claims.iter().map(|claim| self.row(claim)).collect() });
+        let mut parts = self.picture(&finding.picture);
+        let rows =
+            finding.claims.iter().map(|claim| match since.shifted.iter().find(|shifted| shifted.claim == *claim) {
+                Some(Shifted { then, .. }) => self.belief_row(claim, then.point, vec![words::then(*then)]),
+                None => self.belief_row(claim, None, Vec::new()),
+            });
+        parts.push(Part::Rows { heading: None, rows: rows.collect(), cut: Cut::After { rows: AMONG } });
+        let fell = since.shifted.iter().any(Shifted::fell).then(|| words::TOO_MUCH.to_owned());
+        parts.extend(fell.into_iter().chain(self.corrected(since)).map(|words| Part::Note { words }));
         Part::Chapter { heading: finding.says.as_str().to_owned(), parts }
     }
 
     fn telling(&self, telling: &Telling, since: &Since) -> Part {
         let mut parts = vec![Part::Sentence { words: telling.words.as_str().to_owned() }];
-        parts.extend(since.newer.map(|at| Part::Sentence { words: words::newer(at, self.read.tree.at) }));
         parts.extend(telling.pictures.iter().flat_map(|picture| self.picture(picture)));
+        parts.extend(self.corrected(since).map(|words| Part::Note { words }));
         Part::Chapter { heading: telling.heading.as_str().to_owned(), parts }
+    }
+
+    fn corrected(&self, since: &Since) -> Option<String> {
+        since.corrected.map(|at| words::corrected(at, self.read.tree.at) + ".")
     }
 
     /// A picture of a micropaper, as `finding::draw` drew it. Under a film stands the way to the run that made it.
     fn picture(&self, picture: &dialectic::record::Picture) -> Vec<Part> {
         let read = self.read;
+        let rows = |rows: Vec<Row>| Part::Rows { heading: None, rows, cut: Cut::After { rows: FEW } };
         match draw(picture, &read.tree.runs) {
             Drawing::Number { before, number, after } => vec![Part::Quoted {
                 before: before.to_owned(),
@@ -345,32 +406,57 @@ impl At<'_> {
                 }
                 let differ = bars.iter().any(|bar| on(bar.number) != on(bars.first.number));
                 let caption = words::caption(bars.iter().map(|bar| &bar.number.measurement.of));
-                let bars = bars.iter().map(|bar| Bar {
-                    label: bar.label.as_str().to_owned(),
-                    value: words::amount(&bar.number.measurement.of),
-                    share: bar.share,
-                    facts: if differ { words::sentence(on(bar.number)) } else { String::new() },
+                let bars = bars.iter().map(|bar| Row {
+                    title: words::sentence(bar.label.as_str()),
+                    facts: if differ { vec![words::sentence(on(bar.number))] } else { Vec::new() },
+                    value: Some(Value {
+                        words: words::amount(&bar.number.measurement.of),
+                        place: bar.share,
+                        was: None,
+                        could: Vec::new(),
+                    }),
                     to: self.to(Sight::Run(bar.number.run.to_owned())),
                 });
-                vec![Part::Bars { caption, bars: bars.collect() }]
+                vec![Part::Note { words: caption }, rows(bars.collect())]
             }
             Drawing::Apart(numbers) => {
-                let rows = numbers.iter().map(|(label, number)| Row::Item {
+                let numbers = numbers.iter().map(|(label, number)| Row {
                     title: format!("{}: {}", label.as_str(), words::amount(&number.measurement.of)),
-                    facts: words::sentence(number.measurement.of.quantity.as_str()),
+                    facts: vec![words::sentence(number.measurement.of.quantity.as_str())],
+                    value: None,
                     to: self.to(Sight::Run(number.run.to_owned())),
                 });
-                vec![Part::Note { words: words::APART.to_owned() }, Part::Rows { rows: rows.collect() }]
+                vec![Part::Note { words: words::APART.to_owned() }, rows(numbers.collect())]
             }
             Drawing::Film { run, film } => {
-                let made = Row::Item {
+                let made = Row {
                     title: "The run that made it".to_owned(),
-                    facts: words::state(&read.tree.runs[run], read.tree.at),
+                    facts: vec![words::state(&read.tree.runs[run], read.tree.at)],
+                    value: None,
                     to: self.to(Sight::Run(run.to_owned())),
                 };
-                vec![filmed(film, run), Part::Rows { rows: vec![made] }]
+                vec![filmed(film, run), rows(vec![made])]
             }
             Drawing::Unread => vec![Part::Note { words: words::UNREAD.to_owned() }],
+        }
+    }
+
+    /// A run that is going, by what it tests.
+    fn going(&self, name: &str) -> Row {
+        let read = self.read;
+        let run = &read.tree.runs[name];
+        let mut claims: Vec<String> = Vec::new();
+        for exhibit in run.tests.iter().filter_map(|id| Exhibit::of(read, id)) {
+            let title = words::title(exhibit.claim, &read.tree.claims[exhibit.claim]);
+            if !claims.contains(&title) {
+                claims.push(title);
+            }
+        }
+        Row {
+            title: words::testing(name, &claims),
+            facts: vec![words::since(run, read.tree.at), format!("run {name}")],
+            value: None,
+            to: self.to(Sight::Run(name.to_owned())),
         }
     }
 
@@ -387,81 +473,129 @@ impl At<'_> {
             State::Going => None,
             State::Ended { written, .. } => Some(Part::Note { words: words::written(written, seen) }),
         });
-        let command = (run.command.clone(), words::launch(run, seen));
-        parts.extend(list("What it ran", said(std::iter::once(command))));
+        let tested = run.tests.iter().filter_map(|id| Exhibit::of(read, id)).map(|exhibit| Row {
+            title: words::exhibit(&exhibit, seen).0,
+            facts: vec![words::title(exhibit.claim, &read.tree.claims[exhibit.claim])],
+            value: None,
+            to: self.to(Sight::Evidence { claim: exhibit.claim.to_owned(), id: exhibit.evidence.id.clone() }),
+        });
+        parts.extend(list("What it tests", FEW, tested.collect()));
         let measured = run.measurements.iter().map(|m| words::measurement(m, seen));
-        parts.extend(list("Measured", said(measured)));
+        parts.extend(list("Measured", FEW, said(measured)));
         let films: Vec<Part> = run.films.iter().map(|film| filmed(film, name)).collect();
         parts.extend((!films.is_empty()).then(|| Part::Chapter { heading: "It made".to_owned(), parts: films }));
-        let tested = run.tests.iter().filter_map(|id| Exhibit::of(read, id)).map(|exhibit| {
-            let sight = Sight::Evidence { claim: exhibit.claim.to_owned(), id: exhibit.evidence.id.clone() };
-            let (title, _) = words::exhibit(&exhibit, seen);
-            let claim = words::title(exhibit.claim, &read.tree.claims[exhibit.claim]);
-            Row::Item { title, facts: claim, to: self.to(sight) }
-        });
-        parts.extend(list("What it tested", tested.collect()));
+        let command = (run.command.clone(), words::launch(run, seen));
+        parts.extend(list("What it ran", FEW, said(std::iter::once(command))));
         parts
     }
 
-    /// One claim: how sure we are, how the belief came there, what the claim is for, its evidence and its open tests. Its
-    /// sentence is the page's title.
-    fn claim(&self, name: &str) -> Vec<Part> {
+    /// Every claim: those that moved since the person looked, and the others, the most useful first.
+    fn beliefs(&self, looked: Option<Instant>, moved: &[Change]) -> Vec<Part> {
+        let others = self.read.by_usefulness.iter().filter(|name| moved.iter().all(|change| change.claim != **name));
+        let others = others.map(|name| self.belief_row(name, None, Vec::new())).collect();
+        let still = moved.is_empty();
+        let moved = moved.iter().map(|change| self.moved(change)).collect();
+        let since = looked.map_or("Moved since they were stated", |_| "Moved since you looked");
+        let whole = |heading: Option<&str>, rows: Vec<Row>| {
+            (!rows.is_empty()).then(|| Part::Rows { heading: heading.map(str::to_owned), rows, cut: Cut::Nowhere })
+        };
+        [whole(Some(since), moved), whole((!still).then_some("The others"), others)].into_iter().flatten().collect()
+    }
+
+    /// One claim: how sure we are, how the belief came there, what it rests on, what would change it, and what hangs on
+    /// it. Its sentence is the page's title.
+    fn belief(&self, name: &str) -> Vec<Part> {
         let read = self.read;
         let Some(context) = Context::of(read, name) else {
             return vec![Part::Sentence { words: format!("This store holds no claim {name} at this instant.") }];
         };
         let (tree, numbers, seen) = (&read.tree, context.numbers, read.tree.at);
-        let head =
-            Part::Sure { sure: words::sure(numbers.belief), standing: words::standing(numbers, tree.goal.as_ref()) };
-        let rows = |names: &[&str]| names.iter().map(|name| self.row(name)).collect::<Vec<_>>();
-        let purpose = tree.goal.as_ref().map(|_| Row::Said { words: words::purpose(&context).to_owned() });
-        let aside = context.aside().map(|above| {
-            let facts = format!("{}: {}", words::sure(read.claims[above.parent].belief), words::edge(above));
-            self.claim_row(above.parent, facts)
-        });
-        let beside = context.above.iter().map(|above| {
-            let parent = words::title(above.parent, &tree.claims[above.parent]);
-            list(&format!("What else bears on: {parent}"), rows(&above.siblings))
-        });
-        let pieces = |of: &[Exhibit], words: fn(&Exhibit, Instant) -> (String, String)| {
-            let piece = |e: &Exhibit| {
-                let (title, facts) = words(e, seen);
-                let sight = Sight::Evidence { claim: name.to_owned(), id: e.evidence.id.clone() };
-                Row::Item { title, facts, to: self.to(sight) }
-            };
-            of.iter().map(piece).collect::<Vec<_>>()
-        };
-        let why = match &context.claim.kind {
+        let sure = words::sure(numbers.belief);
+        let words = format!("{sure}. {}", words::standing(numbers, tree.goal.as_ref()));
+        let mut parts = vec![Part::Sentence { words }];
+        match &context.claim.kind {
             Kind::Leaf(leaf) => {
-                let began = Row::Item {
+                let picture = Picture::of(context.claim, leaf, &numbers.course, seen);
+                let began = Row {
                     title: words::prior(&leaf.prior),
-                    facts: words::sentence(&leaf.prior.why),
+                    facts: vec![words::sentence(&leaf.prior.why)],
+                    value: Some(at_place(words::chance(leaf.prior.p), leaf.prior.p)),
                     to: To::Nowhere,
                 };
-                let steps = [pieces(&context.moved, words::exhibit), vec![began]].concat();
-                let idle = pieces(&context.idle, words::exhibit);
-                let others = rivals(leaf).iter().map(|r| Row::Said { words: words::sentence(r) }).collect();
-                let picture = Picture::of(context.claim, leaf, &numbers.course, seen);
-                vec![
-                    Some(Part::Belief { belief: belief(&picture) }),
-                    Some(Part::Section { heading: "Why".to_owned(), rows: steps, idle }),
-                    list("What else could explain it", others),
-                ]
+                let rests = context.moved.iter().map(|exhibit| self.evidence_row(exhibit)).chain([began]).collect();
+                let idle = context.idle.iter().map(|exhibit| self.evidence_row(exhibit)).collect();
+                let tests = context.open.iter().filter_map(|exhibit| match exhibit.stands {
+                    Stands::Open(test) => {
+                        let title = format!("Test {}", words::named(exhibit.evidence));
+                        Some(self.test(name, test, title, Vec::new()))
+                    }
+                    Stands::Read(_) | Stands::Aside => None,
+                });
+                let others = rivals(leaf).iter().map(|rival| words_alone(words::sentence(rival))).collect();
+                parts.push(Part::Belief { belief: belief(&picture) });
+                parts.extend(list("What it rests on", FEW, rests));
+                // What is said of the claim itself changes how its evidence is counted, and so where the line stands.
+                let counted = said(context.remarks.iter().map(|remark| words::remark(remark, seen)));
+                parts.extend(list("How it is counted", FEW, counted));
+                parts.extend(list("Read, and moved nothing", 0, idle));
+                parts.extend(list("What would change it", FEW, tests.collect()));
+                parts.extend(list("What else could explain it", FEW, others));
             }
             Kind::Parent(parent) => {
-                vec![list(words::rule(parent.rule), parent.parts.iter().map(|part| self.row(part)).collect())]
+                let rests = parent.parts.iter().map(|part| self.belief_row(part, None, Vec::new())).collect();
+                parts.extend(list(words::rule(parent.rule), FEW, rests));
             }
-        };
-        let tests = list("What to test next", pieces(&context.open, |e, _| words::open(e)));
-        let up = rows(context.up.as_deref().unwrap_or_default());
-        let goal = list("What it is for", purpose.into_iter().chain(up).collect());
+        }
+        let told = read.micropapers.iter().filter(|dated| tree.micropapers[&dated.name].claims().contains(&name));
+        let above = context
+            .above
+            .iter()
+            .map(|above: &Above<'_>| self.belief_row(above.parent, None, vec![words::sentence(words::edge(above))]));
+        let named = tree.goal.as_ref().filter(|_| context.up.as_ref().is_some_and(Vec::is_empty));
+        let named = named.map(|_| words_alone(words::purpose(&context).to_owned()));
+        let beneath = context.beneath.iter().map(|child| self.belief_row(child, None, Vec::new()));
         let around = [
-            list("What bears on it", rows(&context.beneath)),
-            list("What was said of it", said(context.remarks.iter().map(|r| words::remark(r, seen)))),
+            list("What hangs on it", FEW, named.into_iter().chain(above).collect()),
+            list("What bears on it", FEW, beneath.collect()),
+            list("Where it is told", FEW, told.map(|dated| self.micropaper_row(dated)).collect()),
             Some(Part::Named { name: name.to_owned() }),
         ];
-        let after = [tests, goal, list("It also bears on", aside.into_iter().collect())];
-        std::iter::once(Some(head)).chain(why).chain(after).chain(beside).chain(around).flatten().collect()
+        parts.extend(around.into_iter().flatten());
+        parts
+    }
+
+    /// A piece of evidence in the list of its claim: what it is, and where it took the belief.
+    fn evidence_row(&self, exhibit: &Exhibit<'_>) -> Row {
+        let seen = self.read.tree.at;
+        let to = self.to(Sight::Evidence { claim: exhibit.claim.to_owned(), id: exhibit.evidence.id.clone() });
+        match exhibit.stands {
+            Stands::Read(step) if words::chance(step.from) != words::chance(step.to) => Row {
+                title: words::sentence(&words::piece(step, seen)),
+                facts: vec![words::was(step.from), words::named(exhibit.evidence)],
+                value: Some(Value { was: Some(step.from), ..at_place(words::chance(step.to), step.to) }),
+                to,
+            },
+            Stands::Read(_) | Stands::Open(_) | Stands::Aside => {
+                let (title, facts) = words::exhibit(exhibit, seen);
+                Row { title, facts: vec![facts], value: None, to }
+            }
+        }
+    }
+
+    /// An open test of `claim`: where the belief stands, and where a no and a yes would leave it.
+    fn test(&self, claim: &str, test: &OpenTest, title: String, facts: Vec<String>) -> Row {
+        let now = self.read.claims[claim].belief.low;
+        let id = test.evidence.id.clone();
+        let runs = Exhibit::of(self.read, &id).and_then(|exhibit| words::tested_by(&exhibit.runs));
+        Row {
+            title,
+            facts: facts.into_iter().chain(runs).collect(),
+            value: Some(Value {
+                could: vec![test.after.failed, test.after.held],
+                ..at_place(words::either(test), now)
+            }),
+            to: self.to(Sight::Evidence { claim: claim.to_owned(), id }),
+        }
     }
 
     /// One piece of evidence: what it did, the claim it bears on, and what the store says of it in the order it happened.
@@ -472,14 +606,18 @@ impl At<'_> {
                 words: format!("This store holds no evidence {id} on the claim {claim} at this instant."),
             }];
         };
-        let did = Part::Sentence { words: words::did(&exhibit, read.tree.at) };
+        let told = words::told(&exhibit, read.tree.at).into_iter().map(|told| Row {
+            title: told.said,
+            facts: vec![told.under].into_iter().filter(|under| !under.is_empty()).collect(),
+            value: None,
+            // The launch of a run leads to the run.
+            to: told.run.map_or(To::Nowhere, |run| self.to(Sight::Run(run.to_owned()))),
+        });
         let after = [
-            list("What it bears on", vec![self.row(exhibit.claim)]),
-            list(
-                "What was written",
-                words::told(&exhibit, read.tree.at).into_iter().map(|told| self.told(told)).collect(),
-            ),
+            list("What it bears on", FEW, vec![self.belief_row(exhibit.claim, None, Vec::new())]),
+            list("What was written", FEW, told.collect()),
         ];
+        let did = Part::Sentence { words: words::did(&exhibit, read.tree.at) };
         std::iter::once(did).chain(after.into_iter().flatten()).collect()
     }
 
@@ -493,27 +631,46 @@ impl At<'_> {
         format!("{}{without}{missing}", words::as_of(self.read.tree.at))
     }
 
-    /// A line of a test's history. The launch of a run leads to the run.
-    fn told(&self, told: words::Told<'_>) -> Row {
-        let to = told.run.map_or(To::Nowhere, |run| self.to(Sight::Run(run.to_owned())));
-        Row::Item { title: told.said, facts: told.under, to }
-    }
-
     fn to(&self, sight: Sight) -> To {
         let to = self.page.to(sight);
         let href = to.href();
         if to != *self.page && self.open.contains(&to) { To::Open { href } } else { To::Page { href } }
     }
 
-    /// A claim in a list, linked to its page.
-    fn row(&self, name: &str) -> Row {
-        self.claim_row(name, words::sure(self.read.claims[name].belief))
+    fn moved(&self, change: &Change) -> Row {
+        self.belief_row(&change.claim, Some(change.was), vec![words::was(change.was)])
     }
 
-    fn claim_row(&self, name: &str, facts: String) -> Row {
-        let title = words::title(name, &self.read.tree.claims[name]);
-        Row::Item { title, facts, to: self.to(Sight::Claim(name.to_owned())) }
+    /// A claim in a list, with its number, where that stood before, and how well it was tested.
+    fn belief_row(&self, name: &str, was: Option<f64>, facts: Vec<String>) -> Row {
+        let numbers = &self.read.claims[name];
+        let belief = numbers.belief;
+        let tested = words::sentence(&words::confidence(numbers.confidence));
+        Row {
+            title: words::title(name, &self.read.tree.claims[name]),
+            facts: facts.into_iter().chain([tested]).collect(),
+            value: Some(Value {
+                was,
+                // Of an interval the bar ends at the low end, and the line stands at the high one.
+                could: if belief.point.is_some() { Vec::new() } else { vec![belief.high] },
+                ..at_place(words::number(belief), belief.point.unwrap_or(belief.low))
+            }),
+            to: self.to(Sight::Belief(name.to_owned())),
+        }
     }
+}
+
+fn at_place(words: String, place: f64) -> Value {
+    Value { words, place, was: None, could: Vec::new() }
+}
+
+/// Every word of a micropaper that a person could look for it by.
+fn words_of(micropaper: &Micropaper) -> String {
+    let sections = micropaper.sections().flat_map(|section| match section {
+        Section::Finding(finding) => vec![finding.says.as_str()],
+        Section::Telling(telling) => vec![telling.heading.as_str(), telling.words.as_str()],
+    });
+    [micropaper.title.as_str(), micropaper.asks.as_str()].into_iter().chain(sections).collect::<Vec<_>>().join(" ")
 }
 
 /// A film that the run `run` made, which stands beside the page.
@@ -526,13 +683,18 @@ fn filmed(film: &Film, run: &str) -> Part {
     }
 }
 
-/// Rows under a heading, and nothing where there are none.
-fn list(heading: &str, rows: Vec<Row>) -> Option<Part> {
-    (!rows.is_empty()).then(|| Part::Section { heading: heading.to_owned(), rows, idle: Vec::new() })
+/// Rows under a heading, folded after the first `few`, and nothing where there are none.
+fn list(heading: &str, few: u16, rows: Vec<Row>) -> Option<Part> {
+    let heading = Some(heading.to_owned());
+    (!rows.is_empty()).then_some(Part::Rows { heading, rows, cut: Cut::After { rows: few } })
+}
+
+fn words_alone(title: String) -> Row {
+    Row { title, facts: Vec::new(), value: None, to: To::Nowhere }
 }
 
 fn said(rows: impl Iterator<Item = (String, String)>) -> Vec<Row> {
-    rows.map(|(title, facts)| Row::Item { title, facts, to: To::Nowhere }).collect()
+    rows.map(|(title, facts)| Row { facts: vec![facts], ..words_alone(title) }).collect()
 }
 
 fn belief(picture: &Picture) -> Belief {

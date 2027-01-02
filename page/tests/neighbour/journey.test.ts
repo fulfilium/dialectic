@@ -12,7 +12,8 @@ const address = await serveSite(site)
 const { page, scene } = await suite("neighbour")
 
 const CLAIM = "Fewer than thirty days in the real house are enough"
-const NAMED = `document.querySelector('.prosopon-tile a[href="#dialectic/claim.few_real_days"]')`
+const NAME = "Fewer than thirty days in the…"
+const NAMED = `document.querySelector('.prosopon-tile a[href="#dialectic/beliefs/few_real_days"]')`
 
 // Whether the heading `title` is on the screen, inside its window.
 const inView = (title: string): Promise<boolean> =>
@@ -39,7 +40,7 @@ for (const [width, height] of [[412, 870], [1440, 900]] as const) {
     await page.pointer("Down", [x, y], "Finger")
     await page.pointer("Up", [x, y], "Finger")
     await page.waitFor(`document.querySelectorAll(".prosopon-names").length === 2`)
-    await page.waitFor(`document.querySelector(".prosopon-names [aria-current]")?.textContent === ${JSON.stringify(CLAIM)}`)
+    await page.waitFor(`document.querySelector(".prosopon-names [aria-current]")?.textContent === ${JSON.stringify(NAME)}`)
     await page.scrollSettled()
     assert.ok(await inView("Field notes"), "the text stays in view")
     assert.ok(await inView(CLAIM), "the claim is in view")

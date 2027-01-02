@@ -24,12 +24,13 @@ An entry goes when its library has the shape and dialectic has taken it.
   in the line at the bottom, which is too low for three, so the words are cut off.
 - **A row that opens a window.** A row that names another claim opens it in a window of its own. It is drawn as any row,
   with `›`, where the desktop marks a mention with `↗`. `components::item` has no such mark.
-- **A fold that the browser holds open or shut.** We wanted to give the catalogue a number and the rows behind it, with no
-  state in the page. `components::Disclosure` and `Rows::first` need the page to hold the `Fold` and to hear a `Press`,
-  and the address is the page's whole state. We write `viewtree::kit::disclosure`, a `<details>`.
-- **The look of that fold.** We wanted to write no style rule. `components.css` styles the header of a `Disclosure` and no
-  `summary`, so `page/web/index.html` gives the `summary` a pointer and the height that a thumb needs. A program that takes
-  the application writes the same rule, or has the browser's own.
+- **A whole name that ends with dots.** The name of the page in focus stands over its window. Where it is longer than the
+  window is wide, the row of names scrolls, and the name ends in the middle of a letter with no dots. We cut a title after
+  30 letters at most (`words::short`), which is too early on a wide window.
+- **A page that goes to its top.** After "I have seen these" the first page is another page, and a person wants to read it
+  from its title. `viewtree::Scroll` goes to a field or to the end, and not to the top, so the page stays where it was.
+- **Two ends that are named on a scale.** An open test leaves a belief at one of two places. `Places` draws both as the same
+  line (`Sign::Against`), so the row says in words which is the no and which is the yes.
 - **A tap right after a way up.** On a phone, a person opens a claim, goes up with `‹`, and taps another claim at once.
   They expect the second tap to count, because the list is where they left it and they have read it. `stay.ts` drops that
   tap for half a second, as for anything that has just come. The page has no say in this. The smallest change that would

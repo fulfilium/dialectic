@@ -781,9 +781,9 @@ fn node<'a>(read: &'a Weighed, name: &str) -> Result<Node<'a>, String> {
 fn printed(read: &Weighed, name: &str, micropaper: &Micropaper, dated: &Dated) -> Vec<String> {
     let seen = read.tree.at;
     let mut lines = vec![format!("{name}: {}", words::sentence(micropaper.title.as_str()))];
-    let moved = dated.moved();
-    if moved > 0 {
-        lines.push(words::moved_findings(moved, micropaper.findings().count()));
+    let fallen = dated.fallen();
+    if fallen > 0 {
+        lines.push(words::fallen(fallen, micropaper.findings().count()));
     }
     lines.push(format!("It answers: {}", micropaper.asks.as_str()));
     lines.push(words::written(&micropaper.written, seen));

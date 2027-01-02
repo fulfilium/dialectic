@@ -16,7 +16,7 @@ use prodrome_fpl::fpl::{
 };
 use prodrome_term::term::Term;
 
-use crate::belief::moved;
+use crate::belief::{After, after, moved};
 use crate::bounds::{Interval, composed};
 use crate::record::{Evidence, Forecast, Informativeness, Kind, Outcome, Rule, Serve, Source, Tree};
 
@@ -141,6 +141,8 @@ pub struct OpenTest {
     pub usefulness: f64,
     /// How far it is expected to move the belief in its claim.
     pub movement: f64,
+    /// The belief in its claim once it is read.
+    pub after: After,
     /// `price` of the two at the tree's instant: low is urgent.
     pub price: f64,
 }
@@ -168,6 +170,7 @@ pub(crate) fn open_tests(tree: &Tree, usefulness: &BTreeMap<&str, f64>) -> Vec<(
                 held_if: (held_if_claim, held_if_rival),
                 usefulness,
                 movement,
+                after: after(leaf, &evidence.id),
                 price: price(usefulness, movement, tree.at),
             };
             all.push((claim.clone(), test));

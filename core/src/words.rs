@@ -12,18 +12,25 @@ use crate::record::{
     Claim, Concern, End, Evidence, Film, Forecast, Mark, Measure, Measurement, Outcome, Prediction, Prior, Proposal,
     Remark, Rule, Run, Scope, Source, State, Status, Written,
 };
-use crate::rows::Of;
 use crate::scale::{Likelihood, Step};
 use crate::weighed::Numbers;
 use crate::worth::OpenTest;
 
-/// A probability with two decimals. One that would round to 0 or 1 is said as a bound, because no evidence makes a belief
-/// certain.
+/// A probability as whole percents: "63%". One that would round to 0 or to 100 is said as a bound, because no evidence
+/// makes a belief certain.
 pub fn chance(p: f64) -> String {
-    match format!("{p:.2}").as_str() {
-        "0.00" => "below 0.01".into(),
-        "1.00" => "above 0.99".into(),
-        said => said.into(),
+    match format!("{:.0}", 100.0 * p).as_str() {
+        "0" => "below 1%".into(),
+        "100" => "above 99%".into(),
+        said => format!("{said}%"),
+    }
+}
+
+/// How far a probability or a fulfillment moves, in hundredths of the whole: "34 points".
+fn points(far: f64) -> String {
+    match format!("{:.0}", 100.0 * far).as_str() {
+        "1" => "1 point".into(),
+        said => format!("{said} points"),
     }
 }
 
@@ -35,15 +42,44 @@ pub fn sure(belief: Interval) -> String {
     }
 }
 
-/// The two ends of an interval, which can be 0 and 1, or one number where both ends read the same.
+/// The two ends of an interval, which can be 0% and 100%, or one number where both ends read the same.
 fn range(belief: Interval) -> String {
     let (low, high) = (chance(belief.low), chance(belief.high));
-    if low == high { low } else { format!("between {:.2} and {:.2}", belief.low, belief.high) }
+    if low == high { low } else { format!("between {:.0}% and {:.0}%", 100.0 * belief.low, 100.0 * belief.high) }
+}
+
+/// A belief as a number alone, for the end of a row: "63%", or "27% to 60%" where it is only an interval.
+pub fn number(belief: Interval) -> String {
+    match belief.point {
+        Some(p) => chance(p),
+        None => range(belief).replace("between ", "").replace(" and ", " to "),
+    }
 }
 
 /// What a claim is called: the sentence that a person wrote, or its name where they wrote none.
 pub fn title(name: &str, claim: &Claim) -> String {
     if claim.says.trim().is_empty() { name.to_owned() } else { sentence(&claim.says) }
+}
+
+/// The most letters that stand over a window of a phone beside the name of the list.
+const SHORT: usize = 30;
+
+/// A title as a name that stands in one line: its first words, and dots where it has more.
+pub fn short(title: &str) -> String {
+    if title.chars().count() <= SHORT {
+        return title.to_owned();
+    }
+    let mut short = String::new();
+    for word in title.split_whitespace() {
+        if short.chars().count() + word.chars().count() >= SHORT {
+            break;
+        }
+        short.push_str(word);
+        short.push(' ');
+    }
+    // A first word that is longer than a name is cut inside it.
+    let cut = if short.is_empty() { title.chars().take(SHORT - 1).collect() } else { short.trim_end().to_owned() };
+    cut + "…"
 }
 
 /// The day of `at`, with its year where that is not the year of `seen`, the instant of the reading.
@@ -61,7 +97,7 @@ pub fn as_of(at: Instant) -> String {
     }
 }
 
-/// What came out, and what it did to the belief: "The run on 1 December came out against the claim: from 0.70 to 0.62."
+/// What came out, and what it did to the belief: "The run on 1 December came out against the claim: from 70% to 62%."
 pub fn step(step: &Moved, seen: Instant) -> String {
     let (from, to) = (chance(step.from), chance(step.to));
     let way = way(step);
@@ -82,17 +118,8 @@ fn way(step: &Moved) -> &'static str {
     if step.ratio.ln() > 0.0 { "for" } else { "against" }
 }
 
-/// How far a claim's evidence took its belief from its prior: "0.50 to 0.77 by 3 results, last 1 December".
-pub fn moves(steps: &Of<Moved>, seen: Instant) -> String {
-    let by = match steps.rest.len() {
-        0 => piece(&steps.first, seen),
-        more => format!("{} results, last {}", more + 1, day(steps.first.evidence.at, seen)),
-    };
-    let (from, to) = (chance(steps.from()), chance(steps.to()));
-    if from == to { format!("Still {to} after {by}") } else { format!("{from} to {to} by {by}") }
-}
-
-fn piece(step: &Moved, seen: Instant) -> String {
+/// What kind of evidence it is and its day: "the run on 1 December".
+pub fn piece(step: &Moved, seen: Instant) -> String {
     let what = match &step.evidence.source {
         Source::Prediction(Prediction { outcome: Outcome::Runs { .. }, .. }) => "the runs",
         Source::Prediction(_) => "the run",
@@ -127,10 +154,15 @@ pub fn standing(numbers: &Numbers, goal: Option<&Term>) -> String {
     let worth = match goal {
         None => String::new(),
         Some(_) if hardly(numbers.usefulness) => " As things stand, it adds next to nothing to the goal.".to_owned(),
-        Some(_) => format!(" It is worth {:.2} to the goal.", numbers.usefulness),
+        Some(_) => format!(" It is worth {:.0}% of the goal.", 100.0 * numbers.usefulness),
     };
     let confidence = sentence(&confidence(numbers.confidence));
     format!("{confidence}. Its chance of holding in a new setting is {next}.{worth}")
+}
+
+/// What a belief was before: "It was 30%".
+pub fn was(p: f64) -> String {
+    format!("It was {}", chance(p))
 }
 
 /// Where a belief began.
@@ -138,19 +170,10 @@ pub fn prior(prior: &Prior) -> String {
     format!("It began at {}, set by {}.", chance(prior.p), prior.by)
 }
 
-/// The test of a claim that is worth the most, and how many others are open.
-pub fn test(tests: &Of<OpenTest>) -> String {
-    let OpenTest { evidence, movement, .. } = &tests.first;
-    let run = if hardly(*movement) {
-        format!("Run \"{}\", which should hardly move it", evidence.id)
-    } else {
-        format!("Run \"{}\" to move it, up or down, by {movement:.2} on average", evidence.id)
-    };
-    let others = match tests.rest.len() {
-        0 => String::new(),
-        more => format!("; {more} more open"),
-    };
-    run + &others
+/// What a test would make of the belief in its claim, for the end of a row: "no 43%, yes 73%".
+pub fn either(test: &OpenTest) -> String {
+    let (yes, no) = (chance(test.after.held), chance(test.after.failed));
+    if yes == no { format!("{yes} either way") } else { format!("no {no}, yes {yes}") }
 }
 
 /// What a prediction said before it was read: "If the claim is true, it should hold 9 times in 10. If the reason is another
@@ -203,15 +226,17 @@ pub fn did(exhibit: &Exhibit<'_>, seen: Instant) -> String {
     }
 }
 
-/// How far an open test should move the belief.
+/// What an open test would make of the belief.
 fn awaited(test: &OpenTest) -> String {
-    match test.movement {
-        movement if hardly(movement) => "It should hardly move the belief.".into(),
-        movement => format!("It should move the belief, up or down, by {movement:.2} on average."),
+    let (yes, no) = (chance(test.after.held), chance(test.after.failed));
+    if yes == no {
+        format!("It would leave the belief at {yes} either way.")
+    } else {
+        format!("A no would make the belief {no}, and a yes {yes}.")
     }
 }
 
-/// An open test in a list: what it is, what it said, how far it should move the belief, and how many runs test it.
+/// An open test in a list: what it is, what it said, what it would make of the belief, and how many runs test it.
 pub fn open(exhibit: &Exhibit<'_>) -> (String, String) {
     let said = predicted(exhibit.evidence);
     let should = match exhibit.stands {
@@ -225,7 +250,7 @@ pub fn open(exhibit: &Exhibit<'_>) -> (String, String) {
 
 /// How many runs test a prediction and how they stand, each going run by its name: "2 runs test it: 1 was lost, and
 /// hour-2 is still going."
-fn tested_by(runs: &[(&str, &Run)]) -> Option<String> {
+pub fn tested_by(runs: &[(&str, &Run)]) -> Option<String> {
     let count = |of: fn(&End) -> bool| {
         runs.iter().filter(|(_, run)| matches!(&run.state, State::Ended { end, .. } if of(end))).count()
     };
@@ -265,6 +290,15 @@ pub fn launch(run: &Run, seen: Instant) -> String {
 /// How long a run that is going has been: "Since 9 November".
 pub fn since(run: &Run, seen: Instant) -> String {
     format!("Since {}", day(run.written.at, seen))
+}
+
+/// What a run is for, as a reader calls it: the claims that it tests, or its name where it tests none.
+pub fn testing(name: &str, claims: &[String]) -> String {
+    match claims {
+        [] => name.to_owned(),
+        [one] => format!("Testing: {one}"),
+        [one, rest @ ..] => format!("Testing: {one}, and {} more", rest.len()),
+    }
 }
 
 /// How a run ended and who wrote so, or none while it is going. `whose` is the run's name, or "It" under the words that name
@@ -348,6 +382,25 @@ pub fn micropaper(record: &Written, seen: Instant) -> String {
     format!("A micropaper, written by {} on {}", record.by, day(record.at, seen))
 }
 
+/// What stands at the words of a finding with a claim that has fallen (`weighed::Shifted::fell`).
+pub const TOO_MUCH: &str = "We are less sure of this than when it was written, so its words may say too much.";
+
+/// A claim under a finding that is believed otherwise than when its words were written: "It was 99% when this was
+/// written".
+pub fn then(then: Interval) -> String {
+    format!("It was {} when this was written", number(then))
+}
+
+/// A micropaper in a list, one of whose claims has fallen: "A belief under it has fallen since, from 99% to 85%".
+pub fn fell(then: Interval, now: Interval) -> String {
+    format!("A belief under it has fallen since, from {} to {}", number(then), number(now))
+}
+
+/// A number in a picture, or in its words, that was corrected after the words.
+pub fn corrected(at: Instant, seen: Instant) -> String {
+    format!("A number here was corrected on {}, and the picture has the new one", day(at, seen))
+}
+
 /// What stands beside the words of a finding whose claim is believed otherwise than when they were written. The claim is
 /// named where the finding rests on several.
 pub fn shifted(claim: Option<&str>, then: Interval, now: Interval) -> String {
@@ -355,34 +408,14 @@ pub fn shifted(claim: Option<&str>, then: Interval, now: Interval) -> String {
     format!("{which} has moved since these words were written. Then: {}. Now: {}.", sure(then), sure(now))
 }
 
-/// How many findings of a micropaper rest on a belief that has moved, out of `of`: "1 of its 2 findings rests on a
-/// belief that has moved since its words were written".
-pub fn moved_findings(moved: usize, of: usize) -> String {
-    let which = match (moved, of) {
-        (_, 1) => "Its finding rests".to_owned(),
-        (1, of) => format!("1 of its {of} findings rests"),
-        (moved, of) => format!("{moved} of its {of} findings rest"),
+/// How many findings of a micropaper, out of `of`, rest on a belief that has fallen: "Since this was written, a belief
+/// under 1 of its 2 findings has fallen".
+pub fn fallen(fallen: usize, of: usize) -> String {
+    let which = match of {
+        1 => "its finding".to_owned(),
+        of => format!("{fallen} of its {of} findings"),
     };
-    format!("{which} on a belief that has moved since its words were written")
-}
-
-/// A micropaper in a list: how many of its findings rest on a belief that has moved, or the date of newer evidence, or
-/// how sure we are of each claim under it and its date.
-pub fn listed(
-    beliefs: impl IntoIterator<Item = Interval>,
-    written: &Written,
-    (moved, of): (usize, usize),
-    newer: Option<Instant>,
-    seen: Instant,
-) -> String {
-    match newer {
-        _ if moved > 0 => moved_findings(moved, of),
-        Some(at) => self::newer(at, seen),
-        None => {
-            let sure: Vec<String> = beliefs.into_iter().map(sure).collect();
-            format!("{} · {}", sure.join("; "), day(written.at, seen))
-        }
-    }
+    format!("Since this was written, a belief under {which} has fallen")
 }
 
 /// What the date of newer evidence says.
@@ -617,7 +650,8 @@ pub fn proposal(proposal: &Proposal) -> Vec<String> {
         let (held, other) = (odds(test.held_if_claim), odds(test.held_if_rival));
         format!("It would test {}: if that is true, the test should hold {held}, and if not, {other}.", test.claim)
     });
-    let lifts = proposal.lifts.iter().map(|(claim, by)| format!("It would raise what {claim} delivers by {by:.2}."));
+    let lifts =
+        proposal.lifts.iter().map(|(claim, by)| format!("It would raise what {claim} delivers by {}.", points(*by)));
     [stands.to_owned(), cost].into_iter().chain(tests).chain(lifts).collect()
 }
 

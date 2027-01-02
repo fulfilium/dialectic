@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- The page is the desk of a project (`docs/desk.md`). Its first page is Today: what is new since the person pressed "I have seen
+  these", with the newest micropaper and its picture first, the beliefs that moved most, and the runs that are going.
+  Micropapers and Beliefs are lists of their own, with names in the bar at the bottom, and the micropapers have a search.
+  - The page of a claim shows each open test at the two places where it could leave the belief. What was said of the claim
+    itself stands under "How it is counted".
+  - Where a belief under a finding has fallen by five points or more since its words were written, the page signs that finding,
+    and the top of the micropaper counts it. A belief that rose has no sign, and its row says what it was. `dialectic context`
+    counts the same way.
+  - The addresses are `#micropapers/NAME`, `#beliefs/NAME`, `#beliefs/NAME/ID` and `#runs/NAME`. The addresses before, such as
+    `#claim.NAME`, open the first page.
+  - A sentence says a probability and a worth in whole percents, "63%" where it said "0.63", also in `dialectic context`. The
+    tables of the command line and `dialectic json` are as they were.
+  - `news::News` is what one reading says that an earlier one did not, and `belief::after` what an outcome would make of a
+    belief, which `worth::OpenTest` holds as `after`. `weighed::Since` has `corrected`, and `Dated::fallen` is in place of
+    `Dated::moved`.
+  - A program that takes the application passes what its pages post to `Claims::posted`, keeps `Claims::kept` on the device and
+    opens with `Claims::open`, and calls `looks.shared` of `app/web/looks.ts`, so that two tabs agree. `Claims::name` is cut
+    short for the line over a window, and `Claims::title` is whole. It writes no style for a fold.
 - A confidence is never said alone. Beside its word stands the number of settings (the reader's word for a cell) where
   the claim was tested: "high confidence, tested in 1 of 3 settings". A claim made of others says the count of the part
   that gives its word, and an untested claim says "tested in 0 of 3 settings". The page of a claim, `dialectic context` and
@@ -52,8 +70,8 @@
   - `dialectic-app` no longer has `door!`, `Bar` and `Does`: a program's desk implements `tileshost::Desk`, exports
     itself with `tileshost::door!` and shows `tileshost::Bar`. It exports `wanted(base)` beside, by
     `dialectic_app::wanted`.
-- The page and `dialectic context` say of an open test that it moves the belief, "up or down, by 0.34 on average", in place of
-  "by about 0.34". The number is the mean of the rise and the fall, each weighted by its chance.
+- The page and `dialectic context` say of an open test what it would make of the belief: "A no would make the belief 23%, and
+  a yes 88%", in place of "by about 0.34".
 - The numbers and orders of one reading are one value. `Weighed::of(tree)` computes each claim's belief, next cell,
   confidence, usefulness and course, the claims by usefulness, what moved last, the open tests, each proposal's worth and the
   goal's value once,
