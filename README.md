@@ -91,7 +91,7 @@ what each tests. `dialectic context RUN` prints how a run ended, what was measur
 their claims. [`docs/findings-and-results.md`](docs/findings-and-results.md) says what these records mean, and how many runs
 a store can hold.
 
-A *finding* is a short page that says what we found: a title, a sentence or two, the question it answers, a picture, the
+A *finding*, which the page shows as a micropaper, is a short page that says what we found: a title, a sentence or two, the question it answers, a picture, the
 claims it rests on and a few parts. Its numbers are measurements of the store, drawn as a number in a sentence or as bars,
 so nobody types them. `number` and `bars` write a view under the finding's name, `part` a section, and `finding` the page that
 names them by the objects that those writes printed:
@@ -104,7 +104,8 @@ $ dialectic finding controller_saves --store heat-pump --actor lead --title "The
     --picture $bars --claim saves_energy
 ```
 
-`dialectic context FINDING` prints it as the page shows it. It says when evidence newer than its words has come out.
+`dialectic context FINDING` prints it as the page shows it. It says when evidence newer than its words has come out, and
+when a claim under it is no longer believed as it was when the words were written, with the belief then and now.
 
 `dialectic json --store DIR` prints the same reading as one JSON object, for a program: each claim's statement,
 belief and next cell (low, high and point), confidence, usefulness, and its evidence with outcomes and writers. In

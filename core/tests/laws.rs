@@ -1525,6 +1525,32 @@ fn records_added_in_another_order_give_the_same_page() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A finding whose claim is believed otherwise than when its words were written says so, with both beliefs, whether a
+/// newer result or a later record about an old one moved it.
+#[test]
+fn a_finding_says_what_was_believed_when_it_was_written() {
+    let (dir, s) = scratch("believed");
+    append(&s, "warm", "2026-09-01T09:00:00", "lead", &claim()).expect("a claim");
+    append(&s, "a", "2026-09-01T09:00:00", "lead", &observed("mild", "runs", "5")).expect("a reading");
+    append(&s, "r", "2026-09-01T09:00:00", "lead", &launched()).expect("a launch");
+    let of = object(&s, "r", "2026-09-02T09:00:00", &energy(1.0, "house 3", vec![]));
+    let view = object(&s, "f", "2026-09-03T09:00:00", &chart(&[("learned", of)]));
+    append(&s, "f", "2026-09-03T09:00:00", "lead", &found(view, &["warm"], vec![])).expect("a finding");
+    let shifted = || {
+        let read = Weighed::of(read(&s.dag().expect("the history"), None).expect("a tree"));
+        let both = read.findings[0].shifted.iter().map(|s| (s.then.point, s.now.point)).collect::<Vec<_>>();
+        (both, read.findings[0].newer.is_some())
+    };
+    assert_eq!(shifted(), (vec![], false), "as written");
+    let reason = Record::Indirectness { reason: "a bench".into() };
+    append(&s, "a", "2026-09-04T09:00:00", "lead", &reason).expect("a mark");
+    let (both, newer) = shifted();
+    assert!(!newer, "a mark is no newer evidence");
+    let [(Some(then), Some(now))] = both[..] else { panic!("one claim moved: {both:?}") };
+    assert!(then > now, "it was {then} and is {now}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A finding that names a claim the store lacks cannot be written, and neither can one dated before its claim.
 #[test]
 fn a_finding_rests_on_claims_that_the_store_holds() {

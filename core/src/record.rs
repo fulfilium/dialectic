@@ -10,6 +10,7 @@ use prodrome_declared::Real;
 use prodrome_fpl::fpl::Instant;
 use prodrome_term::term::Term;
 
+use crate::bounds::Interval;
 use crate::scale::Step;
 
 /// Claims, what each delivers to the goal if it holds, and the goal over them, at one instant.
@@ -37,6 +38,8 @@ pub struct Tree {
     pub remarks: BTreeMap<String, Vec<Remark>>,
     /// The findings, by name.
     pub findings: BTreeMap<String, Finding>,
+    /// For each finding, what each of its claims was believed at the instant its words were written.
+    pub believed: BTreeMap<String, Vec<(String, Interval)>>,
 }
 
 /// Who wrote a record, and when.

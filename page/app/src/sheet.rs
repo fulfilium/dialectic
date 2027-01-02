@@ -249,7 +249,7 @@ impl At<'_> {
     fn claims(&self) -> Vec<Part> {
         let read = self.read;
         let findings: Vec<Row> = read.findings.iter().map(|dated| self.finding_row(dated)).collect();
-        let findings = (!findings.is_empty()).then_some(Part::Rows { rows: findings });
+        let findings = list("Micropapers", findings);
         let going = read.going.iter().map(|name| {
             let since = words::since(&read.tree.runs[name], read.tree.at);
             Row::Item { title: name.clone(), facts: since, to: self.to(Sight::Run(name.clone())) }
@@ -271,7 +271,7 @@ impl At<'_> {
         let beliefs = finding.claims.iter().map(|claim| self.read.claims[claim].belief);
         Row::Item {
             title: words::sentence(finding.title.as_str()),
-            facts: words::listed(beliefs, &finding.written, dated.newer, self.read.tree.at),
+            facts: words::listed(beliefs, &finding.written, !dated.shifted.is_empty(), dated.newer, self.read.tree.at),
             to: self.to(Sight::Finding(dated.name.clone())),
         }
     }
@@ -282,13 +282,16 @@ impl At<'_> {
         let read = self.read;
         let seen = read.tree.at;
         let Some(dated) = read.findings.iter().find(|dated| dated.name == name) else {
-            return vec![Part::Sentence { words: format!("This store holds no finding {name} at this instant.") }];
+            return vec![Part::Sentence { words: format!("This store holds no micropaper {name} at this instant.") }];
         };
         let finding: &Finding = &read.tree.findings[name];
-        let mut parts = vec![
-            Part::Sentence { words: finding.says.as_str().to_owned() },
-            Part::Sentence { words: finding.asks.as_str().to_owned() },
-        ];
+        let mut parts = vec![Part::Sentence { words: finding.says.as_str().to_owned() }];
+        let several = !finding.claims.rest.is_empty();
+        parts.extend(dated.shifted.iter().map(|s| {
+            let title = several.then(|| words::title(&s.claim, &read.tree.claims[&s.claim]));
+            Part::Sentence { words: words::shifted(title.as_deref(), s.then, s.now) }
+        }));
+        parts.push(Part::Sentence { words: finding.asks.as_str().to_owned() });
         parts.extend(dated.newer.map(|at| Part::Sentence { words: words::newer(at, seen) }));
         parts.extend(self.picture(&finding.picture));
         let claims = finding.claims.iter().map(|claim| self.row(claim)).collect();
@@ -303,7 +306,7 @@ impl At<'_> {
         }));
         let builds_on = finding.builds_on.iter().map(|on| Row::Said { words: words::sentence(on.as_str()) });
         parts.extend(list("It builds on", builds_on.collect()));
-        parts.push(Part::Note { words: words::written(&finding.written, seen) });
+        parts.push(Part::Note { words: words::micropaper(&finding.written, seen) });
         parts
     }
 

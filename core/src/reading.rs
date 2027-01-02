@@ -22,7 +22,7 @@ use prodrome_declared::{Datum, Declared, Registers};
 use prodrome_fpl::fpl::{Instant, mk_ref, parse_term};
 use prodrome_term::term::{Term, TermF};
 
-use crate::bounds::{Interval, composed};
+use crate::bounds::{Interval, beliefs, composed};
 use crate::record::{
     Bar, Bearing, Claim, Concern, Correlation, Directness, End, Evidence, Film, Finding, Forecast, Informativeness,
     Kind, Leaf, Lineage, Mark, Measure, Measurement, Named, NonEmpty, Outcome, Parent, Part, Picture, Pool, Prediction,
@@ -342,6 +342,20 @@ fn join(declared: Vec<(String, BTreeSet<String>)>) -> Vec<(BTreeSet<String>, BTr
 /// loop; a lineage with no groups; a pool with no cells; two goals; a goal that names an unknown claim, one that delivers nothing, or one
 /// whose belief is only an interval; a register in conflict.
 pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Declared>) -> Result<Tree, Error> {
+    let mut tree = checked(dag, at, policy)?;
+    // What a finding's claims were believed when its words were written is a reading of the store at that instant. Where
+    // copies of a store were joined and that earlier reading does not build, nothing is said of it.
+    for (name, finding) in &tree.findings {
+        let Ok(then) = checked(dag, Some(finding.written.at), policy) else { continue };
+        let known = beliefs(&then);
+        let believed = finding.claims.iter().filter_map(|claim| Some((claim.clone(), *known.get(claim.as_str())?)));
+        tree.believed.insert(name.clone(), believed.collect());
+    }
+    Ok(tree)
+}
+
+/// The tree without what was believed before: all that a check of a record reads.
+pub(crate) fn checked(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Declared>) -> Result<Tree, Error> {
     let nodes = dag.nodes().map_err(|e| Error(e.to_string()))?;
     let folded = fold(&nodes);
     let mut claims = BTreeMap::new();
@@ -462,6 +476,7 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
         runs,
         remarks,
         findings,
+        believed: BTreeMap::new(),
     };
     // Whether a belief is one number depends on the correlation marks alone, so no evidence is weighed here.
     let known = composed(&tree, tree.delivers.keys(), None, |_, _| Interval::exact(0.0));

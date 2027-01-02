@@ -329,14 +329,33 @@ pub fn caption<'a>(numbers: impl IntoIterator<Item = &'a Measure>) -> String {
 /// Why bars that a correction has left without a common scale have none.
 pub const APART: &str = "These are no longer one quantity in one unit with none below 0, so they have no bars.";
 
-/// A finding in a list: how sure we are of each claim it rests on and its date, or the date of newer evidence.
+/// Who wrote a finding and when, under the name that a reader knows it by: a micropaper.
+pub fn micropaper(record: &Written, seen: Instant) -> String {
+    format!("A micropaper, written by {} on {}", record.by, day(record.at, seen))
+}
+
+/// What stands beside the words of a finding whose claim is believed otherwise than when they were written. The claim is
+/// named where the finding rests on several.
+pub fn shifted(claim: Option<&str>, then: Interval, now: Interval) -> String {
+    let which = claim.map_or("The belief".to_owned(), |title| format!("The belief in \"{title}\""));
+    format!(
+        "{which} has moved since these words were written, so they may say too much. Then: {}. Now: {}.",
+        sure(then),
+        sure(now)
+    )
+}
+
+/// A finding in a list: that a belief under it has moved, or the date of newer evidence, or how sure we are of each claim
+/// it rests on and its date.
 pub fn listed(
     beliefs: impl IntoIterator<Item = Interval>,
     written: &Written,
+    shifted: bool,
     newer: Option<Instant>,
     seen: Instant,
 ) -> String {
     match newer {
+        _ if shifted => "Its belief has moved since its words were written".to_owned(),
         Some(at) => self::newer(at, seen),
         None => {
             let sure: Vec<String> = beliefs.into_iter().map(sure).collect();

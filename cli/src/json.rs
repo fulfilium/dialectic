@@ -293,6 +293,9 @@ fn finding(read: &Weighed, dated: &Dated) -> Value {
         "builds_on": of.builds_on.iter().map(|on| on.as_str()).collect::<Value>(),
         "written": written(&of.written),
         "newer": dated.newer.map(iso),
+        "shifted": dated.shifted.iter().map(|s| {
+            json!({"claim": s.claim, "then": interval(s.then), "now": interval(s.now)})
+        }).collect::<Value>(),
     })
 }
 

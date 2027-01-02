@@ -19,6 +19,7 @@ use crate::plan::{Worth, worth};
 use crate::record::{Kind, State, Tree};
 use crate::rows::{Of, by_claim};
 use crate::scale::Confidence;
+use crate::words::sure;
 use crate::worth::{OpenTest, goal_value, open_tests, usefulness};
 
 /// A tree with its numbers and its orders. Outside this library only `Weighed::of` makes one.
@@ -53,6 +54,19 @@ pub struct Dated {
     pub name: String,
     /// The date of the newest evidence or correction after it, if there is one (`finding::newer`).
     pub newer: Option<Instant>,
+    /// The claims that are no longer believed as they were when its words were written, in its order.
+    pub shifted: Vec<Shifted>,
+}
+
+/// A claim under a finding whose belief reads otherwise than it did when the finding's words were written.
+#[derive(Clone, Debug)]
+pub struct Shifted {
+    /// The claim's name.
+    pub claim: String,
+    /// The belief when the words were written.
+    pub then: Interval,
+    /// The belief in this reading.
+    pub now: Interval,
 }
 
 /// The numbers of one claim.
@@ -110,7 +124,14 @@ impl Weighed {
         let mut findings: Vec<Dated> = tree
             .findings
             .iter()
-            .map(|(name, finding)| Dated { name: name.clone(), newer: newer(finding, &tree) })
+            .map(|(name, finding)| {
+                let then = tree.believed.get(name).map_or(&[][..], Vec::as_slice);
+                let shifted = then
+                    .iter()
+                    .map(|(claim, then)| Shifted { claim: claim.clone(), then: *then, now: claims[claim].belief })
+                    .filter(|shifted| sure(shifted.then) != sure(shifted.now));
+                Dated { name: name.clone(), newer: newer(finding, &tree), shifted: shifted.collect() }
+            })
             .collect();
         findings.sort_by_key(|dated| std::cmp::Reverse(tree.findings[&dated.name].written.at));
         Weighed { claims, by_usefulness, latest, tests, going, worths, goal, findings, tree }

@@ -790,6 +790,11 @@ fn printed(read: &Weighed, name: &str, finding: &Finding, dated: &Dated) -> Vec<
         words::written(&finding.written, seen),
     ];
     lines.extend(dated.newer.map(|at| words::newer(at, seen)));
+    let several = !finding.claims.rest.is_empty();
+    lines.extend(dated.shifted.iter().map(|s| {
+        let title = several.then(|| words::title(&s.claim, &read.tree.claims[&s.claim]));
+        words::shifted(title.as_deref(), s.then, s.now)
+    }));
     lines.extend(picture(&finding.picture));
     lines.push("it rests on:".to_owned());
     lines.extend(finding.claims.iter().map(|claim| {

@@ -18,7 +18,7 @@ use prodrome_declared::Declared;
 use prodrome_fpl::fpl::Instant;
 use prodrome_store::store::{EventStore, Overlay, Replica};
 
-use crate::reading::{ENDED, Error, FILMED, MEASURED, stands, tree};
+use crate::reading::{ENDED, Error, FILMED, MEASURED, checked, stands};
 use crate::record::{Measure, Said};
 use crate::schema::{declaration, form};
 
@@ -90,8 +90,8 @@ pub fn write(store: &Store, event: Declared) -> Result<Hash, Error> {
     let name = overlay.append(event.clone()).map_err(error)?;
     let after = overlay.held().map_err(error)?.dag;
     for t in instants(&after, &event) {
-        let Err(refusal) = tree(&after, Some(t), &Everything) else { continue };
-        if tree(&before, Some(t), &Everything).err().as_ref() != Some(&refusal) {
+        let Err(refusal) = checked(&after, Some(t), &Everything) else { continue };
+        if checked(&before, Some(t), &Everything).err().as_ref() != Some(&refusal) {
             return Err(refusal);
         }
     }

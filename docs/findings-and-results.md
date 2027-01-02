@@ -114,7 +114,8 @@ struct Finding {
 struct Part { heading: Said, words: Said, pictures: Vec<Picture> }
 ```
 
-*The name.* We call it a finding, because a `Paper` in the schema is a paper by somebody else. The work that a finding builds on
+*The name.* The records and the commands call it a finding, because a `Paper` in the schema is a paper by somebody else. A
+reader of the page sees it as a micropaper. The work that a finding builds on
 is a line of text. A `Paper` is evidence on one claim with a ratio, and most of what a page cites is not.
 
 *What it is stored as.* The declared types hold no record inside a record. So each view, each part, each film and the finding
@@ -171,6 +172,8 @@ $ dialectic context FINDING
 | which measurements stand | no other measurement names them in `replaces` |
 | when a finding was last touched | the latest date among the evidence that has come out on its claims and on their parts (an open or a withdrawn test is none), and the corrections of what its views name |
 | whether a finding is older than its evidence | that date is after the finding's own |
+| what a claim under a finding was believed when it was written | a reading of the same store at the finding's own instant |
+| whether that belief has moved | the two beliefs do not read the same in words and two decimals |
 
 ## The laws
 
@@ -356,6 +359,7 @@ The first page is called "What we found" where the store holds a finding, and "W
 | | with none | "What we believe": the claims and tests, then the runs that are going |
 | a finding | as written | what we found, the question, the picture, the claims with their beliefs, the parts, who wrote it and when |
 | | older than its evidence | also "Newer evidence than its words", with the date of that evidence |
+| | a belief under it has moved | beside its words, that they may say too much, with the belief when they were written and the belief now; in the list, that the belief has moved |
 | a picture | drawn | the numbers, the bars or the film |
 | | not here | of a film: what it shows, its size, its run and its SHA-256 |
 | | not read | that it names a number or a film that this reading does not hold |
