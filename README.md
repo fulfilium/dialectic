@@ -42,7 +42,7 @@ its next-cell generality, and adds GRADE's `indirectness`), `uninformative` (a m
 however many pools held, and the belief is the probability that it holds in more than half; its next cell is the expected
 share), `void` (a prediction whose test will never be read, because its runs were invalidated or never
 made: it moves nothing, is not scored and leaves the open tests; a prediction that was read cannot be withdrawn),
-`run`, `goal`, `serve`, `propose`, `done` and `drop` (the last four below). A record that a reading of the store would refuse is not
+`run`, `end` (a run ended well, it failed, or it was lost and nobody saw it end), `measure` (a number measured on a run, with its unit and what it was measured on; a corrected one replaces the first, which stays in the store), `goal`, `serve`, `propose`, `done` and `drop` (the last four below). A record that a reading of the store would refuse is not
 written: an unknown claim, a rival the claim does not name, a probability out of range, a second outcome. `dialectic`
 alone prints every command's flags.
 
@@ -86,9 +86,14 @@ an agent's results as claims and prints the reading that trusts every writer whe
 `dialectic why CLAIM --store DIR` prints how a belief came about: the prior, then each piece of evidence in the order of
 its dates with the belief after it.
 
+`dialectic runs --store DIR` lists the runs that are going, which are those launched and not ended, the longest first, with
+what each tests. `dialectic context RUN` prints how a run ended, what was measured on it, and the predictions it tested with
+their claims. [`docs/findings-and-results.md`](docs/findings-and-results.md) says what these records mean, and how many runs
+a store can hold.
+
 `dialectic json --store DIR` prints the same reading as one JSON object, for a program: each claim's statement,
 belief and next cell (low, high and point), confidence, usefulness, and its evidence with outcomes and writers. In
-`dialectic context NAME --json` a claim, a piece of evidence and a proposal have the same fields as there. A program reads
+`dialectic context NAME --json` a claim, a piece of evidence, a proposal and a run have the same fields as there. A program reads
 this, never the table that `show` lays out for a person.
 
 ## The page
@@ -143,8 +148,8 @@ from the registered probabilities), plus what adopting the methods it tests woul
 P(held | claim), for an `--adopt` test, where the method is kept only if its line holds), plus what the proposal would
 deliver. Proposals that wait on others follow. `done NAME` and `drop NAME --why TEXT` end a proposal.
 
-`dialectic context NAME --store DIR [--json]` prints what a person needs to take up a claim, a piece of evidence or a
-proposal. Of a claim it prints the way up to the goal, the claims that stand beside it, the evidence beneath it with its outcomes and
+`dialectic context NAME --store DIR [--json]` prints what a person needs to take up a claim, a piece of evidence, a
+proposal or a run. Of a claim it prints the way up to the goal, the claims that stand beside it, the evidence beneath it with its outcomes and
 who wrote each, the open predictions and who launched their runs, and the reasons recorded. The page of a claim shows
 the same, with a picture of its belief over time, and each piece of evidence has a page of its own.
 

@@ -4,6 +4,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use prodrome_data::event::Hash;
+use prodrome_declared::Real;
 use prodrome_fpl::fpl::Instant;
 use prodrome_term::term::Term;
 
@@ -43,7 +45,8 @@ pub struct Written {
     pub at: Instant,
 }
 
-/// A launch of runs. Its record names the registrations it tests, so it was written after them.
+/// A launch of runs, how it ended and what was measured on it. Its record names the registrations it tests, so it was
+/// written after them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Run {
     /// The predictions it tests, by name.
@@ -52,6 +55,81 @@ pub struct Run {
     pub command: String,
     /// Who launched it.
     pub written: Written,
+    /// Whether it has ended, and how.
+    pub state: State,
+    /// The measurements that stand: those that no later one replaces, in the order of their quantities and then of what
+    /// they were measured on. Each pair of a quantity and a thing measured on stands once.
+    pub measurements: Vec<Measurement>,
+}
+
+/// Where a run stands. It is going from its launch until somebody writes its end.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum State {
+    /// It was launched, and nobody has written its end.
+    Going,
+    /// It has ended.
+    Ended {
+        /// How.
+        end: End,
+        /// Who wrote so.
+        written: Written,
+    },
+}
+
+/// How a run ended. Two ends of one run, written by writers who did not see each other, read as the one that says more:
+/// `Lost` says that nobody saw the end, `Well` that somebody saw it, and `Failed` that somebody found what broke.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum End {
+    /// Nobody saw it end, and it will not go on: its machine died, say. The program that watches the machines writes this,
+    /// with what it saw last.
+    Lost(Said),
+    /// It did what its command says.
+    Well,
+    /// It stopped before it had done what its command says, or what it made was found broken, with what went wrong.
+    Failed(Said),
+}
+
+/// A number measured on what a run made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Measure {
+    /// What was measured, such as "energy". It is the same words on every run that is compared by it.
+    pub quantity: Said,
+    /// The number. A number that is not finite is not one, so a run that diverged has no measurement of its loss.
+    pub value: Real,
+    /// Its unit, such as "kWh", and "1" for a number without one.
+    pub unit: Said,
+    /// What it was measured on, such as "the seven test days".
+    pub on: Said,
+}
+
+/// A measurement as a reading holds it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Measurement {
+    /// What was measured.
+    pub of: Measure,
+    /// Its object, which names it for good: a measurement never changes, and a corrected one is another object.
+    pub object: Hash,
+    /// Who wrote it.
+    pub written: Written,
+    /// The measurements that it replaces, each with those that it had replaced.
+    pub replaces: Vec<Measurement>,
+}
+
+/// Words that say something: a text that is not blank.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Said(String);
+
+impl Said {
+    /// `None` for a blank text.
+    pub fn new(words: impl Into<String>) -> Option<Said> {
+        let words = words.into();
+        (!words.trim().is_empty()).then_some(Said(words))
+    }
+
+    /// The words.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 /// What a later record says of an earlier one, with its reason.

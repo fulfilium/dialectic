@@ -14,7 +14,7 @@ use crate::belief::{Effect, Moved, course};
 use crate::bounds::{Interval, beliefs, next_cells};
 use crate::grade::confidence;
 use crate::plan::{Worth, worth};
-use crate::record::{Kind, Tree};
+use crate::record::{Kind, State, Tree};
 use crate::rows::{Of, by_claim};
 use crate::scale::Confidence;
 use crate::worth::{OpenTest, goal_value, open_tests, usefulness};
@@ -34,6 +34,8 @@ pub struct Weighed {
     pub latest: Vec<Of<Moved>>,
     /// The claims with an open test, by the most urgent test of each, which stands first among the claim's own.
     pub tests: Vec<Of<OpenTest>>,
+    /// The runs that are going, the longest first: of two runs that nobody ended, the older one is the likelier to be dead.
+    pub going: Vec<String>,
     /// What each proposal is worth by itself, by name.
     pub worths: BTreeMap<String, Worth>,
     /// The goal with its value at the claims' expected deliveries, if one is written.
@@ -87,8 +89,11 @@ impl Weighed {
         latest.sort_by(|(_, a), (_, b)| (b.evidence.at, &b.evidence.id).cmp(&(a.evidence.at, &a.evidence.id)));
         let latest = by_claim(latest);
         let tests = by_claim(open_tests(&tree, &useful));
+        let mut going: Vec<String> =
+            tree.runs.iter().filter(|(_, run)| run.state == State::Going).map(|(name, _)| name.clone()).collect();
+        going.sort_by_key(|name| tree.runs[name].written.at);
         let worths = tree.proposals.iter().map(|(name, p)| (name.clone(), worth(&tree, &useful, p))).collect();
         let goal = tree.goal.as_ref().map(|goal| (goal.clone(), goal_value(&tree, goal, &known, None)));
-        Weighed { claims, by_usefulness, latest, tests, worths, goal, tree }
+        Weighed { claims, by_usefulness, latest, tests, going, worths, goal, tree }
     }
 }

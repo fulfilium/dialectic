@@ -6,6 +6,12 @@ An entry goes when its library has the shape and dialectic has taken it.
 - **A program that reads a store for another.** We wanted to fetch a store once and hand it to the pages. A reading of
   `prosopon-store` asks with effects whose POST carries rows and nothing else, so `dialectic_app::Fetch` turns each into
   an effect of its own to post what came.
+- **A store in one request.** We wanted to open a store of 3,000 runs in the page. `prosopon-store` makes one request for each
+  object, so a store of 5,570 objects takes 4.5 seconds, and it refuses one of more than 20,000. `page/carry.mjs` puts the
+  objects into the document, which makes the requests cheap and leaves the limit. We would take a file beside the store that
+  holds all of its objects.
+- **A curve.** A finding needs a number drawn against another, such as energy against hours of training. `components::steps`
+  draws a share over time. Until there is a part, a finding shows no curve (`docs/findings-and-results.md`).
 - **A refused arrow in the line.** At 412 px with a keyboard, ↑ at the first claim stacks the arrow, its key and "First"
   in the line at the bottom, which is too low for three, so the words are cut off.
 - **A row that opens a window.** A row that names another claim opens it in a window of its own. It is drawn as any row,

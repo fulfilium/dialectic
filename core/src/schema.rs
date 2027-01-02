@@ -5,16 +5,19 @@
 //! the store's objects, and its name is the SHA-256 of that text. Every event names its entity in `name`, says when its
 //! writer thought it was in `at`, and who wrote it in `actor`, so no record has a field for its author. An entity is of
 //! one kind, the kind of its events: a claim (`Claimed`, then `Most`), a parent claim (`Composed`), a prediction (`Predicted` or
-//! `Recalled`, then `Settled`, `Counted`, `Tuned`, `Uninformative` and `Voided`), a reading (`Observed`), a paper (`Cited`), a run (`Launched`), a
-//! lineage of groups (`Chained`), a pool of cells (`Pooled`), the goal (`Aimed`), a goal edge (`Served`) or a proposal
+//! `Recalled`, then `Settled`, `Counted`, `Tuned`, `Uninformative` and `Voided`), a reading (`Observed`), a paper (`Cited`), a run (`Launched`, then
+//! `Ended` and `Measured`), a lineage of groups (`Chained`), a pool of cells (`Pooled`), the goal (`Aimed`), a goal edge (`Served`) or a proposal
 //! (`Proposed`, then `Closed`). An `Indirect` mark belongs to the prediction, reading or paper it names.
 //!
 //! A prediction's `phase` only climbs: `registered` below `held`, `failed` and `counted`, which are incomparable, so the
-//! store refuses a second outcome and two outcomes written apart read as a conflict. A claim's cells and rivals, an
+//! store refuses a second outcome and two outcomes written apart read as a conflict. A run's `end` only climbs too, and its
+//! values are one chain, by how much each says was seen: `lost` below `well` below `failed`. So two ends written apart read
+//! as the one that says more, and never as a conflict. A measurement writes no register, because nothing overwrites it: a
+//! corrected one names the objects that it replaces. A claim's cells and rivals, an
 //! entry's concerns, a lineage's groups and a pool's members are sets that only grow. Every other register takes the last write, and two writes that do not see
 //! each other are a conflict until a write that has seen both.
 //!
-//! The declared types have no real number, so a prior, a probability, a delivery and a weight are integers
+//! The declared types have a real number for the value of a measurement alone, so a prior, a probability, a delivery and a weight are integers
 //! in thousandths (0.3 is 300), a cost is an integer in thousandths of an hour, and the goal
 //! is the text of a Prodrome term. A proposal's tests and lifts are lists of texts `claim:thousandths[:thousandths]`. The reading checks their ranges and parses the term
 //! (`reading::tree`); a command writes only what that check accepts (`store::write`).
@@ -23,14 +26,14 @@ use std::sync::LazyLock;
 
 use prodrome_data::event::Hash;
 use prodrome_data::instant::{Instant, datetime_of};
-use prodrome_data::literal::Value;
+use prodrome_data::literal::{Finite, Value};
 use prodrome_data::schema::Schema;
 use prodrome_declared::{Declaration, Declared, Event, Field, Form, Poset, Register, Type, Write};
 use prodrome_fpl::fpl::print_term;
 use prodrome_term::term::Term;
 
 use crate::reading::Error;
-use crate::record::{Concern, Correlation, Rule, Scope};
+use crate::record::{Concern, Correlation, End, Measure, Rule, Scope};
 
 /// The mark after a proposal's test, in its `bears`, of a method adopted if the line holds (`--adopt`).
 pub const ADOPT: &str = ":adopt";
@@ -41,6 +44,10 @@ pub const PHASES: [&str; 4] = ["counted", "failed", "held", "registered"];
 
 /// The states of a proposal: it is open until it is done or dropped.
 pub const STATES: [&str; 3] = ["done", "dropped", "open"];
+
+/// The ends of a run, each said by somebody who saw more than the one before it: nobody saw it end, it was seen to end as it
+/// should, it was found broken.
+pub const ENDS: [&str; 3] = ["lost", "well", "failed"];
 
 /// The schema as a form: its events, each with its fields in order, and its registers.
 pub fn form() -> Form {
@@ -83,9 +90,20 @@ pub fn form() -> Form {
             ],
         ),
         ("Closed", vec![("status", state()), ("reason", text())]),
+        ("Ended", vec![("end", choice(&ENDS)), ("reason", text())]),
         ("Indirect", vec![("reason", text())]),
         ("Counted", vec![("phase", phase()), ("held", integer()), ("failed", integer()), ("concerns", concerns())]),
         ("Launched", vec![("group", text()), ("tests", Type::List(Box::new(Type::Reference))), ("command", text())]),
+        (
+            "Measured",
+            vec![
+                ("quantity", text()),
+                ("value", Type::Real),
+                ("unit", text()),
+                ("on", text()),
+                ("replaces", Type::List(Box::new(Type::ReferenceTo("Measured".to_owned())))),
+            ],
+        ),
         ("Most", vec![("reason", text())]),
         ("Observed", [on(), vec![("ratio", ratio()), ("concerns", concerns())]].concat()),
         ("Pooled", vec![("members", Type::List(Box::new(text())))]),
@@ -167,6 +185,8 @@ pub fn form() -> Form {
     register("phase", Poset::Machine(covers), true, "phase");
     let closings = ["done", "dropped"].map(|closed| ("open".to_owned(), closed.to_owned())).to_vec();
     register("status", Poset::Machine(closings), true, "status");
+    let sees = ENDS.windows(2).map(|pair| (pair[0].to_owned(), pair[1].to_owned())).collect();
+    register("end", Poset::Machine(sees), true, "end");
     register("runs_failed", Poset::Discrete, false, "failed");
     register("runs_held", Poset::Discrete, false, "held");
     let stamp = [("name", text()), ("at", Type::Instant), ("actor", text())];
@@ -379,6 +399,15 @@ pub enum Record {
         /// The command it ran.
         command: String,
     },
+    /// The end of a run (`Ended`). A run without one is going.
+    End(End),
+    /// A number measured on what a run made (`Measured`).
+    Measurement {
+        /// What was measured.
+        of: Measure,
+        /// The measurements of the same run that it corrects, by their objects' names. Each stays in the store.
+        replaces: Vec<Hash>,
+    },
     /// The goal: a Prodrome term over the claims (`Aimed`).
     Goal {
         /// The term.
@@ -419,6 +448,10 @@ pub enum Record {
         /// Why, for a dropped proposal; empty for a done one.
         reason: String,
     },
+}
+
+fn names(objects: &[Hash]) -> Value {
+    Value::Tuple(objects.iter().map(|h| Value::str(h.to_hex())).collect())
 }
 
 fn texts(items: &[String]) -> Value {
@@ -547,12 +580,25 @@ pub fn event(name: &str, at: Instant, actor: &str, record: &Record) -> Result<De
             ]
             .concat(),
         ),
-        Record::Run { group, tests, command } => (
-            "Launched",
+        Record::Run { group, tests, command } => {
+            ("Launched", vec![("group", Value::str(group)), ("tests", names(tests)), ("command", Value::str(command))])
+        }
+        Record::End(end) => {
+            let (word, reason) = match end {
+                End::Well => ("well", ""),
+                End::Failed(why) => ("failed", why.as_str()),
+                End::Lost(why) => ("lost", why.as_str()),
+            };
+            ("Ended", vec![("end", Value::str(word)), ("reason", Value::str(reason))])
+        }
+        Record::Measurement { of: Measure { quantity, value, unit, on }, replaces } => (
+            "Measured",
             vec![
-                ("group", Value::str(group)),
-                ("tests", Value::Tuple(tests.iter().map(|h| Value::str(h.to_hex())).collect())),
-                ("command", Value::str(command)),
+                ("quantity", Value::str(quantity.as_str())),
+                ("value", Value::Float(Finite::new(value.get()).expect("a real is finite"))),
+                ("unit", Value::str(unit.as_str())),
+                ("on", Value::str(on.as_str())),
+                ("replaces", names(replaces)),
             ],
         ),
         Record::Lineage { groups } => ("Chained", vec![("groups", texts(groups))]),

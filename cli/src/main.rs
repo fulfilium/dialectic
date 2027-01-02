@@ -3,15 +3,15 @@
 //!
 //! - `init DIR` begins a store.
 //! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `tuned`, `indirect`, `uninformative`, `most`, `void`, `observe`, `paper`,
-//!   `lineage`, `pool`, `run`, `goal`, `serve`, `propose`, `done` and `drop` each append one event under `--actor`, dated `--at` (the clock when it is absent), and print the new
+//!   `lineage`, `pool`, `run`, `end`, `measure`, `goal`, `serve`, `propose`, `done` and `drop` each append one event under `--actor`, dated `--at` (the clock when it is absent), and print the new
 //!   object's name. A record that a reading of the store would refuse is not written.
 //! - `show` prints each claim's belief, likelihood word, generality to the next pool of cells, tested pools over the
 //!   pools of its scope, confidence and usefulness, then the goal as a Prodrome term and its value, then each lineage of
 //!   groups and each pool of cells that the reading counts as one unit of evidence; `moved` prints the claims whose belief has moved, the last first; `tests` prints the
 //!   claims with an open prediction by the most urgent one of each, and `tests CLAIM` every open prediction on a claim; `score` prints the Brier score of each registrant's stated predictions, beside the base rate's;
 //!   `plan` prints the open proposals that can start, ranked by the Gittins index of their best chain, then those that
-//!   wait on others; `why CLAIM` prints how the belief in a claim came about; `context NAME` prints what surrounds a claim, a piece of
-//!   evidence or a proposal; `json`, and `context` with `--json`, print one JSON object for a program (`json.rs`).
+//!   wait on others; `runs` prints the runs that are going, the longest first, and how many have ended; `why CLAIM` prints how the belief in a claim came about; `context NAME` prints what surrounds a claim, a piece of
+//!   evidence, a proposal or a run; `json`, and `context` with `--json`, print one JSON object for a program (`json.rs`).
 //!   Each reads the store at `--at` (every write when it is absent). With `--untrusted ACTOR`, it reads that actor's
 //!   results as claims, and after the confirmed reading prints the lines of the reading that trusts every writer where
 //!   the two differ.
@@ -31,8 +31,8 @@ use dialectic::grade::grade;
 use dialectic::plan::{DISCOUNT, plan};
 use dialectic::reading::tree;
 use dialectic::record::{
-    Concern, Correlation, Directness, Evidence, Informativeness, Kind, Leaf, Outcome, Reach, Rule, Scope, Source,
-    Status, Tree, pool_of,
+    Concern, Correlation, Directness, End, Evidence, Informativeness, Kind, Leaf, Measure, Outcome, Reach, Rule, Said,
+    Scope, Source, State, Status, Tree, pool_of,
 };
 use dialectic::rows::Of;
 use dialectic::scale::{Likelihood, Step};
@@ -42,6 +42,7 @@ use dialectic::store::{self, Trust};
 use dialectic::words;
 use dialectic::worth::{OpenTest, goal};
 use prodrome_data::event::Actor;
+use prodrome_declared::Real;
 use prodrome_fpl::fpl::{Instant, iso, mk_ref, parse_iso};
 
 const USAGE: &str = "usage:
@@ -66,6 +67,9 @@ const USAGE: &str = "usage:
   dialectic lineage NAME --group GROUP... WRITE
   dialectic pool NAME --cell CELL... WRITE
   dialectic run NAME --group GROUP --test PREDICTION... --command TEXT WRITE
+  dialectic end RUN well WRITE
+  dialectic end RUN failed|lost --why TEXT WRITE
+  dialectic measure RUN --name TEXT --value X --unit TEXT --on TEXT [--replaces NAME] WRITE
   dialectic goal NAME --rule all|any --part CLAIM... [--p P] WRITE
   dialectic serve CHILD --to PARENT --weight W WRITE
   dialectic propose NAME --says TEXT --cost HOURS [--test CLAIM:P_HELD_IF_CLAIM:P_HELD_IF_RIVAL...]
@@ -73,13 +77,13 @@ const USAGE: &str = "usage:
             [--works P] WRITE
   dialectic done PROPOSAL WRITE
   dialectic drop PROPOSAL --why TEXT WRITE
-  dialectic show|moved|score|json --store DIR [--at INSTANT] [--untrusted ACTOR...]
+  dialectic show|moved|runs|score|json --store DIR [--at INSTANT] [--untrusted ACTOR...]
   dialectic tests [CLAIM] --store DIR [--at INSTANT] [--untrusted ACTOR...]
   dialectic why CLAIM --store DIR [--at INSTANT] [--untrusted ACTOR...]
   dialectic context NAME --store DIR [--json] [--at INSTANT] [--untrusted ACTOR...]
   dialectic plan --store DIR [--discount G] [--at INSTANT] [--untrusted ACTOR...]
 where WRITE is --store DIR --actor ACTOR [--at INSTANT]; P, D, W and DELTA are numbers in [0, 1] with at most three
-decimals (W above 0), HOURS is a positive number of hours of
+decimals (W above 0), X is a finite number, whose unit is 1 where it has none, HOURS is a positive number of hours of
 the scarce resource, G is a discount per hour in (0, 1] (0.99 when absent), and R is a ratio of the coarse scale:
 1/100, 1/20, 1/5, 1/2, 1, 2, 5, 20 or 100";
 
@@ -227,8 +231,13 @@ fn on(args: &mut Args) -> Result<On, String> {
     })
 }
 
-/// The record a write command describes.
-fn record(command: &str, args: &mut Args, dag: &store::History) -> Result<Record, String> {
+/// The words of a flag, which are not blank.
+fn said(args: &mut Args, flag: &str) -> Result<Said, String> {
+    Said::new(args.need(flag)?).ok_or(format!("--{flag} says something"))
+}
+
+/// The record a write command describes, of the entity `name`.
+fn record(command: &str, name: &str, args: &mut Args, dag: &store::History) -> Result<Record, String> {
     Ok(match command {
         "claim" => Record::Claim {
             says: args.need("says")?,
@@ -301,6 +310,39 @@ fn record(command: &str, args: &mut Args, dag: &store::History) -> Result<Record
                 .collect::<Result<_, _>>()?,
             command: args.need("command")?,
         },
+        "end" => {
+            let word = args.positional.get(1).ok_or("a run ends well, failed or lost")?.clone();
+            args.positional.remove(1);
+            Record::End(match word.as_str() {
+                "well" => End::Well,
+                "failed" => End::Failed(said(args, "why")?),
+                "lost" => End::Lost(said(args, "why")?),
+                other => return Err(format!("end {other} is not well, failed or lost")),
+            })
+        }
+        "measure" => {
+            let value = args.need("value")?;
+            let number = value.parse().ok().and_then(|x| Real::new(x).ok());
+            let of = Measure {
+                quantity: said(args, "name")?,
+                value: number.ok_or(format!("--value {value} is not a finite number"))?,
+                unit: said(args, "unit")?,
+                on: said(args, "on")?,
+            };
+            let replaces = match args.maybe("replaces")? {
+                None => Vec::new(),
+                Some(quantity) => match store::standing(dag, name, &quantity, of.on.as_str()).map_err(|e| e.0)? {
+                    none if none.is_empty() => {
+                        return Err(format!(
+                            "{name} has no measurement of {quantity} on {} to replace",
+                            of.on.as_str()
+                        ));
+                    }
+                    standing => standing,
+                },
+            };
+            Record::Measurement { of, replaces }
+        }
         "goal" => {
             let parts = args.many("part").into_iter().map(|p| mk_ref(p).map_err(|e| e.0)).collect::<Result<_, _>>()?;
             let p = args.maybe("p")?.map(|p| p.parse::<f64>().map_err(|_| format!("--p {p} is not a number")));
@@ -360,7 +402,7 @@ fn write(command: &str, mut args: Args) -> Result<String, String> {
     };
     let s = store::open(&dir);
     let dag = s.dag().map_err(|e| e.to_string())?;
-    let record = record(command, &mut args, &dag)?;
+    let record = record(command, &name, &mut args, &dag)?;
     args.done(1)?;
     let written = store::write(&s, event(&name, at, &actor, &record).map_err(|e| e.0)?).map_err(|e| e.0)?;
     Ok(written.to_hex())
@@ -572,7 +614,34 @@ fn why(read: &Weighed, name: &str) -> Result<Vec<String>, String> {
     Ok(lines)
 }
 
-/// What surrounds a claim, a piece of evidence or a proposal, for whoever takes it up.
+/// The runs that are going, the longest first, each with the claims its tests bear on, and how many have ended.
+fn runs(read: &Weighed) -> Vec<String> {
+    let mut lines = vec![format!("{:<20} {:<12} {:<16} tests", "launched", "by", "run")];
+    lines.extend(read.going.iter().map(|name| {
+        let run = &read.tree.runs[name];
+        let on = |test: &String| match Exhibit::of(read, test) {
+            Some(exhibit) => format!("{test} on {}", exhibit.claim),
+            None => test.clone(),
+        };
+        let tests: Vec<String> = run.tests.iter().map(on).collect();
+        let tests = if tests.is_empty() { "-".to_owned() } else { tests.join(", ") };
+        format!("{:<20} {:<12} {name:<16} {tests}", iso(run.written.at), run.written.by)
+    }));
+    let mut ends = [0; 3];
+    for run in read.tree.runs.values() {
+        match &run.state {
+            State::Going => {}
+            State::Ended { end: End::Well, .. } => ends[0] += 1,
+            State::Ended { end: End::Failed(_), .. } => ends[1] += 1,
+            State::Ended { end: End::Lost(_), .. } => ends[2] += 1,
+        }
+    }
+    let [well, failed, lost] = ends;
+    lines.push(format!("going: {}; ended well: {well}; failed: {failed}; lost: {lost}", read.going.len()));
+    lines
+}
+
+/// What surrounds a claim, a piece of evidence, a proposal or a run, for whoever takes it up.
 fn context(read: &Weighed, name: &str) -> Result<Vec<String>, String> {
     let seen = read.tree.at;
     Ok(match node(read, name)? {
@@ -581,6 +650,23 @@ fn context(read: &Weighed, name: &str) -> Result<Vec<String>, String> {
             let claim = &read.tree.claims[exhibit.claim];
             let head = vec![format!("on {}: {}", exhibit.claim, words::title(exhibit.claim, claim))];
             [indented(vec![words::exhibit(&exhibit, seen)]), head, indented(words::told(&exhibit, seen))].concat()
+        }
+        Node::Run(name, run, tests) => {
+            let section = |heading: &str, rows: Vec<(String, String)>| {
+                if rows.is_empty() { Vec::new() } else { [vec![heading.to_owned()], indented(rows)].concat() }
+            };
+            let measured = run.measurements.iter().map(|m| words::measurement(m, seen)).collect();
+            let tested = tests.iter().map(|exhibit| {
+                let (said, under) = words::exhibit(exhibit, seen);
+                let claim = words::title(exhibit.claim, &read.tree.claims[exhibit.claim]);
+                (format!("{said} [{under}]"), format!("on {}: {claim}", exhibit.claim))
+            });
+            [
+                indented(words::run(name, run, seen)),
+                section("measured:", measured),
+                section("it tests:", tested.collect()),
+            ]
+            .concat()
         }
         Node::Proposal(proposal, remarks, claims) => {
             let head = [vec![format!("{name}: {}", words::intent(name, proposal))], words::proposal(proposal)].concat();
@@ -601,7 +687,7 @@ fn context(read: &Weighed, name: &str) -> Result<Vec<String>, String> {
 }
 
 fn node<'a>(read: &'a Weighed, name: &str) -> Result<Node<'a>, String> {
-    Node::of(read, name).ok_or(format!("{name} is not a claim, a piece of evidence or a proposal here"))
+    Node::of(read, name).ok_or(format!("{name} is not a claim, a piece of evidence, a proposal or a run here"))
 }
 
 fn indented(rows: Vec<(String, String)>) -> Vec<String> {
@@ -707,11 +793,14 @@ fn read(command: &str, mut args: Args) -> Result<Vec<String>, String> {
         ("show", _) => Ok(show(read)),
         ("tests", claim) => tests(read, claim.as_deref()),
         ("moved", _) => Ok(moved(read)),
+        ("runs", _) => Ok(runs(read)),
         ("json", _) => Ok(vec![json::reading(read, &names).to_string()]),
         ("plan", _) => Ok(plan_lines(read, discount)),
         ("context", Some(name)) if as_json => Ok(vec![json::node(read, name, &node(read, name)?, &names).to_string()]),
         ("context", Some(name)) => context(read, name),
-        ("context", None) => Err("context needs the name of a claim, a piece of evidence or a proposal".to_owned()),
+        ("context", None) => {
+            Err("context needs the name of a claim, a piece of evidence, a proposal or a run".to_owned())
+        }
         ("why", Some(claim)) => why(read, claim),
         ("why", None) => Err("why needs the name of a claim".to_owned()),
         _ => Ok(score(&read.tree)),
@@ -763,7 +852,7 @@ fn main() -> ExitCode {
             }
             _ => Err(USAGE.to_owned()),
         },
-        "show" | "moved" | "tests" | "score" | "json" | "plan" | "why" | "context" => read(command, args),
+        "show" | "moved" | "runs" | "tests" | "score" | "json" | "plan" | "why" | "context" => read(command, args),
         _ => write(command, args).map(|name| vec![name]),
     });
     match result {

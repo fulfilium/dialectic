@@ -136,6 +136,7 @@ dependencies = [
  "chrono",
  "dialectic",
  "prodrome-data",
+ "prodrome-declared",
  "prodrome-fpl",
  "serde_json",
 ]

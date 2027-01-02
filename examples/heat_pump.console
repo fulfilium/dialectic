@@ -42,6 +42,20 @@ $ dialectic predict B --store heat-pump --actor engineer --at 2026-09-02T10:30:0
 $ dialectic run mild-1 --store heat-pump --actor engineer --at 2026-09-03T08:00:00 \
     --group mild-runs --test A --test B --command "train --climate mild --seeds 4"
 
+# The run ended well, and two numbers were measured on what it made. The energy was read in the wrong unit first. A
+# measurement never changes, so the corrected one replaces it and the first stays in the store.
+$ dialectic end mild-1 well --store heat-pump --actor engineer --at 2026-09-08T18:00:00
+$ dialectic measure mild-1 --store heat-pump --actor engineer --at 2026-09-08T18:05:00 \
+    --name "energy against the stock thermostat" --value 86 --unit 1 --on "seven mild test days"
+$ dialectic measure mild-1 --store heat-pump --actor engineer --at 2026-09-08T18:06:00 \
+    --name "time outside the comfort band" --value 21.5 --unit "min/day" --on "seven mild test days"
+$ dialectic measure mild-1 --store heat-pump --actor engineer --at 2026-09-08T18:30:00 \
+    --name "energy against the stock thermostat" --value 0.86 --unit 1 --on "seven mild test days"
+dialectic measure: mild-1: energy against the stock thermostat on seven mild test days is measured as 86 and as 0.86; a measurement that replaces what stands settles it
+$ dialectic measure mild-1 --store heat-pump --actor engineer --at 2026-09-08T18:30:00 \
+    --name "energy against the stock thermostat" --value 0.86 --unit 1 --on "seven mild test days" \
+    --replaces "energy against the stock thermostat"
+
 # Both held. An outcome is written once: the phase only climbs, so the store refuses a second one.
 $ dialectic outcome A held --store heat-pump --actor lead --at 2026-09-10T09:00:00
 $ dialectic outcome B held --store heat-pump --actor engineer --at 2026-09-10T09:30:00
@@ -571,6 +585,50 @@ from   to     pieces  last                 evidence     claim
 0.600  0.600  2       2026-10-10T09:00:00  retest       few_real_days
 0.300  0.896  3       2026-09-25T09:00:00  cold-1       saves_energy
 0.400  0.769  1       2026-09-20T09:00:00  strong       trains_in_an_hour
+
+# Two runs for the hour claim's open test, weak, going side by side. The machine of the first died, and nobody saw the run
+# end, so the program that watches the machines writes that it is lost. The second is going: nobody has written its end.
+$ dialectic run hour-1 --store heat-pump --actor engineer --at 2026-11-08T08:00:00 \
+    --group hour-runs --test weak --command "train --climate simulated --seeds 1,2"
+$ dialectic run hour-2 --store heat-pump --actor engineer --at 2026-11-08T09:00:00 \
+    --group hour-runs --test weak --command "train --climate simulated --seeds 3,4"
+$ dialectic end hour-1 lost --store heat-pump --actor watcher --at 2026-11-08T12:00:00 \
+    --why "the machine has not answered since 11:40"
+$ dialectic end hour-2 failed --store heat-pump --actor engineer --at 2026-11-09T09:00:00
+dialectic end: --why is needed
+$ dialectic runs --store heat-pump
+read at 2026-11-10T09:00:00, trusting every writer
+launched             by           run              tests
+2026-11-08T09:00:00  engineer     hour-2           weak on trains_in_an_hour
+going: 1; ended well: 1; failed: 0; lost: 1
+
+$ dialectic context mild-1 --store heat-pump
+read at 2026-11-10T09:00:00, trusting every writer
+  The run: train --climate mild --seeds 4 [Launched by engineer on 3 September, as mild-1]
+  It ended well [Written by engineer on 8 September]
+measured:
+  Energy against the stock thermostat: 0.86, on seven mild test days [Written by engineer on 8 September. It replaces what engineer wrote on 8 September: "Energy against the stock thermostat: 86, on seven mild test days"]
+  Time outside the comfort band: 21.5 min/day, on seven mild test days [Written by engineer on 8 September]
+it tests:
+  A, in mild: 0.30 to 0.46 [The run on 10 September] [on saves_energy: The learned controller uses less energy than the stock thermostat at equal comfort]
+  B, in mild [The run on 10 September said nothing either way, and left it at 0.46.] [on saves_energy: The learned controller uses less energy than the stock thermostat at equal comfort]
+
+$ dialectic context hour-1 --store heat-pump
+read at 2026-11-10T09:00:00, trusting every writer
+  The run: train --climate simulated --seeds 1,2 [Launched by engineer on 8 November, as hour-1]
+  It was lost, and nobody saw it end: the machine has not answered since 11:40 [Written by watcher on 8 November]
+it tests:
+  weak, in simulated [Nobody has read it yet. It should move the belief, up or down, by 0.04 on average.] [on trains_in_an_hour: A controller trains in under an hour of computing]
+
+# What was written of the test, in the order it happened. Each end names its run.
+$ dialectic context weak --store heat-pump
+read at 2026-11-10T09:00:00, trusting every writer
+  weak, in simulated [Nobody has read it yet. It should move the belief, up or down, by 0.04 on average.]
+on trains_in_an_hour: A controller trains in under an hour of computing
+  If the claim is true, it should hold 9 times in 10. If the reason is another (a lucky seed), 8 times in 10. [Written by engineer on 15 September]
+  The run: train --climate simulated --seeds 1,2 [Launched by engineer on 8 November, as hour-1]
+  The run: train --climate simulated --seeds 3,4 [Launched by engineer on 8 November, as hour-2]
+  hour-1 was lost, and nobody saw it end: the machine has not answered since 11:40 [Written by watcher on 8 November]
 
 # What surrounds a claim, for whoever takes it up: its way to the goal, what stands beside it, and the reasons recorded.
 $ dialectic context one_number --store heat-pump
