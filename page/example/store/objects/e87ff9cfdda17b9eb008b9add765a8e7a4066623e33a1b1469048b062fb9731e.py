@@ -1,0 +1,1 @@
+Change(genesis='e2f53ba6d78d47d4340d0913a741cb1672f67fa52d8f7357d18479ec64bd517c', deps=(), event=Predicted(name='warm-week', at=datetime(2026, 10, 25, 10, 0, 0), actor='engineer', claim='keeps_warm', cell='mild', group='warm-runs', seeds=4, rival='the week is mild, so any controller keeps the home warm', held_if_claim=900, held_if_rival=300, phase='registered'))

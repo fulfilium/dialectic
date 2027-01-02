@@ -1,0 +1,1 @@
+Change(genesis='e2f53ba6d78d47d4340d0913a741cb1672f67fa52d8f7357d18479ec64bd517c', deps=(), event=Launched(name='field-week', at=datetime(2026, 11, 2, 8, 0, 0), actor='engineer', group='fresh-runs', tests=('39e451e2a180dd8615e38881d42a3af47ba784705bc402c287ac54dbc9ffec3f',), command='deploy --house real --days 30'))

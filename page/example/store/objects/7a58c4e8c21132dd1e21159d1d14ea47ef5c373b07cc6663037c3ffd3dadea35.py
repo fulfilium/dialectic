@@ -1,0 +1,1 @@
+Change(genesis='e2f53ba6d78d47d4340d0913a741cb1672f67fa52d8f7357d18479ec64bd517c', deps=('2f27e64c3c9cbd2bafe20f1dd0b1c0753646a59b4e77c1ca16e27fb64610cea6',), event=Measured(name='rig-week', at=datetime(2026, 10, 23, 8, 0, 0), actor='engineer', quantity='energy against the stock thermostat', value=0.83, unit='1', on='the bench rig', replaces=()))

@@ -42,7 +42,7 @@ its next-cell generality, and adds GRADE's `indirectness`), `uninformative` (a m
 however many pools held, and the belief is the probability that it holds in more than half; its next cell is the expected
 share), `void` (a prediction whose test will never be read, because its runs were invalidated or never
 made: it moves nothing, is not scored and leaves the open tests; a prediction that was read cannot be withdrawn),
-`run`, `end` (a run ended well, it failed, or it was lost and nobody saw it end), `measure` (a number measured on a run, with its unit and what it was measured on; a corrected one replaces the first, which stays in the store), `goal`, `serve`, `propose`, `done` and `drop` (the last four below). A record that a reading of the store would refuse is not
+`run`, `end` (a run ended well, it failed, or it was lost and nobody saw it end), `measure` (a number measured on a run, with its unit and what it was measured on; a corrected one replaces the first, which stays in the store), `film` (a film that a run made, by the SHA-256 of its bytes), `number`, `bars`, `finding`, `part` and `micropaper` (what we found, below), `goal`, `serve`, `propose`, `done` and `drop` (the last four below). A record that a reading of the store would refuse is not
 written: an unknown claim, a rival the claim does not name, a probability out of range, a second outcome. `dialectic`
 alone prints every command's flags.
 
@@ -91,6 +91,25 @@ what each tests. `dialectic context RUN` prints how a run ended, what was measur
 their claims. [`docs/findings-and-results.md`](docs/findings-and-results.md) says what these records mean, and how many runs
 a store can hold.
 
+A *finding* is one thing that we learned from results: a statement, the claims it rests on, and the picture that shows it.
+A *micropaper* is a short story that the page shows: a question, findings in an order that makes sense, sections that only
+tell (how it was done, what we do not know yet), and the work it builds on. Its numbers are measurements of the store, drawn
+as a number in a sentence or as bars, so nobody types them. Each write prints the name of its object, and a later write
+names it: `number` and `bars` write a view, `finding` and `part` name views, and `micropaper` names findings and sections.
+
+```console
+$ bars=$(dialectic bars less_energy --store heat-pump --actor lead --name "energy against the stock thermostat" \
+    --bar thermostat=stock-mild --bar learned=mild-1)
+$ saves=$(dialectic finding less_energy --store heat-pump --actor lead --picture $bars --claim saves_energy \
+    --says "It used 0.86 of the thermostat's energy on seven mild test days.")
+$ dialectic micropaper controller_saves --store heat-pump --actor lead --title "The controller saves a seventh" \
+    --asks "Can a learned controller use less energy?" --section $saves
+```
+
+`dialectic context MICROPAPER` prints it as the page shows it. Beside each finding it says when evidence newer than its
+words has come out, and when a claim under it is no longer believed as it was when the words were written, with the belief
+then and now. At the top it says how many findings that touches.
+
 `dialectic json --store DIR` prints the same reading as one JSON object, for a program: each claim's statement,
 belief and next cell (low, high and point), confidence, usefulness, and its evidence with outcomes and writers. In
 `dialectic context NAME --json` a claim, a piece of evidence, a proposal and a run have the same fields as there. A program reads
@@ -98,19 +117,23 @@ this, never the table that `show` lays out for a person.
 
 ## The page
 
-`page/` shows a store in a browser: what we believe, why, and what to test next. It is a
-[Prosopon](https://github.com/fulfilium/prosopon) application on a desktop of windows: the list of claims, a claim in a
-window beside it, and a claim's evidence beside that, as far as the screen has room. Every number on it is one the library
-computes.
+`page/` shows a store in a browser: what we found, what we believe, why, and what to test next. It is a
+[Prosopon](https://github.com/fulfilium/prosopon) application on a desktop of windows: a list, a micropaper or a claim in a
+window beside it, and a run or a piece of evidence beside that, as far as the screen has room. Every number on it is one the
+library computes. A press on a bar of a finding opens the run it was measured on, a press there on a prediction opens what
+it said, and a press there on the claim opens the claim: three presses from a picture to the claim behind it.
 `nix run ./page` serves it with the worked example's store. It needs Chrome 105, Safari 26.2 or Firefox 147, or a later one.
 
-![Two pages on a phone. The first, "What we believe", lists the goal's three claims with how sure we are of each, then the claims whose belief moved last, and a line at the bottom. The second is one claim in its window: "Likely, 0.90", its belief drawn as a line that steps from 0.30 to 0.90, and the evidence behind it. The claim's names stand over it, and the line at the bottom goes up and turns to the next claim.](docs/the-page.png)
+![Two pages on a phone, before findings. The first, "What we believe", lists the goal's three claims with how sure we are of each, then the claims whose belief moved last, and a line at the bottom. The second is one claim in its window: "Likely, 0.90", its belief drawn as a line that steps from 0.30 to 0.90, and the evidence behind it. The claim's names stand over it, and the line at the bottom goes up and turns to the next claim.](docs/the-page.png)
 
 Its address says what is read and which windows are open, so a link shows everyone the same page:
 
-- `#` is the list of claims: the goal, what moved last, the tests to run next, and every claim, the most useful first. The
-  last list folds nothing, so the browser's own search finds a claim by its words. The claims that add nothing to the goal
-  stand at its end.
+- `#` is the first page: the micropapers, the goal, what moved last, the tests to run next, every claim, the most useful first,
+  and the runs that are going. The list of every claim folds nothing, so the browser's own search finds a claim by its words.
+  The claims that add nothing to the goal stand at its end.
+- `#micropaper.NAME` is a micropaper, and `#run.NAME` is a run: its command, whether it is going or how it ended, what was
+  measured on it, the films it made and what it tested. A film of a micropaper is the file `things/SHA256` beside the store. Where the file is
+  not there, the page says in its place what the film shows and which file it is.
 - `#claim.NAME` is a claim, and `#claim.NAME/evidence.ID` a piece of its evidence. A claim is titled by its sentence, and
   its own page shows the name that a command takes and copies it. The windows follow after a `~`.
 - After a `?`, `store=` names another store (a URL, or `gh:owner/repo@rev/dir` for one on GitHub), `at=` an instant, and
@@ -126,7 +149,7 @@ browser is Prosopon's (`desktop.mount`), and the fetching of a store is `page/ap
 
 `nix run ./page#carry -- STORE OUT` writes the page with the store inside it. Use it for a host that
 serves a few files, and for a store of many objects: a store beside the page is one request for each object, and a page
-that carries its store makes none.
+that carries its store makes none. It copies the films of the directory `things` beside STORE.
 
 `AGENTS.md` holds the seven rules that keep the page small.
 

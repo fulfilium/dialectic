@@ -139,6 +139,7 @@ dependencies = [
  "prodrome-declared",
  "prodrome-fpl",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

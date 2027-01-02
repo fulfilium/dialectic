@@ -1,0 +1,1 @@
+Change(genesis='e2f53ba6d78d47d4340d0913a741cb1672f67fa52d8f7357d18479ec64bd517c', deps=('f29f932579235e46e9b5fcbf51313d110d7c3a82090ea8978a555177cce41ec7',), event=Measured(name='cold-c', at=datetime(2026, 9, 27, 8, 0, 0), actor='engineer', quantity='energy used', value=92.4, unit='kWh', on='seven cold test days', replaces=()))

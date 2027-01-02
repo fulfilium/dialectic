@@ -158,7 +158,7 @@ fn the_page_says_what_the_command_line_prints() {
     {
         assert!(evidence.page().contains(words), "{words} is not in\n{}", evidence.page());
     }
-    assert_eq!(evidence.links(), ["#/claim.saves_energy"]);
+    assert_eq!(evidence.links(), ["#/claim.saves_energy", "#/run.mild-1", "#/run.stock-mild", "#/run.mild-2"]);
     assert_eq!(
         page("/claim.one_number").links(),
         ["#/claim.few_real_days", "#/claim.attic"],

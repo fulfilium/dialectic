@@ -627,7 +627,7 @@ read at 2026-11-10T09:00:00, trusting every writer
 on trains_in_an_hour: A controller trains in under an hour of computing
   If the claim is true, it should hold 9 times in 10. If the reason is another (a lucky seed), 8 times in 10. [Written by engineer on 15 September]
   The run: train --climate simulated --seeds 1,2 [Launched by engineer on 8 November, as hour-1]
-  The run: train --climate simulated --seeds 3,4 [Launched by engineer on 8 November, as hour-2]
+  The run: train --climate simulated --seeds 3,4 [Launched by engineer on 8 November, as hour-2. It is going]
   hour-1 was lost, and nobody saw it end: the machine has not answered since 11:40 [Written by watcher on 8 November]
 
 # What surrounds a claim, for whoever takes it up: its way to the goal, what stands beside it, and the reasons recorded.
@@ -689,3 +689,172 @@ reasons:
 # For a program, as one JSON object.
 $ dialectic context retest --json --store heat-pump
 {"at":"2026-11-10T09:00:00","evidence":{"at":"2026-10-10T09:00:00","cell":"real","claim":"few_real_days","concerns":[],"effect":"moved","from":0.42857142857142855,"group":"retest-runs","held_if_claim":0.9,"held_if_rival":0.2,"id":"retest","indirect":false,"kind":"prediction","lineage":"retest-runs","outcome":"held","pool":"real","read":[{"outcome":"held","written":{"at":"2026-10-10T09:00:00","by":"engineer"}}],"remarks":[{"mark":"tuned","why":"the comfort weights were fitted to the first week's readings in this house","written":{"at":"2026-10-01T09:30:00","by":"lead"}}],"rival":"the first week was unusually mild","runs":[],"to":0.6,"uninformative":false,"units":4,"written":{"at":"2026-10-01T09:00:00","by":"engineer"}},"untrusted":[]}
+
+# Ten more runs, so that the store holds a dozen with the two for the weak test: each run of the example's evidence, with
+# the stock thermostat beside the learned controller on the mild test days. `hour-2` is going, and so is a week in the real
+# house that reads `fresh`.
+$ dialectic run stock-mild --store heat-pump --actor engineer --at 2026-09-03T08:00:00 \
+    --group mild-runs --test A --test B --command "replay --controller stock --climate mild"
+$ dialectic end stock-mild well --store heat-pump --actor engineer --at 2026-09-08T18:00:00
+$ dialectic run mild-2 --store heat-pump --actor engineer --at 2026-09-04T08:00:00 \
+    --group mild-runs --test A --test B --command "train --climate mild --seeds 4 --horizon short"
+$ dialectic end mild-2 well --store heat-pump --actor engineer --at 2026-09-09T18:00:00
+$ dialectic run cold-a --store heat-pump --actor engineer --at 2026-09-20T08:00:00 \
+    --group cold-1 --command "train --climate cold --seeds 4"
+$ dialectic end cold-a well --store heat-pump --actor engineer --at 2026-09-25T08:00:00
+$ dialectic run cold-b --store heat-pump --actor engineer --at 2026-09-21T08:00:00 \
+    --group cold-2 --command "train --climate cold --seeds 4 --defrost"
+$ dialectic end cold-b failed --store heat-pump --actor engineer --at 2026-09-24T08:00:00 --why "the log was cut off after the third day"
+$ dialectic run cold-c --store heat-pump --actor engineer --at 2026-09-26T08:00:00 \
+    --group cold-3 --command "train --climate cold --seeds 4 --defrost"
+$ dialectic end cold-c well --store heat-pump --actor engineer --at 2026-09-27T08:00:00
+$ dialectic run sim-strong --store heat-pump --actor engineer --at 2026-09-16T08:00:00 \
+    --group hour-runs --test strong --command "train --climate simulated --seeds 1,2,3,4"
+$ dialectic end sim-strong well --store heat-pump --actor engineer --at 2026-09-19T08:00:00
+$ dialectic run real-week --store heat-pump --actor engineer --at 2026-10-02T08:00:00 \
+    --group retest-runs --test retest --command "deploy --house real --days 7"
+$ dialectic end real-week well --store heat-pump --actor engineer --at 2026-10-09T08:00:00
+$ dialectic run rig-week --store heat-pump --actor engineer --at 2026-10-22T08:00:00 \
+    --group rig-runs --command "replay --rig --days 7"
+$ dialectic end rig-week well --store heat-pump --actor engineer --at 2026-10-23T08:00:00
+$ dialectic run field-week --store heat-pump --actor engineer --at 2026-11-02T08:00:00 \
+    --group fresh-runs --test fresh --command "deploy --house real --days 30"
+
+# Three numbers for each run. `mild-1` has two already.
+$ dialectic measure mild-1 --store heat-pump --actor engineer --at 2026-09-08T18:40:00 \
+    --name "energy used" --value 41.3 --unit "kWh" --on "seven mild test days"
+$ dialectic measure stock-mild --store heat-pump --actor engineer --at 2026-09-08T18:00:00 \
+    --name "energy against the stock thermostat" --value 1 --unit "1" --on "seven mild test days"
+$ dialectic measure stock-mild --store heat-pump --actor engineer --at 2026-09-08T18:00:00 \
+    --name "time outside the comfort band" --value 18 --unit "min/day" --on "seven mild test days"
+$ dialectic measure stock-mild --store heat-pump --actor engineer --at 2026-09-08T18:00:00 \
+    --name "energy used" --value 48 --unit "kWh" --on "seven mild test days"
+$ dialectic measure mild-2 --store heat-pump --actor engineer --at 2026-09-09T18:00:00 \
+    --name "energy against the stock thermostat" --value 0.91 --unit "1" --on "seven mild test days"
+$ dialectic measure mild-2 --store heat-pump --actor engineer --at 2026-09-09T18:00:00 \
+    --name "time outside the comfort band" --value 19.4 --unit "min/day" --on "seven mild test days"
+$ dialectic measure mild-2 --store heat-pump --actor engineer --at 2026-09-09T18:00:00 \
+    --name "energy used" --value 43.7 --unit "kWh" --on "seven mild test days"
+$ dialectic measure cold-a --store heat-pump --actor engineer --at 2026-09-25T08:00:00 \
+    --name "energy against the stock thermostat" --value 0.88 --unit "1" --on "seven cold test days"
+$ dialectic measure cold-a --store heat-pump --actor engineer --at 2026-09-25T08:00:00 \
+    --name "time outside the comfort band" --value 26 --unit "min/day" --on "seven cold test days"
+$ dialectic measure cold-a --store heat-pump --actor engineer --at 2026-09-25T08:00:00 \
+    --name "energy used" --value 97 --unit "kWh" --on "seven cold test days"
+$ dialectic measure cold-b --store heat-pump --actor engineer --at 2026-09-24T08:00:00 \
+    --name "energy against the stock thermostat" --value 0.9 --unit "1" --on "three cold test days"
+$ dialectic measure cold-b --store heat-pump --actor engineer --at 2026-09-24T08:00:00 \
+    --name "time outside the comfort band" --value 31 --unit "min/day" --on "three cold test days"
+$ dialectic measure cold-b --store heat-pump --actor engineer --at 2026-09-24T08:00:00 \
+    --name "energy used" --value 44 --unit "kWh" --on "three cold test days"
+$ dialectic measure cold-c --store heat-pump --actor engineer --at 2026-09-27T08:00:00 \
+    --name "energy against the stock thermostat" --value 0.84 --unit "1" --on "seven cold test days"
+$ dialectic measure cold-c --store heat-pump --actor engineer --at 2026-09-27T08:00:00 \
+    --name "time outside the comfort band" --value 22 --unit "min/day" --on "seven cold test days"
+$ dialectic measure cold-c --store heat-pump --actor engineer --at 2026-09-27T08:00:00 \
+    --name "energy used" --value 92.4 --unit "kWh" --on "seven cold test days"
+$ dialectic measure sim-strong --store heat-pump --actor engineer --at 2026-09-19T08:00:00 \
+    --name "training time" --value 0.8 --unit "h" --on "one machine"
+$ dialectic measure sim-strong --store heat-pump --actor engineer --at 2026-09-19T08:00:00 \
+    --name "comfort error" --value 0.3 --unit "K" --on "the simulated houses"
+$ dialectic measure sim-strong --store heat-pump --actor engineer --at 2026-09-19T08:00:00 \
+    --name "energy against the stock thermostat" --value 0.89 --unit "1" --on "the simulated houses"
+$ dialectic measure hour-1 --store heat-pump --actor engineer --at 2026-11-08T11:00:00 \
+    --name "training time" --value 0.4 --unit "h" --on "one machine"
+$ dialectic measure hour-1 --store heat-pump --actor engineer --at 2026-11-08T11:00:00 \
+    --name "comfort error" --value 1.9 --unit "K" --on "the simulated houses"
+$ dialectic measure hour-1 --store heat-pump --actor engineer --at 2026-11-08T11:00:00 \
+    --name "energy against the stock thermostat" --value 1.04 --unit "1" --on "the simulated houses"
+$ dialectic measure hour-2 --store heat-pump --actor engineer --at 2026-11-09T11:00:00 \
+    --name "training time" --value 0.5 --unit "h" --on "one machine"
+$ dialectic measure hour-2 --store heat-pump --actor engineer --at 2026-11-09T11:00:00 \
+    --name "comfort error" --value 1.2 --unit "K" --on "the simulated houses"
+$ dialectic measure hour-2 --store heat-pump --actor engineer --at 2026-11-09T11:00:00 \
+    --name "energy against the stock thermostat" --value 0.97 --unit "1" --on "the simulated houses"
+$ dialectic measure real-week --store heat-pump --actor engineer --at 2026-10-09T08:00:00 \
+    --name "energy against the stock thermostat" --value 0.87 --unit "1" --on "the real house"
+$ dialectic measure real-week --store heat-pump --actor engineer --at 2026-10-09T08:00:00 \
+    --name "time outside the comfort band" --value 24 --unit "min/day" --on "the real house"
+$ dialectic measure real-week --store heat-pump --actor engineer --at 2026-10-09T08:00:00 \
+    --name "energy used" --value 52 --unit "kWh" --on "the real house"
+$ dialectic measure rig-week --store heat-pump --actor engineer --at 2026-10-23T08:00:00 \
+    --name "energy against the stock thermostat" --value 0.83 --unit "1" --on "the bench rig"
+$ dialectic measure rig-week --store heat-pump --actor engineer --at 2026-10-23T08:00:00 \
+    --name "time outside the comfort band" --value 15 --unit "min/day" --on "the bench rig"
+$ dialectic measure rig-week --store heat-pump --actor engineer --at 2026-10-23T08:00:00 \
+    --name "energy used" --value 39.5 --unit "kWh" --on "the bench rig"
+$ dialectic measure field-week --store heat-pump --actor engineer --at 2026-11-06T08:00:00 \
+    --name "energy against the stock thermostat" --value 0.9 --unit "1" --on "the first four days"
+$ dialectic measure field-week --store heat-pump --actor engineer --at 2026-11-06T08:00:00 \
+    --name "time outside the comfort band" --value 23 --unit "min/day" --on "the first four days"
+$ dialectic measure field-week --store heat-pump --actor engineer --at 2026-11-06T08:00:00 \
+    --name "energy used" --value 31 --unit "kWh" --on "the first four days"
+
+# The film of one night in the real house. The store holds the SHA-256 of its bytes, their number, their shape and what
+# the film shows; the file stays beside the store, at `things/SHA256`.
+$ night=$(dialectic film real-week one-night.webm --store heat-pump --actor engineer --at 2026-10-09T09:00:00 \
+    --size 480x270 --shows "The temperature of the living room over one night, inside the comfort band")
+
+# A finding is one thing that we learned: a statement, the claims it rests on, and a picture. The picture is a view of
+# measurements, or a film. A view is written first, under the finding's name, and the finding names it by its object,
+# which the write prints.
+$ bars=$(dialectic bars less_energy --store heat-pump --actor lead --at 2026-11-12T09:00:00 \
+    --name "energy against the stock thermostat" --bar thermostat=stock-mild --bar learned=mild-1 \
+    --bar "learned, shorter horizon=mild-2")
+$ saves=$(dialectic finding less_energy --store heat-pump --actor lead --at 2026-11-12T09:01:00 \
+    --says "It used 0.86 of the thermostat's energy on seven mild test days." --claim saves_energy --picture $bars)
+$ warm=$(dialectic finding warm_at_night --store heat-pump --actor lead --at 2026-11-12T09:02:00 \
+    --says "In the real house the room stayed in the comfort band through the night." --claim keeps_warm --picture $night)
+
+# A micropaper is a short story: a question, findings in an order that makes sense, and sections that only tell, which
+# rest on no claim. It names each of them by its object, and its claims are those of its findings.
+$ number=$(dialectic number less_energy --store heat-pump --actor lead --at 2026-11-12T09:03:00 \
+    --of mild-1 --name "time outside the comfort band" --before "The learned controller left the home outside the comfort band for " \
+    --after " on those days.")
+$ compared=$(dialectic part controller_saves --store heat-pump --actor lead --at 2026-11-12T09:03:00 \
+    --heading "How we compared" --words "Both controllers ran the same seven mild test days, with the same comfort band." \
+    --picture $number)
+$ unknown=$(dialectic part controller_saves --store heat-pump --actor lead --at 2026-11-12T09:03:00 \
+    --heading "What we do not know yet" --words "We have not compared the two controllers on the same cold days in the real house.")
+$ dialectic micropaper controller_saves --store heat-pump --actor lead --at 2026-11-12T09:04:00 \
+    --title "The controller saves a seventh" --asks "Can a learned controller use less energy, and keep the home as warm?" \
+    --section $saves --section $compared --section $warm --section $unknown \
+    --builds-on "the study of a cold climate that the claim cites"
+
+# A finding rests on claims that the store holds: one that names another is not written.
+$ dialectic finding less_energy --store heat-pump --actor lead --at 2026-11-12T10:00:00 \
+    --says "It is quiet." --claim stays_quiet --picture $bars
+dialectic finding: less_energy: it rests on stays_quiet, which is not a claim
+
+# The micropaper as a person reads it: every number is the one that stands, with the run it was measured on.
+$ dialectic context controller_saves --store heat-pump
+read at 2026-11-12T09:04:00, trusting every writer
+controller_saves: The controller saves a seventh
+It answers: Can a learned controller use less energy, and keep the home as warm?
+Written by lead on 12 November
+less_energy: It used 0.86 of the thermostat's energy on seven mild test days.
+  Energy against the stock thermostat, on seven mild test days
+  thermostat: 1 [stock-mild]
+  learned: 0.86 [mild-1]
+  learned, shorter horizon: 0.91 [mild-2]
+  it rests on:
+    saves_energy: The learned controller uses less energy than the stock thermostat at equal comfort (Likely, 0.90)
+How we compared:
+  Both controllers ran the same seven mild test days, with the same comfort band.
+  The learned controller left the home outside the comfort band for 21.5 min/day on those days. [mild-1]
+warm_at_night: In the real house the room stayed in the comfort band through the night.
+  The temperature of the living room over one night, inside the comfort band. It is 6.1 kB, run real-week made it, and its SHA-256 is 344369c8 fda3025e 2900c2ad 8598a169 d78715f6 bb003b5a 3778d39a 4e4e290c.
+  it rests on:
+    keeps_warm: The learned controller keeps the home at least as warm as the stock thermostat (About as likely as not, 0.40)
+What we do not know yet:
+  We have not compared the two controllers on the same cold days in the real house.
+it builds on:
+  the study of a cold climate that the claim cites
+
+# The runs that are going, the longest first, and how many of the dozen have ended.
+$ dialectic runs --store heat-pump
+read at 2026-11-12T09:04:00, trusting every writer
+launched             by           run              tests
+2026-11-02T08:00:00  engineer     field-week       fresh on few_real_days
+2026-11-08T09:00:00  engineer     hour-2           weak on trains_in_an_hour
+going: 2; ended well: 8; failed: 1; lost: 1

@@ -115,7 +115,15 @@ impl Claims {
             Read::Coming | Read::Failed(_) => None,
         };
         match &page.sight {
+            Sight::Claims if read.as_ref().is_some_and(|read| !read.micropapers.is_empty()) => {
+                "What we found".to_owned()
+            }
             Sight::Claims => "What we believe".to_owned(),
+            Sight::Micropaper(name) => {
+                let micropaper = read.as_ref().and_then(|read| read.tree.micropapers.get(name));
+                micropaper.map_or_else(|| name.clone(), |micropaper| words::sentence(micropaper.title.as_str()))
+            }
+            Sight::Run(name) => format!("Run {name}"),
             Sight::Claim(name) => {
                 let claim = read.as_ref().and_then(|read| read.tree.claims.get(name));
                 claim.map_or_else(|| name.clone(), |claim| words::title(name, claim))
@@ -134,9 +142,8 @@ impl Claims {
             (Sight::Claims, Read::Held(read, _)) => {
                 read.by_usefulness.iter().map(|name| list.to(Sight::Claim(name.clone()))).collect()
             }
-            (Sight::Claims, Read::Coming | Read::Failed(_)) | (Sight::Claim(_) | Sight::Evidence { .. }, _) => {
-                Vec::new()
-            }
+            (Sight::Claims, Read::Coming | Read::Failed(_))
+            | (Sight::Claim(_) | Sight::Evidence { .. } | Sight::Micropaper(_) | Sight::Run(_), _) => Vec::new(),
         }
     }
 }

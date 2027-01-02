@@ -1,0 +1,1 @@
+Change(genesis='e2f53ba6d78d47d4340d0913a741cb1672f67fa52d8f7357d18479ec64bd517c', deps=(), event=Observed(name='gdansk-log', at=datetime(2026, 11, 9, 9, 15, 0), actor='engineer', claim='most_towns', cell='gdansk', group='gdansk', seeds=1, ratio='1/5', concerns=()))

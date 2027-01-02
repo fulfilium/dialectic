@@ -5,8 +5,8 @@
 use std::collections::BTreeSet;
 
 use crate::belief::{Effect, Moved};
-use crate::record::{Claim, Evidence, Kind, Proposal, Remark, Rule, Run};
-use crate::weighed::{Numbers, Weighed};
+use crate::record::{Claim, Evidence, Kind, Micropaper, Proposal, Remark, Rule, Run};
+use crate::weighed::{Dated, Numbers, Weighed};
 use crate::worth::OpenTest;
 
 /// A name of the store, with what surrounds it.
@@ -20,6 +20,8 @@ pub enum Node<'a> {
     Proposal(&'a Proposal, &'a [Remark], Vec<Context<'a>>),
     /// A run, by name, with the predictions it tests.
     Run(&'a str, &'a Run, Vec<Exhibit<'a>>),
+    /// A micropaper, with what has been learned since its sections were written.
+    Micropaper(&'a Micropaper, &'a Dated),
 }
 
 /// A claim with its surroundings.
@@ -105,7 +107,7 @@ pub enum Stands<'a> {
 }
 
 impl<'a> Node<'a> {
-    /// The node called `name`, if the store holds a claim, a piece of evidence, a proposal or a run of that name.
+    /// The node called `name`, if the store holds a claim, a piece of evidence, a proposal, a run or a micropaper of that name.
     pub fn of(read: &'a Weighed, name: &str) -> Option<Node<'a>> {
         if let Some(context) = Context::of(read, name) {
             return Some(Node::Claim(context));
@@ -123,6 +125,9 @@ impl<'a> Node<'a> {
         if let Some((name, run)) = read.tree.runs.get_key_value(name) {
             let tests = run.tests.iter().filter_map(|test| Exhibit::of(read, test)).collect();
             return Some(Node::Run(name, run, tests));
+        }
+        if let Some(dated) = read.micropapers.iter().find(|dated| dated.name == name) {
+            return Some(Node::Micropaper(&read.tree.micropapers[name], dated));
         }
         Exhibit::of(read, name).map(Node::Evidence)
     }

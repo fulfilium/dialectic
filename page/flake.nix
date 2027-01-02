@@ -1,5 +1,5 @@
 {
-  description = "A dialectic store in a browser: what we believe, why, and what to test next";
+  description = "A dialectic store in a browser: what we found, what we believe, why, and what to test next";
 
   # Prosopon by commit: its source, its generated contract and its toolchain come from this input, and its crates from the
   # same commit in Cargo.toml. Bump the two together.
@@ -62,7 +62,7 @@
         pageOf = { name, web, wasm, module }: prosopon.lib.${system}.pageOf {
           inherit name module wasm;
           src = pkgs.runCommand "${name}-web" { } "mkdir $out; cp ${web}/* ${./app/web}/* $out/";
-          assets = lib.fileset.toSource { root = ./example; fileset = ./example/store; };
+          assets = lib.fileset.toSource { root = ./example; fileset = lib.fileset.unions [ ./example/store ./example/things ]; };
         };
 
         page = pageOf {

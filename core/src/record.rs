@@ -3,12 +3,14 @@
 //! the tree again.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::num::{NonZeroU16, NonZeroU64};
 
 use prodrome_data::event::Hash;
 use prodrome_declared::Real;
 use prodrome_fpl::fpl::Instant;
 use prodrome_term::term::Term;
 
+use crate::bounds::Interval;
 use crate::scale::Step;
 
 /// Claims, what each delivers to the goal if it holds, and the goal over them, at one instant.
@@ -34,6 +36,11 @@ pub struct Tree {
     pub runs: BTreeMap<String, Run>,
     /// What later records say of a claim, a piece of evidence or a proposal, by its name, the earliest first.
     pub remarks: BTreeMap<String, Vec<Remark>>,
+    /// The micropapers, by name.
+    pub micropapers: BTreeMap<String, Micropaper>,
+    /// For each finding of a micropaper, by its object, what each of its claims was believed at the instant its words
+    /// were written.
+    pub believed: BTreeMap<Hash, Vec<(String, Interval)>>,
 }
 
 /// Who wrote a record, and when.
@@ -60,6 +67,191 @@ pub struct Run {
     /// The measurements that stand: those that no later one replaces, in the order of their quantities and then of what
     /// they were measured on. Each pair of a quantity and a thing measured on stands once.
     pub measurements: Vec<Measurement>,
+    /// The films it made, each once.
+    pub films: Vec<Film>,
+}
+
+/// A silent film that a run made. Its bytes stay outside the store: a page looks for them at `things/SHA256` beside the
+/// store.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Film {
+    /// The SHA-256 of its bytes, so that a person who holds a file can tell whether it is this one.
+    pub sha256: Hash,
+    /// How many bytes it is.
+    pub bytes: NonZeroU64,
+    /// How wide it is to how high, in any unit, so that its place has its shape before it loads or without it.
+    pub wide: NonZeroU16,
+    /// How high.
+    pub high: NonZeroU16,
+    /// What it shows, in a sentence.
+    pub shows: Said,
+}
+
+/// A short story that tells somebody what we found: a question, findings in an order that makes sense, and the words
+/// that join them. Its words assert nothing of their own. Its claims are those of its findings.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Micropaper {
+    /// What it is called.
+    pub title: Said,
+    /// The question it answers.
+    pub asks: Said,
+    /// What is told before the first finding.
+    pub opening: Vec<Telling>,
+    /// Its findings, each with what is told after it.
+    pub findings: NonEmpty<Passage>,
+    /// The work of others that it builds on, each as a reader would look it up.
+    pub builds_on: Vec<Said>,
+    /// Who wrote this version of it, and when.
+    pub written: Written,
+}
+
+/// A finding in its place in a micropaper.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Passage {
+    /// The finding.
+    pub finding: Finding,
+    /// What is told after it, before the next finding.
+    pub after: Vec<Telling>,
+}
+
+/// A section of a micropaper.
+#[derive(Clone, Copy, Debug)]
+pub enum Section<'a> {
+    /// One that states something.
+    Finding(&'a Finding),
+    /// One that only tells.
+    Telling(&'a Telling),
+}
+
+impl Micropaper {
+    /// Its sections, in order.
+    pub fn sections(&self) -> impl Iterator<Item = Section<'_>> {
+        let passages = self.findings.iter().flat_map(|passage| {
+            std::iter::once(Section::Finding(&passage.finding)).chain(passage.after.iter().map(Section::Telling))
+        });
+        self.opening.iter().map(Section::Telling).chain(passages)
+    }
+
+    /// Its findings, in order.
+    pub fn findings(&self) -> impl Iterator<Item = &Finding> {
+        self.findings.iter().map(|passage| &passage.finding)
+    }
+
+    /// The claims of its findings, each once, in the order the findings name them.
+    pub fn claims(&self) -> Vec<&str> {
+        let mut claims: Vec<&str> = Vec::new();
+        for claim in self.findings().flat_map(|finding| finding.claims.iter()) {
+            if !claims.contains(&claim.as_str()) {
+                claims.push(claim);
+            }
+        }
+        claims
+    }
+}
+
+/// One thing that we learned from results: a statement that rests on claims, with the picture that shows it. It asserts
+/// nothing of its own: what it says is true as far as its claims are believed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Finding {
+    /// Its object, by which micropapers name it.
+    pub object: Hash,
+    /// The name it is written under.
+    pub name: String,
+    /// The statement, in a sentence or two.
+    pub says: Said,
+    /// The claims it rests on, by name, each once.
+    pub claims: NonEmpty<String>,
+    /// The picture that shows it.
+    pub picture: Picture,
+    /// Who wrote it, and when.
+    pub written: Written,
+}
+
+/// A section of a micropaper that only tells: how it was done, what comes next. It rests on no claim.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Telling {
+    /// Its heading.
+    pub heading: Said,
+    /// A paragraph.
+    pub words: Said,
+    /// Its pictures.
+    pub pictures: Vec<Picture>,
+    /// Who wrote it, and when.
+    pub written: Written,
+}
+
+/// What a finding shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Picture {
+    /// Measured numbers, drawn (`finding::draw`).
+    View(View),
+    /// A film that the run `run` made.
+    Film {
+        /// The run that made it.
+        run: String,
+        /// The film.
+        film: Film,
+    },
+}
+
+/// A choice of measurements and a way to show them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum View {
+    /// A number in a sentence: words, the number, words.
+    Number {
+        /// The words before the number.
+        before: String,
+        /// The number.
+        of: Named,
+        /// The words after it.
+        after: String,
+    },
+    /// One bar for each measurement, all of one quantity in one unit and none below 0.
+    Bars(NonEmpty<Bar>),
+}
+
+/// One bar.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Bar {
+    /// What it is called.
+    pub label: Said,
+    /// Its measurement.
+    pub of: Named,
+}
+
+/// A measurement that a view names, as it was written. Where it was corrected, the view is drawn with the number that
+/// stands.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Named {
+    /// The run it was measured on.
+    pub run: String,
+    /// What was written.
+    pub of: Measure,
+    /// Who wrote it.
+    pub written: Written,
+}
+
+/// One thing or more.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NonEmpty<T> {
+    /// The first.
+    pub first: T,
+    /// The others, in order.
+    pub rest: Vec<T>,
+}
+
+impl<T> NonEmpty<T> {
+    /// `None` for no thing.
+    pub fn of(things: impl IntoIterator<Item = T>) -> Option<NonEmpty<T>> {
+        let mut things = things.into_iter();
+        let first = things.next()?;
+        Some(NonEmpty { first, rest: things.collect() })
+    }
+
+    /// Each thing, in order.
+    pub fn iter(&self) -> impl Iterator<Item = &T> {
+        std::iter::once(&self.first).chain(&self.rest)
+    }
 }
 
 /// Where a run stands. It is going from its launch until somebody writes its end.

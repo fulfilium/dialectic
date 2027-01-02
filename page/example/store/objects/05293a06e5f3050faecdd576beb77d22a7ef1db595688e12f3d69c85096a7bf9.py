@@ -1,0 +1,1 @@
+Change(genesis='e2f53ba6d78d47d4340d0913a741cb1672f67fa52d8f7357d18479ec64bd517c', deps=('41dcac4c6b2b83138ef689d2ae7f54a4497647f80bafa9dde18f0a04d4af11ea',), event=Closed(name='measure_attic', at=datetime(2026, 10, 22, 9, 0, 0), actor='engineer', status='done', reason=''))

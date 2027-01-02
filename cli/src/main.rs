@@ -3,7 +3,7 @@
 //!
 //! - `init DIR` begins a store.
 //! - `claim`, `compose`, `predict`, `recall`, `outcome`, `count`, `tuned`, `indirect`, `uninformative`, `most`, `void`, `observe`, `paper`,
-//!   `lineage`, `pool`, `run`, `end`, `measure`, `goal`, `serve`, `propose`, `done` and `drop` each append one event under `--actor`, dated `--at` (the clock when it is absent), and print the new
+//!   `lineage`, `pool`, `run`, `end`, `measure`, `film`, `number`, `bars`, `finding`, `part`, `micropaper`, `goal`, `serve`, `propose`, `done` and `drop` each append one event under `--actor`, dated `--at` (the clock when it is absent), and print the new
 //!   object's name. A record that a reading of the store would refuse is not written.
 //! - `show` prints each claim's belief, likelihood word, generality to the next pool of cells, tested pools over the
 //!   pools of its scope, confidence and usefulness, then the goal as a Prodrome term and its value, then each lineage of
@@ -11,7 +11,7 @@
 //!   claims with an open prediction by the most urgent one of each, and `tests CLAIM` every open prediction on a claim; `score` prints the Brier score of each registrant's stated predictions, beside the base rate's;
 //!   `plan` prints the open proposals that can start, ranked by the Gittins index of their best chain, then those that
 //!   wait on others; `runs` prints the runs that are going, the longest first, and how many have ended; `why CLAIM` prints how the belief in a claim came about; `context NAME` prints what surrounds a claim, a piece of
-//!   evidence, a proposal or a run; `json`, and `context` with `--json`, print one JSON object for a program (`json.rs`).
+//!   evidence, a proposal or a run, and prints a micropaper; `json`, and `context` with `--json`, print one JSON object for a program (`json.rs`).
 //!   Each reads the store at `--at` (every write when it is absent). With `--untrusted ACTOR`, it reads that actor's
 //!   results as claims, and after the confirmed reading prints the lines of the reading that trusts every writer where
 //!   the two differ.
@@ -27,23 +27,27 @@ use dialectic::Weighed;
 use dialectic::belief::tested_log_ratios;
 use dialectic::bounds::Interval;
 use dialectic::context::{Context, Exhibit, Node};
+use dialectic::finding::{Drawing, Drawn, draw};
 use dialectic::grade::grade;
 use dialectic::plan::{DISCOUNT, plan};
-use dialectic::reading::tree;
+use dialectic::reading::{checked, tree};
 use dialectic::record::{
-    Concern, Correlation, Directness, End, Evidence, Informativeness, Kind, Leaf, Measure, Outcome, Reach, Rule, Said,
-    Scope, Source, State, Status, Tree, pool_of,
+    Concern, Correlation, Directness, End, Evidence, Film, Finding, Informativeness, Kind, Leaf, Measure, Micropaper,
+    NonEmpty, Outcome, Reach, Rule, Said, Scope, Section, Source, State, Status, Telling, Tree, pool_of,
 };
 use dialectic::rows::Of;
 use dialectic::scale::{Likelihood, Step};
 use dialectic::schema::{Closing, On, Record, Verdict, event};
 use dialectic::score::{base_rate, brier, scored};
 use dialectic::store::{self, Trust};
+use dialectic::weighed::{Dated, Since};
 use dialectic::words;
 use dialectic::worth::{OpenTest, goal};
-use prodrome_data::event::Actor;
+use prodrome_data::event::{Actor, Hash};
 use prodrome_declared::Real;
 use prodrome_fpl::fpl::{Instant, iso, mk_ref, parse_iso};
+use sha2::{Digest, Sha256};
+use std::num::NonZeroU64;
 
 const USAGE: &str = "usage:
   dialectic init DIR
@@ -70,6 +74,12 @@ const USAGE: &str = "usage:
   dialectic end RUN well WRITE
   dialectic end RUN failed|lost --why TEXT WRITE
   dialectic measure RUN --name TEXT --value X --unit TEXT --on TEXT [--replaces NAME] WRITE
+  dialectic film RUN FILE --size WIDExHIGH --shows TEXT WRITE
+  dialectic number FINDING --of RUN --name TEXT [--on TEXT] --before TEXT --after TEXT WRITE
+  dialectic bars FINDING --name TEXT [--on TEXT] --bar LABEL=RUN... WRITE
+  dialectic finding FINDING --says TEXT --claim CLAIM... --picture OBJECT WRITE
+  dialectic part MICROPAPER --heading TEXT --words TEXT [--picture OBJECT...] WRITE
+  dialectic micropaper MICROPAPER --title TEXT --asks TEXT --section OBJECT... [--builds-on TEXT...] WRITE
   dialectic goal NAME --rule all|any --part CLAIM... [--p P] WRITE
   dialectic serve CHILD --to PARENT --weight W WRITE
   dialectic propose NAME --says TEXT --cost HOURS [--test CLAIM:P_HELD_IF_CLAIM:P_HELD_IF_RIVAL...]
@@ -85,7 +95,7 @@ const USAGE: &str = "usage:
 where WRITE is --store DIR --actor ACTOR [--at INSTANT]; P, D, W and DELTA are numbers in [0, 1] with at most three
 decimals (W above 0), X is a finite number, whose unit is 1 where it has none, HOURS is a positive number of hours of
 the scarce resource, G is a discount per hour in (0, 1] (0.99 when absent), and R is a ratio of the coarse scale:
-1/100, 1/20, 1/5, 1/2, 1, 2, 5, 20 or 100";
+1/100, 1/20, 1/5, 1/2, 1, 2, 5, 20 or 100; OBJECT is the name that a write printed";
 
 /// A command's words: its positional arguments, and its flags, each with its values in order.
 struct Args {
@@ -236,6 +246,40 @@ fn said(args: &mut Args, flag: &str) -> Result<Said, String> {
     Said::new(args.need(flag)?).ok_or(format!("--{flag} says something"))
 }
 
+/// The object that a flag names: the name that a write printed.
+fn object(flag: &str, text: &str) -> Result<Hash, String> {
+    Hash::new(text).map_err(|_| format!("--{flag} {text} is not the name of an object, as a write prints it"))
+}
+
+/// The measurement of `quantity` on `run` that stands, for a view that names it; `on` says which thing it was measured
+/// on, where the run has it on several.
+fn measurement(read: &Tree, run: &str, quantity: &str, on: Option<&str>) -> Result<Hash, String> {
+    let measured = read.runs.get(run).ok_or(format!("{run} is not a run here"))?.measurements.iter();
+    let named = measured.filter(|m| m.of.quantity.as_str() == quantity && on.is_none_or(|on| m.of.on.as_str() == on));
+    match named.map(|m| m.object).collect::<Vec<_>>().as_slice() {
+        [one] => Ok(*one),
+        [] => {
+            Err(format!("{run} has no measurement of {quantity}{}", on.map_or(String::new(), |on| format!(" on {on}"))))
+        }
+        _ => Err(format!("{run} measures {quantity} on several things; --on says which")),
+    }
+}
+
+/// The film `file`, as a run made it.
+fn film(file: &str, args: &mut Args) -> Result<Film, String> {
+    let bytes = std::fs::read(file).map_err(|e| format!("{file}: {e}"))?;
+    let size = args.need("size")?;
+    let sides = size.split_once('x').and_then(|(wide, high)| Some((wide.parse().ok()?, high.parse().ok()?)));
+    let (wide, high) = sides.ok_or(format!("--size {size} is not WIDExHIGH, such as 640x360"))?;
+    Ok(Film {
+        sha256: Hash::of_digest(Sha256::digest(&bytes).into()),
+        bytes: u64::try_from(bytes.len()).ok().and_then(NonZeroU64::new).ok_or(format!("{file} is empty"))?,
+        wide,
+        high,
+        shows: said(args, "shows")?,
+    })
+}
+
 /// The record a write command describes, of the entity `name`.
 fn record(command: &str, name: &str, args: &mut Args, dag: &store::History) -> Result<Record, String> {
     Ok(match command {
@@ -342,6 +386,53 @@ fn record(command: &str, name: &str, args: &mut Args, dag: &store::History) -> R
                 },
             };
             Record::Measurement { of, replaces }
+        }
+        "film" => {
+            let file = args.positional.get(1).ok_or("film needs the file that the run made")?.clone();
+            args.positional.remove(1);
+            Record::Film(film(&file, args)?)
+        }
+        "number" => {
+            let run = args.need("of")?;
+            let on = args.maybe("on")?;
+            let read = checked(dag, None, &Trust::default()).map_err(|e| e.0)?;
+            let of = measurement(&read, &run, &args.need("name")?, on.as_deref())?;
+            Record::Quote { before: args.need("before")?, of, after: args.need("after")? }
+        }
+        "bars" => {
+            let quantity = args.need("name")?;
+            let on = args.maybe("on")?;
+            let read = checked(dag, None, &Trust::default()).map_err(|e| e.0)?;
+            let bar = |text: &String| {
+                let (label, run) = text.rsplit_once('=').ok_or(format!("--bar {text} is not LABEL=RUN"))?;
+                let label = Said::new(label).ok_or(format!("--bar {text} needs a label"))?;
+                Ok::<_, String>((label, measurement(&read, run, &quantity, on.as_deref())?))
+            };
+            let bars = args.many("bar").iter().map(bar).collect::<Result<Vec<_>, _>>()?;
+            Record::Chart { bars: NonEmpty::of(bars).ok_or("--bar is needed")? }
+        }
+        "finding" => Record::Finding {
+            says: said(args, "says")?,
+            claims: NonEmpty::of(args.many("claim")).ok_or("--claim is needed")?,
+            picture: object("picture", &args.need("picture")?)?,
+        },
+        "part" => Record::Telling {
+            heading: said(args, "heading")?,
+            words: said(args, "words")?,
+            pictures: args.many("picture").iter().map(|p| object("picture", p)).collect::<Result<_, _>>()?,
+        },
+        "micropaper" => {
+            let sections = args.many("section").iter().map(|s| object("section", s)).collect::<Result<Vec<_>, _>>()?;
+            Record::Micropaper {
+                title: said(args, "title")?,
+                asks: said(args, "asks")?,
+                sections: NonEmpty::of(sections).ok_or("--section is needed")?,
+                builds_on: args
+                    .many("builds-on")
+                    .into_iter()
+                    .map(|on| Said::new(on).ok_or("--builds-on says something".to_owned()))
+                    .collect::<Result<_, _>>()?,
+            }
         }
         "goal" => {
             let parts = args.many("part").into_iter().map(|p| mk_ref(p).map_err(|e| e.0)).collect::<Result<_, _>>()?;
@@ -649,7 +740,7 @@ fn context(read: &Weighed, name: &str) -> Result<Vec<String>, String> {
         Node::Evidence(exhibit) => {
             let claim = &read.tree.claims[exhibit.claim];
             let head = vec![format!("on {}: {}", exhibit.claim, words::title(exhibit.claim, claim))];
-            [indented(vec![words::exhibit(&exhibit, seen)]), head, indented(words::told(&exhibit, seen))].concat()
+            [indented(vec![words::exhibit(&exhibit, seen)]), head, indented(history(&exhibit, seen))].concat()
         }
         Node::Run(name, run, tests) => {
             let section = |heading: &str, rows: Vec<(String, String)>| {
@@ -661,13 +752,16 @@ fn context(read: &Weighed, name: &str) -> Result<Vec<String>, String> {
                 let claim = words::title(exhibit.claim, &read.tree.claims[exhibit.claim]);
                 (format!("{said} [{under}]"), format!("on {}: {claim}", exhibit.claim))
             });
+            let films = run.films.iter().map(|film| (words::film(film, name), String::new()));
             [
                 indented(words::run(name, run, seen)),
                 section("measured:", measured),
+                section("it made:", films.collect()),
                 section("it tests:", tested.collect()),
             ]
             .concat()
         }
+        Node::Micropaper(micropaper, dated) => printed(read, name, micropaper, dated),
         Node::Proposal(proposal, remarks, claims) => {
             let head = [vec![format!("{name}: {}", words::intent(name, proposal))], words::proposal(proposal)].concat();
             let done = |other: &&String| read.tree.proposals[*other].status == Status::Done;
@@ -687,7 +781,92 @@ fn context(read: &Weighed, name: &str) -> Result<Vec<String>, String> {
 }
 
 fn node<'a>(read: &'a Weighed, name: &str) -> Result<Node<'a>, String> {
-    Node::of(read, name).ok_or(format!("{name} is not a claim, a piece of evidence, a proposal or a run here"))
+    Node::of(read, name)
+        .ok_or(format!("{name} is not a claim, a piece of evidence, a proposal, a run or a micropaper here"))
+}
+
+/// A micropaper as a page shows it: its question, then each finding with its picture and the claims it rests on, with
+/// what is told between them.
+fn printed(read: &Weighed, name: &str, micropaper: &Micropaper, dated: &Dated) -> Vec<String> {
+    let seen = read.tree.at;
+    let mut lines = vec![format!("{name}: {}", words::sentence(micropaper.title.as_str()))];
+    let moved = dated.moved();
+    if moved > 0 {
+        lines.push(words::moved_findings(moved, micropaper.findings().count()));
+    }
+    lines.push(format!("It answers: {}", micropaper.asks.as_str()));
+    lines.push(words::written(&micropaper.written, seen));
+    for (section, since) in micropaper.sections().zip(&dated.sections) {
+        match section {
+            Section::Finding(finding) => lines.extend(stated(read, finding, since)),
+            Section::Telling(telling) => lines.extend(told(read, telling, since)),
+        }
+    }
+    if !micropaper.builds_on.is_empty() {
+        lines.push("it builds on:".to_owned());
+        lines.extend(micropaper.builds_on.iter().map(|on| format!("  {}", on.as_str())));
+    }
+    lines
+}
+
+/// A finding: its statement, what has been learned since, its picture and the claims it rests on.
+fn stated(read: &Weighed, finding: &Finding, since: &Since) -> Vec<String> {
+    let seen = read.tree.at;
+    let several = !finding.claims.rest.is_empty();
+    let mut lines = vec![format!("{}: {}", finding.name, finding.says.as_str())];
+    lines.extend(indented_lines(
+        since
+            .shifted
+            .iter()
+            .map(|s| {
+                let title = several.then(|| words::title(&s.claim, &read.tree.claims[&s.claim]));
+                words::shifted(title.as_deref(), s.then, s.now)
+            })
+            .chain(since.newer.map(|at| words::newer(at, seen)))
+            .collect(),
+    ));
+    lines.extend(indented_lines(drawing(draw(&finding.picture, &read.tree.runs))));
+    lines.push("  it rests on:".to_owned());
+    lines.extend(finding.claims.iter().map(|claim| {
+        let title = words::title(claim, &read.tree.claims[claim]);
+        format!("    {claim}: {title} ({})", words::sure(read.claims[claim].belief))
+    }));
+    lines
+}
+
+/// A section that only tells.
+fn told(read: &Weighed, telling: &Telling, since: &Since) -> Vec<String> {
+    let mut lines = vec![format!("{}:", telling.heading.as_str()), format!("  {}", telling.words.as_str())];
+    lines.extend(since.newer.map(|at| format!("  {}", words::newer(at, read.tree.at))));
+    for picture in &telling.pictures {
+        lines.extend(indented_lines(drawing(draw(picture, &read.tree.runs))));
+    }
+    lines
+}
+
+fn indented_lines(lines: Vec<String>) -> Vec<String> {
+    lines.into_iter().map(|line| format!("  {line}")).collect()
+}
+
+/// A drawing in lines, each number with the run it was measured on.
+fn drawing(drawing: Drawing<'_>) -> Vec<String> {
+    let number = |label: &Said, number: Drawn<'_>| {
+        format!("{}: {} [{}]", label.as_str(), words::amount(&number.measurement.of), number.run)
+    };
+    match drawing {
+        Drawing::Number { before, number, after } => {
+            vec![format!("{before}{}{after} [{}]", words::amount(&number.measurement.of), number.run)]
+        }
+        Drawing::Bars(bars) => {
+            let caption = words::caption(bars.iter().map(|bar| &bar.number.measurement.of));
+            std::iter::once(caption).chain(bars.iter().map(|bar| number(bar.label, bar.number))).collect()
+        }
+        Drawing::Apart(rows) => std::iter::once(words::APART.to_owned())
+            .chain(rows.iter().map(|(label, drawn)| number(label, *drawn)))
+            .collect(),
+        Drawing::Film { run, film } => vec![words::film(film, run)],
+        Drawing::Unread => vec![words::UNREAD.to_owned()],
+    }
 }
 
 fn indented(rows: Vec<(String, String)>) -> Vec<String> {
@@ -695,6 +874,11 @@ fn indented(rows: Vec<(String, String)>) -> Vec<String> {
         if under.is_empty() { format!("  {said}") } else { format!("  {said} [{under}]") }
     };
     rows.into_iter().map(row).collect()
+}
+
+/// The history of a piece of evidence, each line with what stands under it.
+fn history(exhibit: &Exhibit<'_>, seen: Instant) -> Vec<(String, String)> {
+    words::told(exhibit, seen).into_iter().map(|told| (told.said, told.under)).collect()
 }
 
 fn claim_lines(read: &Weighed, context: &Context<'_>) -> Vec<String> {
@@ -728,12 +912,12 @@ fn claim_lines(read: &Weighed, context: &Context<'_>) -> Vec<String> {
     }
     lines.extend(section("beneath it:".into(), context.beneath.iter().map(row).collect()));
     let evidence = |exhibit: &Exhibit<'_>| {
-        let told = indented(words::told(exhibit, seen)).into_iter().map(|line| format!("  {line}"));
+        let told = indented(history(exhibit, seen)).into_iter().map(|line| format!("  {line}"));
         indented(vec![words::exhibit(exhibit, seen)]).into_iter().chain(told).collect::<Vec<_>>()
     };
     lines.extend(section("what moved it, the latest first:".into(), context.moved.iter().flat_map(evidence).collect()));
     lines.extend(section("what moved nothing:".into(), context.idle.iter().flat_map(evidence).collect()));
-    let open = context.open.iter().map(|exhibit| words::open(exhibit, seen)).collect();
+    let open = context.open.iter().map(words::open).collect();
     lines.extend(section("open predictions:".into(), indented(open)));
     let prior = match &context.claim.kind {
         Kind::Leaf(leaf) => vec![(words::prior(&leaf.prior), words::sentence(&leaf.prior.why))],

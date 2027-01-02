@@ -1,5 +1,6 @@
 // The page under one thumb, over the worked example, in a browser of a phone's size: from the list to a claim in its
-// window, to a piece of its evidence, up again and back. `page/flake.nix` puts Prosopon's harness beside this file and
+// window, to a piece of its evidence, up again and back; and from the picture of a micropaper's finding to the claim behind it in three
+// presses. `page/flake.nix` puts Prosopon's harness beside this file and
 // runs it on the built page.
 
 import assert from "node:assert/strict"
@@ -46,7 +47,8 @@ const tap = async (finder: string): Promise<void> => {
 const link = (href: string): string => `document.querySelector('.prosopon-item-open[href="${href}"]')`
 const up = `document.querySelector("#bar button")`
 
-const LIST = "What we believe"
+const LIST = "What we found"
+const FOUND = "The controller saves a seventh"
 const CLAIM = "The controller saves energy in most of the customers' towns"
 const KEPT = "The learned controller uses less energy than the stock thermostat at equal comfort"
 
@@ -75,5 +77,21 @@ scene("an address that was kept opens its claim, with the list behind it", async
   await focused(KEPT)
   assert.equal(await page.evaluate(`document.querySelectorAll(".prosopon-names a").length`), 2)
   await tap(up)
-  await focused(LIST)
+  // At that instant nobody had written a micropaper, so the list is the claims alone.
+  await focused("What we believe")
+})
+
+scene("a press on a finding's bar reaches its claim in three presses", async () => {
+  await page.navigate("about:blank")
+  await page.navigate(address)
+  await drawn(LIST)
+  await tap(link("#micropaper.controller_saves"))
+  await focused(FOUND)
+  // The bar of the learned controller, then the prediction its run tested, then the claim that prediction bears on.
+  await tap(link("#run.mild-1"))
+  await focused("Run mild-1")
+  await tap(link("#claim.saves_energy/evidence.A"))
+  await focused("A, in mild")
+  await tap(link("#claim.saves_energy"))
+  await focused(KEPT)
 })

@@ -1,0 +1,1 @@
+Change(genesis='e2f53ba6d78d47d4340d0913a741cb1672f67fa52d8f7357d18479ec64bd517c', deps=('dc7e118eb1c6dc449c0a50692976508c94f4e18fdd333f1426698a57e7f05c43',), event=Measured(name='stock-mild', at=datetime(2026, 9, 8, 18, 0, 0), actor='engineer', quantity='energy used', value=48.0, unit='kWh', on='seven mild test days', replaces=()))

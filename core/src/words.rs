@@ -8,8 +8,8 @@ use crate::belief::{Effect, Moved, Ratio, ratio, unmarked};
 use crate::bounds::Interval;
 use crate::context::{Above, Context, Edge, Exhibit, Stands};
 use crate::record::{
-    Claim, Concern, End, Evidence, Forecast, Mark, Measure, Measurement, Outcome, Prediction, Prior, Proposal, Remark,
-    Rule, Run, Scope, Source, State, Status, Written,
+    Claim, Concern, End, Evidence, Film, Forecast, Mark, Measure, Measurement, Outcome, Prediction, Prior, Proposal,
+    Remark, Rule, Run, Scope, Source, State, Status, Written,
 };
 use crate::rows::Of;
 use crate::scale::{Likelihood, Step};
@@ -197,24 +197,60 @@ fn awaited(test: &OpenTest) -> String {
     }
 }
 
-/// An open test in a list: what it is, what it said, how far it should move the belief, and who has taken it.
-pub fn open(exhibit: &Exhibit<'_>, seen: Instant) -> (String, String) {
+/// An open test in a list: what it is, what it said, how far it should move the belief, and how many runs test it.
+pub fn open(exhibit: &Exhibit<'_>) -> (String, String) {
     let said = predicted(exhibit.evidence);
     let should = match exhibit.stands {
         Stands::Open(test) => Some(awaited(test)),
         Stands::Read(_) | Stands::Aside => None,
     };
     let marks = exhibit.remarks.iter().map(|remark| format!("{}.", marked(remark.mark)));
-    let taken = exhibit.runs.iter().map(|(name, run)| {
-        let ended = ended("It", run, seen).map_or(String::new(), |(said, by)| format!(" {said}. {by}."));
-        format!("{}.{ended}", launched(name, &run.written, seen))
-    });
-    let all: Vec<String> = said.into_iter().chain(should).chain(marks).chain(taken).collect();
+    let all: Vec<String> = said.into_iter().chain(should).chain(marks).chain(tested_by(&exhibit.runs)).collect();
     (named(exhibit.evidence), all.join(" "))
+}
+
+/// How many runs test a prediction and how they stand, each going run by its name: "2 runs test it: 1 was lost, and
+/// hour-2 is still going."
+fn tested_by(runs: &[(&str, &Run)]) -> Option<String> {
+    let count = |of: fn(&End) -> bool| {
+        runs.iter().filter(|(_, run)| matches!(&run.state, State::Ended { end, .. } if of(end))).count()
+    };
+    let ended = [
+        (count(|end| matches!(end, End::Well)), "ended well"),
+        (count(|end| matches!(end, End::Failed(_))), "failed"),
+        (count(|end| matches!(end, End::Lost(_))), "was lost"),
+    ];
+    let going: Vec<&str> = runs.iter().filter(|(_, run)| run.state == State::Going).map(|(name, _)| *name).collect();
+    let mut parts: Vec<String> =
+        ended.into_iter().filter(|(n, _)| *n > 0).map(|(n, word)| format!("{n} {word}")).collect();
+    match going.as_slice() {
+        [] => {}
+        [one] => parts.push(format!("{one} is still going")),
+        [first @ .., last] => parts.push(format!("{} and {last} are still going", first.join(", "))),
+    }
+    let last = parts.pop()?;
+    let stand = if parts.is_empty() { last } else { format!("{}, and {last}", parts.join(", ")) };
+    let n = runs.len();
+    Some(format!("{} it: {stand}.", if n == 1 { "1 run tests".to_owned() } else { format!("{n} runs test") }))
 }
 
 fn launched(name: &str, record: &Written, seen: Instant) -> String {
     format!("Launched by {} on {}, as {name}", record.by, day(record.at, seen))
+}
+
+/// Whether a run is going, or how it ended: "It is going", or "It failed: out of memory".
+pub fn state(run: &Run, seen: Instant) -> String {
+    ended("It", run, seen).map_or_else(|| "It is going".to_owned(), |(said, _)| said)
+}
+
+/// Who launched a run and when, under a page that names it already.
+pub fn launch(run: &Run, seen: Instant) -> String {
+    format!("Launched by {} on {}", run.written.by, day(run.written.at, seen))
+}
+
+/// How long a run that is going has been: "Since 9 November".
+pub fn since(run: &Run, seen: Instant) -> String {
+    format!("Since {}", day(run.written.at, seen))
 }
 
 /// How a run ended and who wrote so, or none while it is going. `whose` is the run's name, or "It" under the words that name
@@ -239,6 +275,105 @@ pub fn run(name: &str, run: &Run, seen: Instant) -> Vec<(String, String)> {
     let end =
         ended("It", run, seen).unwrap_or_else(|| ("It is going".to_owned(), "Nobody has written its end".to_owned()));
     vec![(format!("The run: {}", run.command), launched(name, &run.written, seen)), end]
+}
+
+/// What a film shows and which file it is, so that a person who holds the file can tell: "The attic over one night. It
+/// is 4 MB, run hour-2 made it, and its SHA-256 is 3f9a0c1d 77e2…". The 64 digits stand in groups of eight, because one
+/// word of 64 is wider than a phone.
+pub fn film(film: &Film, run: &str) -> String {
+    let digits = film.sha256.to_hex();
+    let groups: Vec<&str> = (0..digits.len()).step_by(8).map(|at| &digits[at..at + 8]).collect();
+    format!(
+        "{} It is {}, run {run} made it, and its SHA-256 is {}.",
+        closed(&sentence(film.shows.as_str())),
+        size(film.bytes.get()),
+        groups.join(" ")
+    )
+}
+
+/// `words` with a full stop, unless they end a sentence already.
+fn closed(words: &str) -> String {
+    if words.ends_with(['.', '!', '?']) { words.to_owned() } else { format!("{words}.") }
+}
+
+/// A number of bytes in the largest unit that leaves at least 1, with one decimal below 10.
+fn size(bytes: u64) -> String {
+    let (mut of, mut unit) = (bytes as f64, "bytes");
+    for larger in ["kB", "MB", "GB", "TB"] {
+        if of < 1000.0 {
+            break;
+        }
+        (of, unit) = (of / 1000.0, larger);
+    }
+    match unit {
+        "bytes" if bytes == 1 => "1 byte".to_owned(),
+        "bytes" => format!("{bytes} bytes"),
+        unit if of < 10.0 => format!("{} {unit}", times(of)),
+        unit => format!("{of:.0} {unit}"),
+    }
+}
+
+/// What stands where a picture names something that this reading does not hold.
+pub const UNREAD: &str =
+    "A picture that this reading does not hold: it names a number or a film that is not read here.";
+
+/// What the bars of a picture measure: "Energy, on seven test days", and no thing where they differ in it.
+pub fn caption<'a>(numbers: impl IntoIterator<Item = &'a Measure>) -> String {
+    let mut numbers = numbers.into_iter();
+    let Some(first) = numbers.next() else { return String::new() };
+    let on =
+        if numbers.all(|other| other.on == first.on) { format!(", on {}", first.on.as_str()) } else { String::new() };
+    sentence(&format!("{}{on}", first.quantity.as_str()))
+}
+
+/// Why bars that a correction has left without a common scale have none.
+pub const APART: &str = "These are no longer one quantity in one unit with none below 0, so they have no bars.";
+
+/// Who wrote a micropaper and when.
+pub fn micropaper(record: &Written, seen: Instant) -> String {
+    format!("A micropaper, written by {} on {}", record.by, day(record.at, seen))
+}
+
+/// What stands beside the words of a finding whose claim is believed otherwise than when they were written. The claim is
+/// named where the finding rests on several.
+pub fn shifted(claim: Option<&str>, then: Interval, now: Interval) -> String {
+    let which = claim.map_or("The belief".to_owned(), |title| format!("The belief in \"{title}\""));
+    format!("{which} has moved since these words were written. Then: {}. Now: {}.", sure(then), sure(now))
+}
+
+/// How many findings of a micropaper rest on a belief that has moved, out of `of`: "1 of its 2 findings rests on a
+/// belief that has moved since its words were written".
+pub fn moved_findings(moved: usize, of: usize) -> String {
+    let which = match (moved, of) {
+        (_, 1) => "Its finding rests".to_owned(),
+        (1, of) => format!("1 of its {of} findings rests"),
+        (moved, of) => format!("{moved} of its {of} findings rest"),
+    };
+    format!("{which} on a belief that has moved since its words were written")
+}
+
+/// A micropaper in a list: how many of its findings rest on a belief that has moved, or the date of newer evidence, or
+/// how sure we are of each claim under it and its date.
+pub fn listed(
+    beliefs: impl IntoIterator<Item = Interval>,
+    written: &Written,
+    (moved, of): (usize, usize),
+    newer: Option<Instant>,
+    seen: Instant,
+) -> String {
+    match newer {
+        _ if moved > 0 => moved_findings(moved, of),
+        Some(at) => self::newer(at, seen),
+        None => {
+            let sure: Vec<String> = beliefs.into_iter().map(sure).collect();
+            format!("{} · {}", sure.join("; "), day(written.at, seen))
+        }
+    }
+}
+
+/// What the date of newer evidence says.
+pub fn newer(at: Instant, seen: Instant) -> String {
+    format!("Newer evidence than its words, of {}", day(at, seen))
 }
 
 /// A number with its unit, which is not said where it is 1: "312.5 kWh".
@@ -334,33 +469,50 @@ fn came_out(evidence: &Evidence) -> String {
     }
 }
 
-/// What the store says of one piece of evidence, in the order it happened: each a sentence, and what stands under it. What
-/// all of it changes in the count stands last.
-pub fn told(exhibit: &Exhibit<'_>, seen: Instant) -> Vec<(String, String)> {
+/// One line of the history of a piece of evidence.
+#[derive(Clone, Debug)]
+pub struct Told<'a> {
+    /// The sentence.
+    pub said: String,
+    /// What stands under it.
+    pub under: String,
+    /// The run it is the launch of, by name, so that a page can open it.
+    pub run: Option<&'a str>,
+}
+
+/// What the store says of one piece of evidence, in the order it happened. What all of it changes in the count stands
+/// last.
+pub fn told<'a>(exhibit: &Exhibit<'a>, seen: Instant) -> Vec<Told<'a>> {
     let evidence = exhibit.evidence;
-    let mut rows: Vec<(Instant, (String, String))> = Vec::new();
+    let mut rows: Vec<(Instant, Told<'a>)> = Vec::new();
+    let row = |said: String, under: String| Told { said, under, run: None };
     let first = evidence.written.at;
     match &evidence.source {
         Source::Prediction(prediction) => {
-            rows.extend(predicted(evidence).map(|said| (first, (said, written(&evidence.written, seen)))));
+            rows.extend(predicted(evidence).map(|said| (first, row(said, written(&evidence.written, seen)))));
             rows.extend(exhibit.runs.iter().map(|(name, run)| {
-                (run.written.at, (format!("The run: {}", run.command), launched(name, &run.written, seen)))
+                let going = if run.state == State::Going { ". It is going" } else { "" };
+                let under = launched(name, &run.written, seen) + going;
+                (run.written.at, Told { said: format!("The run: {}", run.command), under, run: Some(name) })
             }));
             rows.extend(exhibit.runs.iter().filter_map(|(name, run)| match &run.state {
                 State::Going => None,
-                State::Ended { written, .. } => Some((written.at, ended(name, run, seen)?)),
+                State::Ended { written, .. } => {
+                    let (said, under) = ended(name, run, seen)?;
+                    Some((written.at, row(said, under)))
+                }
             }));
             rows.extend(prediction.read.iter().map(|(record, outcome)| {
                 let one = Evidence {
                     source: Source::Prediction(Prediction { outcome: *outcome, ..prediction.clone() }),
                     ..evidence.clone()
                 };
-                (record.at, (came_out(&one), written(record, seen)))
+                (record.at, row(came_out(&one), written(record, seen)))
             }));
         }
         Source::Reading(step) => {
             let said = format!("{} {}", came_out(evidence), judged(*step));
-            rows.push((first, (said, written(&evidence.written, seen))));
+            rows.push((first, row(said, written(&evidence.written, seen))));
         }
         Source::Paper(step, scope) => {
             let scope = match scope {
@@ -369,7 +521,7 @@ pub fn told(exhibit: &Exhibit<'_>, seen: Instant) -> Vec<(String, String)> {
                 Scope::Far => "It studied something far from what this claim is about.",
             };
             let said = format!("{} {} {scope}", came_out(evidence), judged(*step));
-            rows.push((first, (said, written(&evidence.written, seen))));
+            rows.push((first, row(said, written(&evidence.written, seen))));
         }
     }
     rows.extend(evidence.concerns.iter().map(|concern| {
@@ -377,11 +529,15 @@ pub fn told(exhibit: &Exhibit<'_>, seen: Instant) -> Vec<(String, String)> {
             Concern::Asymmetric => "The two sides of the comparison were not treated alike.",
             Concern::Selective => "Some of the results were left out, or chosen among several.",
         };
-        (evidence.at, (said.to_owned(), String::new()))
+        (evidence.at, row(said.to_owned(), String::new()))
     }));
-    rows.extend(exhibit.remarks.iter().map(|r| (r.written.at, remark(r, seen))));
+    rows.extend(exhibit.remarks.iter().map(|r| {
+        let (said, under) = remark(r, seen);
+        (r.written.at, row(said, under))
+    }));
     rows.sort_by_key(|(at, _)| *at);
-    rows.into_iter().map(|(_, row)| row).chain(counted(exhibit).map(|said| (said, String::new()))).collect()
+    let counted = counted(exhibit).map(|said| row(said, String::new()));
+    rows.into_iter().map(|(_, row)| row).chain(counted).collect()
 }
 
 /// What a mark says of the record it marks.
