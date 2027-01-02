@@ -839,7 +839,7 @@ How we compared:
   The learned controller left the home outside the comfort band for 21.5 min/day on those days. [mild-1]
 In the real house:
   In one week in the real house the room stayed in the band through the night.
-  The temperature of the living room over one night, inside the comfort band. It is 5.9 kB, run real-week made it, and its SHA-256 is e1787604 7ea9fbb5 84b744a9 90174e4f cd257174 f7679152 2767cb1f abb88faa.
+  The temperature of the living room over one night, inside the comfort band. It is 6.1 kB, run real-week made it, and its SHA-256 is 344369c8 fda3025e 2900c2ad 8598a169 d78715f6 bb003b5a 3778d39a 4e4e290c.
 it builds on:
   the study of a cold climate that the claim cites
 
