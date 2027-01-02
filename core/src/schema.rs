@@ -6,16 +6,16 @@
 //! writer thought it was in `at`, and who wrote it in `actor`, so no record has a field for its author. An entity is of
 //! one kind, the kind of its events: a claim (`Claimed`, then `Most`), a parent claim (`Composed`), a prediction (`Predicted` or
 //! `Recalled`, then `Settled`, `Counted`, `Tuned`, `Uninformative` and `Voided`), a reading (`Observed`), a paper (`Cited`), a run (`Launched`, then
-//! `Ended`, `Measured` and `Filmed`), a finding (`Quoted`, `Charted` and `Explained`, which are its views and parts, and `Found`, which
-//! names them), a lineage of groups (`Chained`), a pool of cells (`Pooled`), the goal (`Aimed`), a goal edge (`Served`) or a proposal
+//! `Ended`, `Measured` and `Filmed`), a finding (`Quoted` and `Charted`, which are views, and `Found`), a micropaper (`Explained`, which
+//! is a section that only tells, and `Micropaper`, which names its sections), a lineage of groups (`Chained`), a pool of cells (`Pooled`), the goal (`Aimed`), a goal edge (`Served`) or a proposal
 //! (`Proposed`, then `Closed`). An `Indirect` mark belongs to the prediction, reading or paper it names.
 //!
 //! A prediction's `phase` only climbs: `registered` below `held`, `failed` and `counted`, which are incomparable, so the
 //! store refuses a second outcome and two outcomes written apart read as a conflict. A run's `end` only climbs too, and its
 //! values are one chain, by how much each says was seen: `lost` below `well` below `failed`. So two ends written apart read
 //! as the one that says more, and never as a conflict. A measurement writes no register, because nothing overwrites it: a
-//! corrected one names the objects that it replaces. A view, a part and a finding name one another and a run's measurements
-//! and films by their objects. A claim's cells and rivals, an
+//! corrected one names the objects that it replaces. A view, a finding, a section and a micropaper name one another and a
+//! run's measurements and films by their objects. A claim's cells and rivals, an
 //! entry's concerns, a lineage's groups and a pool's members are sets that only grow. Every other register takes the last write, and two writes that do not see
 //! each other are a conflict until a write that has seen both.
 //!
@@ -103,15 +103,13 @@ pub fn form() -> Form {
             "Filmed",
             vec![("sha256", text()), ("bytes", integer()), ("wide", integer()), ("high", integer()), ("shows", text())],
         ),
+        ("Found", vec![("finds", text()), ("claims", texts()), ("picture", Type::Reference)]),
         (
-            "Found",
+            "Micropaper",
             vec![
                 ("title", text()),
-                ("finds", text()),
                 ("asks", text()),
-                ("picture", Type::Reference),
-                ("claims", texts()),
-                ("explained", Type::List(Box::new(Type::ReferenceTo("Explained".to_owned())))),
+                ("sections", Type::List(Box::new(Type::Reference))),
                 ("builds_on", texts()),
             ],
         ),
@@ -172,6 +170,7 @@ pub fn form() -> Form {
         registers.push(Register { name: name.to_owned(), order, inflationary, writes });
     };
     for field in [
+        "asks",
         "bears",
         "cell",
         "child",
@@ -187,7 +186,6 @@ pub fn form() -> Form {
         "lifts",
         "parent",
         "parts",
-        "picture",
         "prior",
         "ratio",
         "requires",
@@ -450,8 +448,17 @@ pub enum Record {
         /// Each bar's label and the object of its measurement.
         bars: NonEmpty<(Said, Hash)>,
     },
-    /// A section of a finding (`Explained`).
-    Section {
+    /// One thing that we learned (`Found`).
+    Finding {
+        /// The statement, in a sentence or two.
+        says: Said,
+        /// The claims it rests on, by name.
+        claims: NonEmpty<String>,
+        /// The object of the picture that shows it: a view, or a film.
+        picture: Hash,
+    },
+    /// A section of a micropaper that only tells (`Explained`).
+    Telling {
         /// Its heading.
         heading: Said,
         /// Its paragraph.
@@ -459,20 +466,14 @@ pub enum Record {
         /// The objects of its views and films.
         pictures: Vec<Hash>,
     },
-    /// A finding (`Found`). A later version under the same name takes its place.
-    Finding {
+    /// A micropaper (`Micropaper`). A later version under the same name takes its place.
+    Micropaper {
         /// What it is called.
         title: Said,
-        /// The finding, in a sentence or two.
-        says: Said,
         /// The question it answers.
         asks: Said,
-        /// The object of its picture: a view of this finding, or a film.
-        picture: Hash,
-        /// The claims it rests on, by name.
-        claims: NonEmpty<String>,
-        /// The objects of its sections, in order.
-        sections: Vec<Hash>,
+        /// The objects of its findings and telling sections, in order.
+        sections: NonEmpty<Hash>,
         /// The work of others that it builds on.
         builds_on: Vec<Said>,
     },
@@ -688,7 +689,15 @@ pub fn event(name: &str, at: Instant, actor: &str, record: &Record) -> Result<De
             let measured: Vec<Hash> = bars.iter().map(|(_, of)| *of).collect();
             ("Charted", vec![("labels", labels), ("bars", names(&measured))])
         }
-        Record::Section { heading, words, pictures } => (
+        Record::Finding { says, claims, picture } => (
+            "Found",
+            vec![
+                ("finds", Value::str(says.as_str())),
+                ("claims", Value::Tuple(claims.iter().map(Value::str).collect())),
+                ("picture", Value::str(picture.to_hex())),
+            ],
+        ),
+        Record::Telling { heading, words, pictures } => (
             "Explained",
             vec![
                 ("heading", Value::str(heading.as_str())),
@@ -696,15 +705,12 @@ pub fn event(name: &str, at: Instant, actor: &str, record: &Record) -> Result<De
                 ("pictures", names(pictures)),
             ],
         ),
-        Record::Finding { title, says, asks, picture, claims, sections, builds_on } => (
-            "Found",
+        Record::Micropaper { title, asks, sections, builds_on } => (
+            "Micropaper",
             vec![
                 ("title", Value::str(title.as_str())),
-                ("finds", Value::str(says.as_str())),
                 ("asks", Value::str(asks.as_str())),
-                ("picture", Value::str(picture.to_hex())),
-                ("claims", Value::Tuple(claims.iter().map(Value::str).collect())),
-                ("explained", names(sections)),
+                ("sections", names(&sections.iter().copied().collect::<Vec<_>>())),
                 ("builds_on", Value::Tuple(builds_on.iter().map(|on| Value::str(on.as_str())).collect())),
             ],
         ),

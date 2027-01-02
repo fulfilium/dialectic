@@ -1,0 +1,1 @@
+Change(genesis='e2f53ba6d78d47d4340d0913a741cb1672f67fa52d8f7357d18479ec64bd517c', deps=(), event=Found(name='warm_at_night', at=datetime(2026, 11, 12, 9, 2, 0), actor='lead', finds='In the real house the room stayed in the comfort band through the night.', claims=('keeps_warm',), picture='4615ff154dd2db0ede9e39ddfb336729ea0e1cc89305ef17b5da11d5ec6335c9'))

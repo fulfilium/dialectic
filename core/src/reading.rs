@@ -25,9 +25,9 @@ use prodrome_term::term::{Term, TermF};
 use crate::bounds::{Interval, beliefs, composed};
 use crate::record::{
     Bar, Bearing, Claim, Concern, Correlation, Directness, End, Evidence, Film, Finding, Forecast, Informativeness,
-    Kind, Leaf, Lineage, Mark, Measure, Measurement, Named, NonEmpty, Outcome, Parent, Part, Picture, Pool, Prediction,
-    Prior, Proposal, Reach, Remark, Rule, Run, Said, Scope, Serve, Source, State, Status, Tree, Tuning, View, Written,
-    pool_of,
+    Kind, Leaf, Lineage, Mark, Measure, Measurement, Micropaper, Named, NonEmpty, Outcome, Parent, Passage, Picture,
+    Pool, Prediction, Prior, Proposal, Reach, Remark, Rule, Run, Said, Scope, Serve, Source, State, Status, Telling,
+    Tree, Tuning, View, Written, pool_of,
 };
 use crate::scale::Step;
 use crate::schema::{ADOPT, declaration};
@@ -233,23 +233,30 @@ pub(crate) const MEASURED: &str = "Measured";
 /// The event that names a film that a run made.
 pub(crate) const FILMED: &str = "Filmed";
 
-/// The events that are the views and parts of a finding, and the finding itself.
+/// The events that are views, a finding, a section that only tells, and a micropaper.
 const QUOTED: &str = "Quoted";
 const CHARTED: &str = "Charted";
-const EXPLAINED: &str = "Explained";
 const FOUND: &str = "Found";
+const EXPLAINED: &str = "Explained";
+const MICROPAPER: &str = "Micropaper";
 
 /// What one entity contributes to a tree.
 enum Built {
     Claim(Claim, BTreeSet<String>, f64),
-    Evidence { claim: String, rival: Option<String>, evidence: Evidence },
+    Evidence {
+        claim: String,
+        rival: Option<String>,
+        evidence: Evidence,
+    },
     Lineage(BTreeSet<String>),
     Pool(BTreeSet<String>),
     Goal(Term),
     Serve(Serve),
     Proposal(Proposal),
     Run(Run),
-    Finding(Finding),
+    /// Every finding written under a name.
+    Findings(Vec<Finding>),
+    Micropaper(Box<Micropaper>),
     Nothing,
 }
 
@@ -268,6 +275,7 @@ enum Entry {
     Serve,
     Proposal,
     Finding,
+    Micropaper,
 }
 
 fn entry(constructor: &str) -> Entry {
@@ -278,7 +286,8 @@ fn entry(constructor: &str) -> Entry {
         "Observed" => Entry::Reading,
         "Cited" => Entry::Paper,
         "Launched" | ENDED | MEASURED | FILMED => Entry::Run,
-        QUOTED | CHARTED | EXPLAINED | FOUND => Entry::Finding,
+        QUOTED | CHARTED | FOUND => Entry::Finding,
+        EXPLAINED | MICROPAPER => Entry::Micropaper,
         "Chained" => Entry::Lineage,
         "Pooled" => Entry::Pool,
         "Aimed" => Entry::Goal,
@@ -303,6 +312,7 @@ impl fmt::Display for Entry {
             Entry::Serve => "goal edge",
             Entry::Proposal => "proposal",
             Entry::Finding => "finding",
+            Entry::Micropaper => "micropaper",
         })
     }
 }
@@ -336,8 +346,8 @@ fn join(declared: Vec<(String, BTreeSet<String>)>) -> Vec<(BTreeSet<String>, BTr
 /// outcome over runs without stated probabilities; evidence on a claim that is not a leaf, or a rival the claim does
 /// not name; a run that names an object which is not a registration in its group; an end, a measurement or a film of a run whose launch
 /// is not read, a film without its SHA-256, size, sides or words, a view that names what is no measurement, bars of two
-/// quantities or units or below 0, a finding that names what is not its view, part or film, or rests on no claim or on
-/// one that is not there, an end without the reason it needs, a measurement that replaces what is not a measurement of its run, or one
+/// quantities or units or below 0, a finding whose picture is no view and no film, or that rests on no claim or on one
+/// that is not there, a micropaper that names what is no finding and no section, or holds no finding, an end without the reason it needs, a measurement that replaces what is not a measurement of its run, or one
 /// quantity that stands twice on one thing; parts that name an unknown claim or
 /// loop; a lineage with no groups; a pool with no cells; two goals; a goal that names an unknown claim, one that delivers nothing, or one
 /// whose belief is only an interval; a register in conflict.
@@ -345,11 +355,14 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
     let mut tree = checked(dag, at, policy)?;
     // What a finding's claims were believed when its words were written is a reading of the store at that instant. Where
     // copies of a store were joined and that earlier reading does not build, nothing is said of it.
-    for (name, finding) in &tree.findings {
+    for finding in tree.micropapers.values().flat_map(Micropaper::findings) {
+        if tree.believed.contains_key(&finding.object) {
+            continue;
+        }
         let Ok(then) = checked(dag, Some(finding.written.at), policy) else { continue };
         let known = beliefs(&then);
         let believed = finding.claims.iter().filter_map(|claim| Some((claim.clone(), *known.get(claim.as_str())?)));
-        tree.believed.insert(name.clone(), believed.collect());
+        tree.believed.insert(finding.object, believed.collect());
     }
     Ok(tree)
 }
@@ -369,7 +382,8 @@ pub(crate) fn checked(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Po
     let mut proposals = BTreeMap::new();
     let mut runs = BTreeMap::new();
     let mut remarks = BTreeMap::new();
-    let mut findings = BTreeMap::new();
+    let mut findings = Vec::new();
+    let mut micropapers = BTreeMap::new();
     let mut latest = None;
     for (key, stream) in folded.entities() {
         let admitted: Vec<&Stamp<Declared>> = stream
@@ -431,8 +445,9 @@ pub(crate) fn checked(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Po
             Built::Run(run) => {
                 runs.insert(name.to_owned(), run);
             }
-            Built::Finding(finding) => {
-                findings.insert(name.to_owned(), finding);
+            Built::Findings(found) => findings.extend(found),
+            Built::Micropaper(micropaper) => {
+                micropapers.insert(name.to_owned(), *micropaper);
             }
             Built::Nothing => {}
         }
@@ -463,7 +478,9 @@ pub(crate) fn checked(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Po
     };
     let serves = check_serves(serves, &claims)?;
     check_proposals(&proposals, &claims)?;
-    check_findings(&findings, &claims)?;
+    // A finding that no micropaper names is checked too, and so is one that a micropaper names before its date.
+    let named = micropapers.values().flat_map(Micropaper::findings);
+    check_findings(findings.iter().chain(named), &claims)?;
     let tree = Tree {
         at: at.or(latest).unwrap_or(Instant::MIN),
         claims,
@@ -475,7 +492,7 @@ pub(crate) fn checked(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Po
         proposals,
         runs,
         remarks,
-        findings,
+        micropapers,
         believed: BTreeMap::new(),
     };
     // Whether a belief is one number depends on the correlation marks alone, so no evidence is weighed here.
@@ -620,7 +637,8 @@ fn build(entity: &Entity<'_>, kind: Entry, dag: &Dag<Declared>) -> Result<Built,
                 films: films(entity)?,
             })
         }
-        Entry::Finding => finding(entity, dag)?,
+        Entry::Finding => findings(entity, dag)?,
+        Entry::Micropaper => micropaper(entity, dag)?,
         Entry::Lineage => {
             let groups = entity.set("groups");
             if groups.is_empty() {
@@ -868,54 +886,20 @@ fn view(finding: &str, event: &Declared, dag: &Dag<Declared>) -> Result<View, Er
     Ok(View::Bars(bars))
 }
 
-/// The picture that the object `hash` is: a view of the finding, or a film of a run.
-fn picture(finding: &str, hash: &Hash, dag: &Dag<Declared>) -> Result<Picture, Error> {
-    let event = referred(finding, hash, dag)?;
+/// The picture that the object `hash` is: a view, or a film of a run.
+fn picture(of: &str, hash: &Hash, dag: &Dag<Declared>) -> Result<Picture, Error> {
+    let event = referred(of, hash, dag)?;
     match event.constructor() {
-        QUOTED | CHARTED if event.key().as_ref() == finding => Ok(Picture::View(view(finding, event, dag)?)),
+        QUOTED | CHARTED => Ok(Picture::View(view(of, event, dag)?)),
         FILMED => Ok(Picture::Film { run: event.key().as_ref().to_owned(), film: film(event)? }),
-        _ => fail(format!("{finding}: it pictures {}, which is no view of it and no film", hash.to_hex())),
+        _ => fail(format!("{of}: it pictures {}, which is no view and no film", hash.to_hex())),
     }
 }
 
-/// The part that an `Explained` event says.
-fn part(finding: &str, event: &Declared, dag: &Dag<Declared>) -> Result<Part, Error> {
-    let [.., Datum::Text(heading), Datum::Text(paragraph), pictures] = event.data() else {
-        unreachable!("the schema ends {EXPLAINED} with these fields")
-    };
-    Ok(Part {
-        heading: words(finding, "heading", heading)?,
-        words: words(finding, "words", paragraph)?,
-        pictures: references(pictures).map(|hash| picture(finding, &hash, dag)).collect::<Result<_, _>>()?,
-    })
-}
-
-/// A finding: the version that stands, with its views and parts. Every view and part written under the name is checked,
-/// so that none that a finding could not name is written.
-fn finding(entity: &Entity<'_>, dag: &Dag<Declared>) -> Result<Built, Error> {
-    let name = entity.name;
-    for event in entity.admitted.iter().map(|s| &*s.event) {
-        match event.constructor() {
-            QUOTED | CHARTED => _ = view(name, event, dag)?,
-            EXPLAINED => _ = part(name, event, dag)?,
-            _ => {}
-        }
-    }
-    if !entity.admitted.iter().any(|s| s.event.constructor() == FOUND) {
-        return Ok(Built::Nothing);
-    }
-    let (_, event) = entity.one("picture")?;
-    let [
-        ..,
-        Datum::Text(title),
-        Datum::Text(says),
-        Datum::Text(asks),
-        Datum::Reference(pictured),
-        claims,
-        sections,
-        builds_on,
-    ] = event.data()
-    else {
+/// The finding that the `Found` event `event`, the object `object`, says.
+fn finding(object: Hash, event: &Declared, dag: &Dag<Declared>) -> Result<Finding, Error> {
+    let name = event.key().as_ref();
+    let [.., Datum::Text(says), claims, Datum::Reference(pictured)] = event.data() else {
         unreachable!("the schema ends {FOUND} with these fields")
     };
     let mut named: Vec<String> = Vec::new();
@@ -928,30 +912,93 @@ fn finding(entity: &Entity<'_>, dag: &Dag<Declared>) -> Result<Built, Error> {
     let Some(claims) = NonEmpty::of(named) else {
         return fail(format!("{name}: a finding rests on a claim"));
     };
-    let sections = references(sections).map(|hash| {
-        let event = referred(name, &hash, dag)?;
-        if event.constructor() != EXPLAINED || event.key().as_ref() != name {
-            return fail(format!("{name}: {} is no part of it", hash.to_hex()));
-        }
-        part(name, event, dag)
-    });
-    Ok(Built::Finding(Finding {
-        title: words(name, "title", title)?,
+    Ok(Finding {
+        object,
+        name: name.to_owned(),
         says: words(name, "finding", says)?,
-        asks: words(name, "question", asks)?,
-        picture: picture(name, pictured, dag)?,
         claims,
-        parts: sections.collect::<Result<_, _>>()?,
+        picture: picture(name, pictured, dag)?,
+        written: written(event),
+    })
+}
+
+/// Every finding written under a name. Each view is checked too, so that none that a finding could not show is written.
+fn findings(entity: &Entity<'_>, dag: &Dag<Declared>) -> Result<Built, Error> {
+    let mut all = Vec::new();
+    for stamp in &entity.admitted {
+        match stamp.event.constructor() {
+            QUOTED | CHARTED => _ = view(entity.name, &stamp.event, dag)?,
+            FOUND => all.push(finding(stamp.name, &stamp.event, dag)?),
+            _ => {}
+        }
+    }
+    Ok(Built::Findings(all))
+}
+
+/// The section that an `Explained` event says.
+fn telling(event: &Declared, dag: &Dag<Declared>) -> Result<Telling, Error> {
+    let name = event.key().as_ref();
+    let [.., Datum::Text(heading), Datum::Text(paragraph), pictures] = event.data() else {
+        unreachable!("the schema ends {EXPLAINED} with these fields")
+    };
+    Ok(Telling {
+        heading: words(name, "heading", heading)?,
+        words: words(name, "words", paragraph)?,
+        pictures: references(pictures).map(|hash| picture(name, &hash, dag)).collect::<Result<_, _>>()?,
+        written: written(event),
+    })
+}
+
+/// A micropaper: the version that stands, with its findings and sections. Every section written under the name is
+/// checked, so that none that a micropaper could not name is written.
+fn micropaper(entity: &Entity<'_>, dag: &Dag<Declared>) -> Result<Built, Error> {
+    let name = entity.name;
+    for stamp in &entity.admitted {
+        if stamp.event.constructor() == EXPLAINED {
+            telling(&stamp.event, dag)?;
+        }
+    }
+    if !entity.admitted.iter().any(|s| s.event.constructor() == MICROPAPER) {
+        return Ok(Built::Nothing);
+    }
+    let (_, event) = entity.one("asks")?;
+    let [.., Datum::Text(title), Datum::Text(asks), sections, builds_on] = event.data() else {
+        unreachable!("the schema ends {MICROPAPER} with these fields")
+    };
+    let mut opening = Vec::new();
+    let mut passages: Vec<Passage> = Vec::new();
+    for hash in references(sections) {
+        let section = referred(name, &hash, dag)?;
+        match section.constructor() {
+            FOUND => passages.push(Passage { finding: finding(hash, section, dag)?, after: Vec::new() }),
+            EXPLAINED => {
+                let told = telling(section, dag)?;
+                passages.last_mut().map_or(&mut opening, |passage| &mut passage.after).push(told);
+            }
+            _ => return fail(format!("{name}: {} is no finding and no section", hash.to_hex())),
+        }
+    }
+    let Some(findings) = NonEmpty::of(passages) else {
+        return fail(format!("{name}: a micropaper holds a finding"));
+    };
+    Ok(Built::Micropaper(Box::new(Micropaper {
+        title: words(name, "title", title)?,
+        asks: words(name, "question", asks)?,
+        opening,
+        findings,
         builds_on: texts(builds_on).map(|on| words(name, "sources", on)).collect::<Result<_, _>>()?,
         written: written(event),
-    }))
+    })))
 }
 
 /// Refuses a finding that rests on a claim that the reading does not hold.
-fn check_findings(findings: &BTreeMap<String, Finding>, claims: &BTreeMap<String, Claim>) -> Result<(), Error> {
-    for (name, finding) in findings {
+fn check_findings<'a>(
+    findings: impl IntoIterator<Item = &'a Finding>,
+    claims: &BTreeMap<String, Claim>,
+) -> Result<(), Error> {
+    for finding in findings {
         if let Some(claim) = finding.claims.iter().find(|claim| !claims.contains_key(*claim)) {
-            return fail(format!("{name}: it rests on {claim}, which is not a claim"));
+            return fail(format!("{}: it rests on {claim}, which is not a claim", finding.name));
         }
     }
     Ok(())

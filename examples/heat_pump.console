@@ -795,51 +795,59 @@ $ dialectic measure field-week --store heat-pump --actor engineer --at 2026-11-0
 $ night=$(dialectic film real-week one-night.webm --store heat-pump --actor engineer --at 2026-10-09T09:00:00 \
     --size 480x270 --shows "The temperature of the living room over one night, inside the comfort band")
 
-# A finding is a short page: what we found, the question, a picture, the claims it rests on, and sections. Its pictures
-# are views of measurements, and films. A view is written first, under the finding's name, and the finding names it by
-# its object, which the write prints.
-$ bars=$(dialectic bars controller_saves --store heat-pump --actor lead --at 2026-11-12T09:00:00 \
+# A finding is one thing that we learned: a statement, the claims it rests on, and a picture. The picture is a view of
+# measurements, or a film. A view is written first, under the finding's name, and the finding names it by its object,
+# which the write prints.
+$ bars=$(dialectic bars less_energy --store heat-pump --actor lead --at 2026-11-12T09:00:00 \
     --name "energy against the stock thermostat" --bar thermostat=stock-mild --bar learned=mild-1 \
     --bar "learned, shorter horizon=mild-2")
-$ number=$(dialectic number controller_saves --store heat-pump --actor lead --at 2026-11-12T09:01:00 \
+$ saves=$(dialectic finding less_energy --store heat-pump --actor lead --at 2026-11-12T09:01:00 \
+    --says "It used 0.86 of the thermostat's energy on seven mild test days." --claim saves_energy --picture $bars)
+$ warm=$(dialectic finding warm_at_night --store heat-pump --actor lead --at 2026-11-12T09:02:00 \
+    --says "In the real house the room stayed in the comfort band through the night." --claim keeps_warm --picture $night)
+
+# A micropaper is a short story: a question, findings in an order that makes sense, and sections that only tell, which
+# rest on no claim. It names each of them by its object, and its claims are those of its findings.
+$ number=$(dialectic number less_energy --store heat-pump --actor lead --at 2026-11-12T09:03:00 \
     --of mild-1 --name "time outside the comfort band" --before "The learned controller left the home outside the comfort band for " \
     --after " on those days.")
-$ compared=$(dialectic part controller_saves --store heat-pump --actor lead --at 2026-11-12T09:02:00 \
+$ compared=$(dialectic part controller_saves --store heat-pump --actor lead --at 2026-11-12T09:03:00 \
     --heading "How we compared" --words "Both controllers ran the same seven mild test days, with the same comfort band." \
     --picture $number)
-$ house=$(dialectic part controller_saves --store heat-pump --actor lead --at 2026-11-12T09:03:00 \
-    --heading "In the real house" --words "In one week in the real house the room stayed in the band through the night." \
-    --picture $night)
-$ dialectic finding controller_saves --store heat-pump --actor lead --at 2026-11-12T09:04:00 \
-    --title "The controller saves a seventh" --says "It used 0.86 of the thermostat's energy at equal comfort." \
-    --asks "Can a learned controller use less energy?" --picture $bars --claim saves_energy \
-    --part $compared --part $house --builds-on "the study of a cold climate that the claim cites"
+$ unknown=$(dialectic part controller_saves --store heat-pump --actor lead --at 2026-11-12T09:03:00 \
+    --heading "What we do not know yet" --words "We have not compared the two controllers on the same cold days in the real house.")
+$ dialectic micropaper controller_saves --store heat-pump --actor lead --at 2026-11-12T09:04:00 \
+    --title "The controller saves a seventh" --asks "Can a learned controller use less energy, and keep the home as warm?" \
+    --section $saves --section $compared --section $warm --section $unknown \
+    --builds-on "the study of a cold climate that the claim cites"
 
 # A finding rests on claims that the store holds: one that names another is not written.
-$ dialectic finding controller_saves --store heat-pump --actor lead --at 2026-11-12T10:00:00 \
-    --title "The controller saves a seventh" --says "It used 0.86 of the thermostat's energy at equal comfort." \
-    --asks "Can a learned controller use less energy?" --picture $bars --claim stays_quiet
-dialectic finding: controller_saves: it rests on stays_quiet, which is not a claim
+$ dialectic finding less_energy --store heat-pump --actor lead --at 2026-11-12T10:00:00 \
+    --says "It is quiet." --claim stays_quiet --picture $bars
+dialectic finding: less_energy: it rests on stays_quiet, which is not a claim
 
-# The finding as a person reads it: every number is the one that stands, with the run it was measured on.
+# The micropaper as a person reads it: every number is the one that stands, with the run it was measured on.
 $ dialectic context controller_saves --store heat-pump
 read at 2026-11-12T09:04:00, trusting every writer
 controller_saves: The controller saves a seventh
-It used 0.86 of the thermostat's energy at equal comfort.
-It answers: Can a learned controller use less energy?
+It answers: Can a learned controller use less energy, and keep the home as warm?
 Written by lead on 12 November
+less_energy: It used 0.86 of the thermostat's energy on seven mild test days.
   Energy against the stock thermostat, on seven mild test days
   thermostat: 1 [stock-mild]
   learned: 0.86 [mild-1]
   learned, shorter horizon: 0.91 [mild-2]
-it rests on:
-  saves_energy: The learned controller uses less energy than the stock thermostat at equal comfort (Likely, 0.90)
+  it rests on:
+    saves_energy: The learned controller uses less energy than the stock thermostat at equal comfort (Likely, 0.90)
 How we compared:
   Both controllers ran the same seven mild test days, with the same comfort band.
   The learned controller left the home outside the comfort band for 21.5 min/day on those days. [mild-1]
-In the real house:
-  In one week in the real house the room stayed in the band through the night.
+warm_at_night: In the real house the room stayed in the comfort band through the night.
   The temperature of the living room over one night, inside the comfort band. It is 6.1 kB, run real-week made it, and its SHA-256 is 344369c8 fda3025e 2900c2ad 8598a169 d78715f6 bb003b5a 3778d39a 4e4e290c.
+  it rests on:
+    keeps_warm: The learned controller keeps the home at least as warm as the stock thermostat (About as likely as not, 0.40)
+What we do not know yet:
+  We have not compared the two controllers on the same cold days in the real house.
 it builds on:
   the study of a cold climate that the claim cites
 

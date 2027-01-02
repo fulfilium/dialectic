@@ -10,7 +10,7 @@ use dialectic::grade::grade;
 use dialectic::plan::{DISCOUNT, Ranked, plan};
 use dialectic::record::{
     Bearing, Concern, Correlation, Directness, End, Evidence, Film, Forecast, Informativeness, Kind, Leaf, Mark,
-    Measurement, Outcome, Parent, Proposal, Reach, Remark, Rule, Run, Scope, Source, State, Status, Written,
+    Measurement, Outcome, Parent, Proposal, Reach, Remark, Rule, Run, Scope, Section, Source, State, Status, Written,
 };
 use dialectic::scale::Likelihood;
 use dialectic::weighed::Dated;
@@ -31,7 +31,7 @@ pub fn reading(read: &Weighed, untrusted: &[&str]) -> Value {
         "serves": serves.collect::<Value>(),
         "proposals": tree.proposals.iter().map(|(name, of)| proposal(read, &ranked, name, of)).collect::<Value>(),
         "runs": tree.runs.iter().map(|(name, of)| run(name, of)).collect::<Value>(),
-        "findings": read.findings.iter().map(|dated| finding(read, dated)).collect::<Value>(),
+        "micropapers": read.micropapers.iter().map(|dated| micropaper(read, dated)).collect::<Value>(),
     });
     with(header(read, untrusted), body)
 }
@@ -42,7 +42,7 @@ pub fn node(read: &Weighed, name: &str, node: &Node<'_>, untrusted: &[&str]) -> 
     let body = match node {
         Node::Claim(context) => surrounded(read, context),
         Node::Evidence(exhibit) => json!({"evidence": evidence(exhibit)}),
-        Node::Finding(_, dated) => json!({"finding": finding(read, dated)}),
+        Node::Micropaper(_, dated) => json!({"micropaper": micropaper(read, dated)}),
         Node::Run(name, of, tests) => {
             json!({"run": run(name, of), "tests": tests.iter().map(evidence).collect::<Value>()})
         }
@@ -271,31 +271,47 @@ fn film(film: &Film) -> Value {
     })
 }
 
-/// A finding with each picture as it is drawn.
-fn finding(read: &Weighed, dated: &Dated) -> Value {
-    let of = &read.tree.findings[&dated.name];
+/// A micropaper with its sections in order, each picture as it is drawn.
+fn micropaper(read: &Weighed, dated: &Dated) -> Value {
+    let of = &read.tree.micropapers[&dated.name];
     let picture = |picture| drawing(draw(picture, &read.tree.runs));
-    let parts = of.parts.iter().map(|part| {
-        json!({
-            "heading": part.heading.as_str(),
-            "words": part.words.as_str(),
-            "pictures": part.pictures.iter().map(picture).collect::<Value>(),
-        })
+    let sections = of.sections().zip(&dated.sections).map(|(section, since)| {
+        let learned = json!({"newer": since.newer.map(iso)});
+        match section {
+            Section::Finding(finding) => with(
+                json!({
+                    "kind": "finding",
+                    "name": finding.name,
+                    "says": finding.says.as_str(),
+                    "claims": finding.claims.iter().map(String::as_str).collect::<Value>(),
+                    "picture": picture(&finding.picture),
+                    "written": written(&finding.written),
+                    "shifted": since.shifted.iter().map(|s| {
+                        json!({"claim": s.claim, "then": interval(s.then), "now": interval(s.now)})
+                    }).collect::<Value>(),
+                }),
+                learned,
+            ),
+            Section::Telling(telling) => with(
+                json!({
+                    "kind": "telling",
+                    "heading": telling.heading.as_str(),
+                    "words": telling.words.as_str(),
+                    "pictures": telling.pictures.iter().map(picture).collect::<Value>(),
+                    "written": written(&telling.written),
+                }),
+                learned,
+            ),
+        }
     });
     json!({
         "name": dated.name,
         "title": of.title.as_str(),
-        "says": of.says.as_str(),
         "asks": of.asks.as_str(),
-        "picture": picture(&of.picture),
-        "claims": of.claims.iter().map(String::as_str).collect::<Value>(),
-        "parts": parts.collect::<Value>(),
+        "sections": sections.collect::<Value>(),
+        "claims": of.claims(),
         "builds_on": of.builds_on.iter().map(|on| on.as_str()).collect::<Value>(),
         "written": written(&of.written),
-        "newer": dated.newer.map(iso),
-        "shifted": dated.shifted.iter().map(|s| {
-            json!({"claim": s.claim, "then": interval(s.then), "now": interval(s.now)})
-        }).collect::<Value>(),
     })
 }
 

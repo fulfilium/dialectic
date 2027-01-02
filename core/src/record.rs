@@ -36,10 +36,11 @@ pub struct Tree {
     pub runs: BTreeMap<String, Run>,
     /// What later records say of a claim, a piece of evidence or a proposal, by its name, the earliest first.
     pub remarks: BTreeMap<String, Vec<Remark>>,
-    /// The findings, by name.
-    pub findings: BTreeMap<String, Finding>,
-    /// For each finding, what each of its claims was believed at the instant its words were written.
-    pub believed: BTreeMap<String, Vec<(String, Interval)>>,
+    /// The micropapers, by name.
+    pub micropapers: BTreeMap<String, Micropaper>,
+    /// For each finding of a micropaper, by its object, what each of its claims was believed at the instant its words
+    /// were written.
+    pub believed: BTreeMap<Hash, Vec<(String, Interval)>>,
 }
 
 /// Who wrote a record, and when.
@@ -86,37 +87,97 @@ pub struct Film {
     pub shows: Said,
 }
 
-/// A short page that tells somebody what we found. It asserts nothing of its own: what it says is true as far as its
-/// claims are believed.
+/// A short story that tells somebody what we found: a question, findings in an order that makes sense, and the words
+/// that join them. Its words assert nothing of their own. Its claims are those of its findings.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Finding {
+pub struct Micropaper {
     /// What it is called.
     pub title: Said,
-    /// The finding, in a sentence or two.
-    pub says: Said,
     /// The question it answers.
     pub asks: Said,
-    /// The picture that it is told by.
-    pub picture: Picture,
-    /// The claims it rests on, by name, each once.
-    pub claims: NonEmpty<String>,
-    /// What follows the picture.
-    pub parts: Vec<Part>,
+    /// What is told before the first finding.
+    pub opening: Vec<Telling>,
+    /// Its findings, each with what is told after it.
+    pub findings: NonEmpty<Passage>,
     /// The work of others that it builds on, each as a reader would look it up.
     pub builds_on: Vec<Said>,
     /// Who wrote this version of it, and when.
     pub written: Written,
 }
 
-/// A section of a finding.
+/// A finding in its place in a micropaper.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Part {
+pub struct Passage {
+    /// The finding.
+    pub finding: Finding,
+    /// What is told after it, before the next finding.
+    pub after: Vec<Telling>,
+}
+
+/// A section of a micropaper.
+#[derive(Clone, Copy, Debug)]
+pub enum Section<'a> {
+    /// One that states something.
+    Finding(&'a Finding),
+    /// One that only tells.
+    Telling(&'a Telling),
+}
+
+impl Micropaper {
+    /// Its sections, in order.
+    pub fn sections(&self) -> impl Iterator<Item = Section<'_>> {
+        let passages = self.findings.iter().flat_map(|passage| {
+            std::iter::once(Section::Finding(&passage.finding)).chain(passage.after.iter().map(Section::Telling))
+        });
+        self.opening.iter().map(Section::Telling).chain(passages)
+    }
+
+    /// Its findings, in order.
+    pub fn findings(&self) -> impl Iterator<Item = &Finding> {
+        self.findings.iter().map(|passage| &passage.finding)
+    }
+
+    /// The claims of its findings, each once, in the order the findings name them.
+    pub fn claims(&self) -> Vec<&str> {
+        let mut claims: Vec<&str> = Vec::new();
+        for claim in self.findings().flat_map(|finding| finding.claims.iter()) {
+            if !claims.contains(&claim.as_str()) {
+                claims.push(claim);
+            }
+        }
+        claims
+    }
+}
+
+/// One thing that we learned from results: a statement that rests on claims, with the picture that shows it. It asserts
+/// nothing of its own: what it says is true as far as its claims are believed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Finding {
+    /// Its object, by which micropapers name it.
+    pub object: Hash,
+    /// The name it is written under.
+    pub name: String,
+    /// The statement, in a sentence or two.
+    pub says: Said,
+    /// The claims it rests on, by name, each once.
+    pub claims: NonEmpty<String>,
+    /// The picture that shows it.
+    pub picture: Picture,
+    /// Who wrote it, and when.
+    pub written: Written,
+}
+
+/// A section of a micropaper that only tells: how it was done, what comes next. It rests on no claim.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Telling {
     /// Its heading.
     pub heading: Said,
     /// A paragraph.
     pub words: Said,
     /// Its pictures.
     pub pictures: Vec<Picture>,
+    /// Who wrote it, and when.
+    pub written: Written,
 }
 
 /// What a finding shows.

@@ -1,0 +1,1 @@
+Change(genesis='e2f53ba6d78d47d4340d0913a741cb1672f67fa52d8f7357d18479ec64bd517c', deps=(), event=Explained(name='controller_saves', at=datetime(2026, 11, 12, 9, 3, 0), actor='lead', heading='How we compared', words='Both controllers ran the same seven mild test days, with the same comfort band.', pictures=('6f3d76db89f2a5ec076e7cbfd3c6a135382a2883162dd75650e9f6ab780425c6',)))

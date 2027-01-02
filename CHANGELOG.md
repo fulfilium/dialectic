@@ -2,18 +2,20 @@
 
 ## Unreleased
 
-- A finding is a short page that says what we found. `dialectic number` and `bars` write a view of measurements, `film` names a
-  film that a run made, `part` a section, and `finding` the page. `dialectic context FINDING` prints it, and `dialectic json`
-  has a list `findings` and the films of each run. The events are `Quoted`, `Charted`, `Filmed`, `Explained` and `Found`, and
-  every store written before reads as it did.
-  - The page answers a fourth question, what we found. Its first page lists the findings, then the claims and tests, then
-    the runs that are going. `#finding.NAME` is a finding and `#run.NAME` a run, and a press on a finding's bar reaches its
+- A finding is one thing that we learned from results: a statement, the claims it rests on and a picture. A micropaper is a
+  short story of findings, with sections that only tell between them. `dialectic number` and `bars` write a view of
+  measurements, `film` names a film that a run made, `finding` a finding, `part` a section that only tells, and `micropaper`
+  the story. `dialectic context MICROPAPER` prints it, and `dialectic json` has a list `micropapers` and the films of each
+  run. The events are `Quoted`, `Charted`, `Filmed`, `Found`, `Explained` and `Micropaper`, and every store written before
+  reads as it did.
+  - The page answers a fourth question, what we found. Its first page lists the micropapers, then the claims and tests, then
+    the runs that are going. `#micropaper.NAME` is a micropaper and `#run.NAME` a run, and a press on a finding's bar reaches its
     claim in three presses. A test's page links to the runs that test it. A film is the file `things/SHA256` beside the store.
     A program that takes the application gives its desktop the door of `app/web/films.ts`, or no film loads.
-  - A reader sees a finding as a micropaper. Where a claim under one is believed otherwise than when its words were
-    written, the page and `dialectic context` say so beside the words, with the belief then and now.
-  - `record::Tree` has `findings` and `believed`, `record::Run` has `films`, `context::Node` has a case `Finding`, `Weighed` has
-    `findings`, and `finding::draw` turns a picture into a `Drawing`.
+  - Where a claim under a finding is believed otherwise than when its words were written, the page and `dialectic context`
+    say so beside the finding, with the belief then and now, and at the top how many findings that touches.
+  - `record::Tree` has `micropapers` and `believed`, `record::Run` has `films`, `context::Node` has a case `Micropaper`,
+    `Weighed` has `micropapers`, and `finding::draw` turns a picture into a `Drawing`.
   - Under an open test, the page and `dialectic context` say in one sentence how many runs test it and how they stand, and
     name each run that is still going. `dialectic context` of a piece of evidence says "It is going" on the launch of a run
     that has not ended. `words::open` takes no instant, and `words::told` returns `words::Told`.

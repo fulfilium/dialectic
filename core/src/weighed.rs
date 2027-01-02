@@ -13,10 +13,10 @@ use prodrome_term::term::Term;
 
 use crate::belief::{Effect, Moved, course};
 use crate::bounds::{Interval, beliefs, next_cells};
-use crate::finding::newer;
+use crate::finding::{corrected, newer};
 use crate::grade::confidence;
 use crate::plan::{Worth, worth};
-use crate::record::{Kind, State, Tree};
+use crate::record::{Kind, Section, State, Tree};
 use crate::rows::{Of, by_claim};
 use crate::scale::Confidence;
 use crate::words::sure;
@@ -43,18 +43,33 @@ pub struct Weighed {
     pub worths: BTreeMap<String, Worth>,
     /// The goal with its value at the claims' expected deliveries, if one is written.
     pub goal: Option<(Term, f64)>,
-    /// The findings, the latest written first.
-    pub findings: Vec<Dated>,
+    /// The micropapers, the latest written first.
+    pub micropapers: Vec<Dated>,
 }
 
-/// A finding, and what has been learned since it was written.
+/// A micropaper, and what has been learned since its sections were written.
 #[derive(Clone, Debug)]
 pub struct Dated {
     /// Its name.
     pub name: String,
-    /// The date of the newest evidence or correction after it, if there is one (`finding::newer`).
+    /// What has been learned since each of its sections, in the order of `Micropaper::sections`.
+    pub sections: Vec<Since>,
+}
+
+impl Dated {
+    /// How many of its findings rest on a belief that has moved.
+    pub fn moved(&self) -> usize {
+        self.sections.iter().filter(|since| !since.shifted.is_empty()).count()
+    }
+}
+
+/// What has been learned since one section was written.
+#[derive(Clone, Debug)]
+pub struct Since {
+    /// The date of the newest evidence or correction after it, if there is one (`finding::newer`, `finding::corrected`).
     pub newer: Option<Instant>,
-    /// The claims that are no longer believed as they were when its words were written, in its order.
+    /// The claims of a finding that are no longer believed as they were when its words were written, in its order. A
+    /// section that only tells rests on none.
     pub shifted: Vec<Shifted>,
 }
 
@@ -121,19 +136,23 @@ impl Weighed {
         going.sort_by_key(|name| tree.runs[name].written.at);
         let worths = tree.proposals.iter().map(|(name, p)| (name.clone(), worth(&tree, &useful, p))).collect();
         let goal = tree.goal.as_ref().map(|goal| (goal.clone(), goal_value(&tree, goal, &known, None)));
-        let mut findings: Vec<Dated> = tree
-            .findings
-            .iter()
-            .map(|(name, finding)| {
-                let then = tree.believed.get(name).map_or(&[][..], Vec::as_slice);
+        let since = |section: Section<'_>| match section {
+            Section::Telling(telling) => Since { newer: corrected(telling, &tree), shifted: Vec::new() },
+            Section::Finding(finding) => {
+                let then = tree.believed.get(&finding.object).map_or(&[][..], Vec::as_slice);
                 let shifted = then
                     .iter()
                     .map(|(claim, then)| Shifted { claim: claim.clone(), then: *then, now: claims[claim].belief })
                     .filter(|shifted| sure(shifted.then) != sure(shifted.now));
-                Dated { name: name.clone(), newer: newer(finding, &tree), shifted: shifted.collect() }
-            })
+                Since { newer: newer(finding, &tree), shifted: shifted.collect() }
+            }
+        };
+        let mut micropapers: Vec<Dated> = tree
+            .micropapers
+            .iter()
+            .map(|(name, of)| Dated { name: name.clone(), sections: of.sections().map(since).collect() })
             .collect();
-        findings.sort_by_key(|dated| std::cmp::Reverse(tree.findings[&dated.name].written.at));
-        Weighed { claims, by_usefulness, latest, tests, going, worths, goal, findings, tree }
+        micropapers.sort_by_key(|dated| std::cmp::Reverse(tree.micropapers[&dated.name].written.at));
+        Weighed { claims, by_usefulness, latest, tests, going, worths, goal, micropapers, tree }
     }
 }

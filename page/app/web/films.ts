@@ -1,4 +1,4 @@
-// The page of a finding shows a film, which is a file beside the page: `things/SHA256`. A desktop gives a page's program
+// The page of a micropaper shows a film, which is a file beside the page: `things/SHA256`. A desktop gives a page's program
 // a door that says which paths are its own, and a film loads from no other (`prosopon/film.ts`).
 
 import type desktop from "../prosopon/desktop"

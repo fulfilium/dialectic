@@ -1,4 +1,4 @@
-//! What a picture of a finding draws (docs/findings-and-results.md, "The second step"). One function, `draw`, turns a
+//! What a picture of a micropaper draws (docs/findings-and-results.md, "The second step"). One function, `draw`, turns a
 //! picture into a `Drawing`, and the page and the command line only print that value.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use prodrome_fpl::fpl::Instant;
 
 use crate::record::{
-    Bar, Film, Finding, Kind, Measurement, Named, NonEmpty, Outcome, Picture, Run, Said, Source, Tree, View,
+    Bar, Film, Finding, Kind, Measurement, Named, NonEmpty, Outcome, Picture, Run, Said, Source, Telling, Tree, View,
 };
 
 /// A picture as it is drawn from one reading.
@@ -103,11 +103,24 @@ fn draw_bars<'a>(bars: &'a NonEmpty<Bar>, runs: &'a BTreeMap<String, Run>) -> Op
     NonEmpty::of(bars).map(Drawing::Bars)
 }
 
+/// The dates of the corrections of the numbers that `picture` names.
+fn corrections<'a>(picture: &'a Picture, runs: &'a BTreeMap<String, Run>) -> impl Iterator<Item = Instant> + 'a {
+    let named: Vec<&Named> = match picture {
+        Picture::Film { .. } => Vec::new(),
+        Picture::View(View::Number { of, .. }) => vec![of],
+        Picture::View(View::Bars(bars)) => bars.iter().map(|bar| &bar.of).collect(),
+    };
+    named.into_iter().filter_map(|named| {
+        let stands = standing(named, runs)?.measurement;
+        (stands.of != named.of || stands.written != named.written).then_some(stands.written.at)
+    })
+}
+
 /// The date of what has been learned since `finding` was written, if anything has: the latest of the evidence that has
 /// come out on its claims and on their parts, and of the corrections of the numbers it names. An open or withdrawn test
 /// is no evidence.
 pub fn newer(finding: &Finding, tree: &Tree) -> Option<Instant> {
-    let mut dates = Vec::new();
+    let mut dates: Vec<Instant> = corrections(&finding.picture, &tree.runs).collect();
     let mut claims: Vec<&str> = finding.claims.iter().map(String::as_str).collect();
     let mut seen = BTreeSet::new();
     while let Some(name) = claims.pop() {
@@ -123,17 +136,11 @@ pub fn newer(finding: &Finding, tree: &Tree) -> Option<Instant> {
             Kind::Parent(parent) => claims.extend(parent.parts.iter().map(String::as_str)),
         }
     }
-    let pictures = std::iter::once(&finding.picture).chain(finding.parts.iter().flat_map(|part| &part.pictures));
-    for picture in pictures {
-        let named: Vec<&Named> = match picture {
-            Picture::Film { .. } => Vec::new(),
-            Picture::View(View::Number { of, .. }) => vec![of],
-            Picture::View(View::Bars(bars)) => bars.iter().map(|bar| &bar.of).collect(),
-        };
-        dates.extend(named.into_iter().filter_map(|named| {
-            let stands = standing(named, &tree.runs)?.measurement;
-            (stands.of != named.of || stands.written != named.written).then_some(stands.written.at)
-        }));
-    }
     dates.into_iter().max().filter(|at| *at > finding.written.at)
+}
+
+/// The date of the latest correction, since `telling` was written, of a number that it shows.
+pub fn corrected(telling: &Telling, tree: &Tree) -> Option<Instant> {
+    let dates = telling.pictures.iter().flat_map(|picture| corrections(picture, &tree.runs));
+    dates.max().filter(|at| *at > telling.written.at)
 }

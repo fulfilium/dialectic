@@ -329,7 +329,7 @@ pub fn caption<'a>(numbers: impl IntoIterator<Item = &'a Measure>) -> String {
 /// Why bars that a correction has left without a common scale have none.
 pub const APART: &str = "These are no longer one quantity in one unit with none below 0, so they have no bars.";
 
-/// Who wrote a finding and when, under the name that a reader knows it by: a micropaper.
+/// Who wrote a micropaper and when.
 pub fn micropaper(record: &Written, seen: Instant) -> String {
     format!("A micropaper, written by {} on {}", record.by, day(record.at, seen))
 }
@@ -345,17 +345,28 @@ pub fn shifted(claim: Option<&str>, then: Interval, now: Interval) -> String {
     )
 }
 
-/// A finding in a list: that a belief under it has moved, or the date of newer evidence, or how sure we are of each claim
-/// it rests on and its date.
+/// How many findings of a micropaper rest on a belief that has moved, out of `of`: "1 of its 2 findings rests on a
+/// belief that has moved since its words were written".
+pub fn moved_findings(moved: usize, of: usize) -> String {
+    let which = match (moved, of) {
+        (_, 1) => "Its finding rests".to_owned(),
+        (1, of) => format!("1 of its {of} findings rests"),
+        (moved, of) => format!("{moved} of its {of} findings rest"),
+    };
+    format!("{which} on a belief that has moved since its words were written")
+}
+
+/// A micropaper in a list: how many of its findings rest on a belief that has moved, or the date of newer evidence, or
+/// how sure we are of each claim under it and its date.
 pub fn listed(
     beliefs: impl IntoIterator<Item = Interval>,
     written: &Written,
-    shifted: bool,
+    (moved, of): (usize, usize),
     newer: Option<Instant>,
     seen: Instant,
 ) -> String {
     match newer {
-        _ if shifted => "Its belief has moved since its words were written".to_owned(),
+        _ if moved > 0 => moved_findings(moved, of),
         Some(at) => self::newer(at, seen),
         None => {
             let sure: Vec<String> = beliefs.into_iter().map(sure).collect();
@@ -364,7 +375,7 @@ pub fn listed(
     }
 }
 
-/// What the date of a finding says.
+/// What the date of newer evidence says.
 pub fn newer(at: Instant, seen: Instant) -> String {
     format!("Newer evidence than its words, of {}", day(at, seen))
 }

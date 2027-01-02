@@ -11,8 +11,8 @@ use dialectic::finding::{Drawing, Drawn, draw};
 use dialectic::grade::grade;
 use dialectic::picture;
 use dialectic::record::{
-    Correlation, Directness, End, Evidence, Forecast, Informativeness, Kind, Leaf, Measure, Measurement, NonEmpty,
-    Outcome, Picture, Prediction, Prior, Reach, Rule, Said, Scope, Source, State, Tree, Tuning, Written,
+    Correlation, Directness, End, Evidence, Forecast, Informativeness, Kind, Leaf, Measure, Measurement, Micropaper,
+    NonEmpty, Outcome, Picture, Prediction, Prior, Reach, Rule, Said, Scope, Source, State, Tree, Tuning, Written,
 };
 use dialectic::rows::{Of, by_claim};
 use dialectic::scale::{LABELS, Likelihood, Step};
@@ -1419,16 +1419,25 @@ fn chart(bars: &[(&str, Hash)]) -> Record {
     Record::Chart { bars: NonEmpty::of(bars).expect("a bar") }
 }
 
-fn found(picture: Hash, claims: &[&str], sections: Vec<Hash>) -> Record {
+fn found(picture: Hash, claims: &[&str]) -> Record {
     Record::Finding {
-        title: said("The controller saves a seventh"),
         says: said("It used less energy."),
-        asks: said("Can it use less?"),
-        picture,
         claims: NonEmpty::of(claims.iter().map(|c| (*c).to_owned())).expect("a claim"),
-        sections,
+        picture,
+    }
+}
+
+fn story(sections: &[Hash]) -> Record {
+    Record::Micropaper {
+        title: said("The controller saves a seventh"),
+        asks: said("Can it use less?"),
+        sections: NonEmpty::of(sections.iter().copied()).expect("a section"),
         builds_on: vec![],
     }
+}
+
+fn section() -> Record {
+    Record::Telling { heading: said("How"), words: said("We measured."), pictures: vec![] }
 }
 
 /// A drawing without the names of its objects, which depend on what each was written over.
@@ -1472,12 +1481,13 @@ fn a_view_depends_only_on_what_it_names() {
     }
     append(&whole, "a", "2026-09-05T09:00:00", "lead", &Record::End(End::Well)).expect("an end");
     let view = object(&whole, "f", "2026-09-06T09:00:00", &chart(&[("thermostat", first), ("learned", second)]));
-    append(&whole, "f", "2026-09-06T09:00:00", "lead", &found(view, &["warm"], vec![])).expect("a finding");
+    let finding = object(&whole, "f", "2026-09-06T09:00:00", &found(view, &["warm"]));
+    append(&whole, "m", "2026-09-06T09:00:00", "lead", &story(&[finding])).expect("a micropaper");
     let (only_dir, only) = scratch("view-named");
     write_named(&only);
 
     let all = tree(&whole, &Trust::default());
-    let picture: &Picture = &all.findings["f"].picture;
+    let picture: &Picture = &all.micropapers["m"].findings.first.finding.picture;
     let named = tree(&only, &Trust::default());
     assert_eq!(shown(draw(picture, &all.runs)), shown(draw(picture, &named.runs)));
     assert!(shown(draw(picture, &all.runs)).contains("Real(0.8)"), "a corrected number is drawn as it stands");
@@ -1502,24 +1512,28 @@ fn records_added_in_another_order_give_the_same_page() {
     let (measured, of) = apart("r", energy(312.5, "house 3", vec![]));
     let (number, quote) = apart("f", Record::Quote { before: "It used ".into(), of, after: " kWh".into() });
     let (bars, view) = apart("f", chart(&[("learned", of)]));
-    let section = Record::Section { heading: said("How"), words: said("We measured."), pictures: vec![quote] };
-    let (part, section) = apart("f", section);
-    let (finding, _) = apart("f", found(view, &["warm"], vec![section]));
+    let telling = Record::Telling { heading: said("How"), words: said("We measured."), pictures: vec![quote] };
+    let (part, telling) = apart("m", telling);
+    let (finding, object) = apart("f", found(view, &["warm"]));
+    let (paper, _) = apart("m", story(&[object, telling]));
     let (end, _) = apart("r", Record::End(End::Well));
-    let copies = [measured, number, bars, part, finding, end];
+    let copies = [measured, number, bars, part, finding, paper, end];
     let page = |order: &[usize]| {
         let all = Overlay::new(&s);
         for k in order {
             sync(&copies[*k], &all, Sender::Keeper).expect("the copies join");
         }
         let tree = read(&all.held().expect("the join").dag, None).expect("a tree");
-        let finding = &tree.findings["f"];
-        let pictures = std::iter::once(&finding.picture).chain(finding.parts.iter().flat_map(|p| &p.pictures));
+        let micropaper: &Micropaper = &tree.micropapers["m"];
+        let pictures = micropaper.sections().flat_map(|section| match section {
+            dialectic::record::Section::Finding(finding) => vec![&finding.picture],
+            dialectic::record::Section::Telling(telling) => telling.pictures.iter().collect(),
+        });
         let drawn: Vec<String> = pictures.map(|p| shown(draw(p, &tree.runs))).collect();
-        format!("{finding:?} {drawn:?}")
+        format!("{micropaper:?} {drawn:?}")
     };
-    let first = page(&[0, 1, 2, 3, 4, 5]);
-    for order in permutations(&[0, 1, 2, 3, 4, 5]) {
+    let first = page(&[0, 1, 2, 3, 4, 5, 6]);
+    for order in permutations(&[0, 1, 2, 3, 4, 5, 6]) {
         assert_eq!(page(&order), first, "{order:?}");
     }
     let _ = std::fs::remove_dir_all(dir);
@@ -1535,11 +1549,13 @@ fn a_finding_says_what_was_believed_when_it_was_written() {
     append(&s, "r", "2026-09-01T09:00:00", "lead", &launched()).expect("a launch");
     let of = object(&s, "r", "2026-09-02T09:00:00", &energy(1.0, "house 3", vec![]));
     let view = object(&s, "f", "2026-09-03T09:00:00", &chart(&[("learned", of)]));
-    append(&s, "f", "2026-09-03T09:00:00", "lead", &found(view, &["warm"], vec![])).expect("a finding");
+    let finding = object(&s, "f", "2026-09-03T09:00:00", &found(view, &["warm"]));
+    append(&s, "m", "2026-09-03T09:00:00", "lead", &story(&[finding])).expect("a micropaper");
     let shifted = || {
         let read = Weighed::of(read(&s.dag().expect("the history"), None).expect("a tree"));
-        let both = read.findings[0].shifted.iter().map(|s| (s.then.point, s.now.point)).collect::<Vec<_>>();
-        (both, read.findings[0].newer.is_some())
+        let since = &read.micropapers[0].sections[0];
+        let both = since.shifted.iter().map(|s| (s.then.point, s.now.point)).collect::<Vec<_>>();
+        (both, since.newer.is_some())
     };
     assert_eq!(shifted(), (vec![], false), "as written");
     let reason = Record::Indirectness { reason: "a bench".into() };
@@ -1551,7 +1567,7 @@ fn a_finding_says_what_was_believed_when_it_was_written() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// A finding that names a claim the store lacks cannot be written, and neither can one dated before its claim.
+/// A finding with no claim the store holds cannot be written, and neither can a micropaper with no finding.
 #[test]
 fn a_finding_rests_on_claims_that_the_store_holds() {
     let (dir, s) = scratch("finding-claims");
@@ -1565,9 +1581,18 @@ fn a_finding_rests_on_claims_that_the_store_holds() {
         ("a claim named twice", &["warm", "warm"], "2026-09-04T09:00:00"),
         ("a claim written after it", &["warm"], "2026-08-01T09:00:00"),
     ] {
-        assert!(append(&s, "f", when, "lead", &found(view, claims, vec![])).is_err(), "{case}");
+        assert!(append(&s, "f", when, "lead", &found(view, claims)).is_err(), "{case}");
     }
-    append(&s, "f", "2026-09-04T09:00:00", "lead", &found(view, &["warm"], vec![])).expect("a finding");
+    let finding = object(&s, "f", "2026-09-04T09:00:00", &found(view, &["warm"]));
+    let told = object(&s, "m", "2026-09-04T09:00:00", &section());
+    for (case, sections) in [("only a section that tells", &[told][..]), ("a view as a section", &[finding, view])] {
+        assert!(append(&s, "m", "2026-09-05T09:00:00", "lead", &story(sections)).is_err(), "{case}");
+    }
+    let before = append(&s, "m", "2026-08-01T09:00:00", "lead", &story(&[finding]));
+    assert!(before.is_err(), "a micropaper dated before the claim of its finding");
+    for name in ["m", "n"] {
+        append(&s, name, "2026-09-05T09:00:00", "lead", &story(&[told, finding])).expect("one finding in two stories");
+    }
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -1594,7 +1619,7 @@ fn the_schema_keeps_every_event_stores_were_written_at() {
     }
     let name = dialectic::schema::declaration().name().to_hex();
     assert_eq!(
-        name, "291e6dca59bdc3fe3990308e20d4b8e9e236678c9f5311f5296fbc32058ae538",
+        name, "0f4db8af849de9df7550d8b72be241950e5e7cb3e1becc5a1327f29281727912",
         "the schema's text changed; the old events must still be in it"
     );
 }

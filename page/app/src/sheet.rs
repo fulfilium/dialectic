@@ -8,8 +8,8 @@ use dialectic::belief::rivals;
 use dialectic::context::{Context, Exhibit};
 use dialectic::finding::{Drawing, Drawn, draw};
 use dialectic::picture::{self, Picture};
-use dialectic::record::{Finding, Kind, Run, State};
-use dialectic::weighed::Dated;
+use dialectic::record::{Finding, Kind, Run, Section, State, Telling};
+use dialectic::weighed::{Dated, Since};
 use dialectic::words;
 use prodrome_fpl::fpl::Instant;
 use prodrome_json::FromJson;
@@ -79,11 +79,11 @@ pub enum Part {
         /// The rows.
         rows: Vec<Row>,
     },
-    /// A section of a finding: its heading, and what stands under it.
+    /// A section of a micropaper: its heading, and what stands under it.
     Chapter {
         /// The heading.
         heading: String,
-        /// Its paragraph and its pictures.
+        /// What stands under the heading.
         parts: Vec<Part>,
     },
     /// Bars on one scale, each a press away from its run.
@@ -228,7 +228,7 @@ impl Claims {
             Sight::Claims => at.claims(),
             Sight::Claim(name) => at.claim(name),
             Sight::Evidence { claim, id } => at.evidence(claim, id),
-            Sight::Finding(name) => at.finding(name),
+            Sight::Micropaper(name) => at.micropaper(name),
             Sight::Run(name) => at.run(name),
         };
         parts.push(Part::Note { words: at.note(left_out) });
@@ -244,12 +244,12 @@ struct At<'a> {
 }
 
 impl At<'_> {
-    /// The findings, the goal's claims, what moved a belief last, the tests to run next, every claim, the most useful
+    /// The micropapers, the goal's claims, what moved a belief last, the tests to run next, every claim, the most useful
     /// first, and the runs that are going.
     fn claims(&self) -> Vec<Part> {
         let read = self.read;
-        let findings: Vec<Row> = read.findings.iter().map(|dated| self.finding_row(dated)).collect();
-        let findings = list("Micropapers", findings);
+        let micropapers: Vec<Row> = read.micropapers.iter().map(|dated| self.micropaper_row(dated)).collect();
+        let micropapers = list("Micropapers", micropapers);
         let going = read.going.iter().map(|name| {
             let since = words::since(&read.tree.runs[name], read.tree.at);
             Row::Item { title: name.clone(), facts: since, to: self.to(Sight::Run(name.clone())) }
@@ -263,54 +263,73 @@ impl At<'_> {
         let every =
             (!every.is_empty()).then(|| Part::Every { heading: format!("Every claim ({})", every.len()), rows: every });
         let claims = [list("The goal", goal), list("What moved a belief last", last), list("What to test next", tests)];
-        std::iter::once(findings).chain(claims).chain([every, going]).flatten().collect()
+        std::iter::once(micropapers).chain(claims).chain([every, going]).flatten().collect()
     }
 
-    fn finding_row(&self, dated: &Dated) -> Row {
-        let finding = &self.read.tree.findings[&dated.name];
-        let beliefs = finding.claims.iter().map(|claim| self.read.claims[claim].belief);
+    fn micropaper_row(&self, dated: &Dated) -> Row {
+        let micropaper = &self.read.tree.micropapers[&dated.name];
+        let beliefs = micropaper.claims().into_iter().map(|claim| self.read.claims[claim].belief);
+        let moved = (dated.moved(), micropaper.findings().count());
+        let newer = dated.sections.iter().filter_map(|since| since.newer).max();
         Row::Item {
-            title: words::sentence(finding.title.as_str()),
-            facts: words::listed(beliefs, &finding.written, !dated.shifted.is_empty(), dated.newer, self.read.tree.at),
-            to: self.to(Sight::Finding(dated.name.clone())),
+            title: words::sentence(micropaper.title.as_str()),
+            facts: words::listed(beliefs, &micropaper.written, moved, newer, self.read.tree.at),
+            to: self.to(Sight::Micropaper(dated.name.clone())),
         }
     }
 
-    /// One finding: what we found and the question, the picture, the claims it rests on, its sections and what it builds
-    /// on. Its title is the page's.
-    fn finding(&self, name: &str) -> Vec<Part> {
+    /// One micropaper: how many of its findings rest on a belief that has moved, the question, its sections in order and
+    /// what it builds on. Its title is the page's.
+    fn micropaper(&self, name: &str) -> Vec<Part> {
         let read = self.read;
         let seen = read.tree.at;
-        let Some(dated) = read.findings.iter().find(|dated| dated.name == name) else {
+        let Some(dated) = read.micropapers.iter().find(|dated| dated.name == name) else {
             return vec![Part::Sentence { words: format!("This store holds no micropaper {name} at this instant.") }];
         };
-        let finding: &Finding = &read.tree.findings[name];
-        let mut parts = vec![Part::Sentence { words: finding.says.as_str().to_owned() }];
-        let several = !finding.claims.rest.is_empty();
-        parts.extend(dated.shifted.iter().map(|s| {
-            let title = several.then(|| words::title(&s.claim, &read.tree.claims[&s.claim]));
-            Part::Sentence { words: words::shifted(title.as_deref(), s.then, s.now) }
+        let micropaper = &read.tree.micropapers[name];
+        let mut parts = Vec::new();
+        if dated.moved() > 0 {
+            let words = words::moved_findings(dated.moved(), micropaper.findings().count());
+            parts.push(Part::Sentence { words });
+        }
+        parts.push(Part::Sentence { words: micropaper.asks.as_str().to_owned() });
+        parts.extend(micropaper.sections().zip(&dated.sections).map(|(section, since)| match section {
+            Section::Finding(finding) => self.finding(finding, since),
+            Section::Telling(telling) => self.telling(telling, since),
         }));
-        parts.extend(dated.newer.map(|at| Part::Sentence { words: words::newer(at, seen) }));
-        parts.push(Part::Sentence { words: finding.asks.as_str().to_owned() });
-        parts.extend(self.picture(&finding.picture));
-        let claims = finding.claims.iter().map(|claim| self.row(claim)).collect();
-        parts.extend(list("It rests on", claims));
-        parts.extend(finding.parts.iter().map(|part| {
-            let words = Part::Sentence { words: part.words.as_str().to_owned() };
-            let pictures = part.pictures.iter().flat_map(|picture| self.picture(picture));
-            Part::Chapter {
-                heading: part.heading.as_str().to_owned(),
-                parts: std::iter::once(words).chain(pictures).collect(),
-            }
-        }));
-        let builds_on = finding.builds_on.iter().map(|on| Row::Said { words: words::sentence(on.as_str()) });
+        let builds_on = micropaper.builds_on.iter().map(|on| Row::Said { words: words::sentence(on.as_str()) });
         parts.extend(list("It builds on", builds_on.collect()));
-        parts.push(Part::Note { words: words::micropaper(&finding.written, seen) });
+        parts.push(Part::Note { words: words::micropaper(&micropaper.written, seen) });
         parts
     }
 
-    /// A picture of a finding, as `finding::draw` drew it. Under a film stands the way to the run that made it.
+    /// A finding under its statement: what has been learned since it was written, its picture and the claims it rests on.
+    fn finding(&self, finding: &Finding, since: &Since) -> Part {
+        let read = self.read;
+        let several = !finding.claims.rest.is_empty();
+        let mut parts: Vec<Part> = since
+            .shifted
+            .iter()
+            .map(|s| {
+                let title = several.then(|| words::title(&s.claim, &read.tree.claims[&s.claim]));
+                Part::Sentence { words: words::shifted(title.as_deref(), s.then, s.now) }
+            })
+            .collect();
+        parts.extend(since.newer.map(|at| Part::Sentence { words: words::newer(at, read.tree.at) }));
+        parts.extend(self.picture(&finding.picture));
+        parts.push(Part::Note { words: "It rests on".to_owned() });
+        parts.push(Part::Rows { rows: finding.claims.iter().map(|claim| self.row(claim)).collect() });
+        Part::Chapter { heading: finding.says.as_str().to_owned(), parts }
+    }
+
+    fn telling(&self, telling: &Telling, since: &Since) -> Part {
+        let mut parts = vec![Part::Sentence { words: telling.words.as_str().to_owned() }];
+        parts.extend(since.newer.map(|at| Part::Sentence { words: words::newer(at, self.read.tree.at) }));
+        parts.extend(telling.pictures.iter().flat_map(|picture| self.picture(picture)));
+        Part::Chapter { heading: telling.heading.as_str().to_owned(), parts }
+    }
+
+    /// A picture of a micropaper, as `finding::draw` drew it. Under a film stands the way to the run that made it.
     fn picture(&self, picture: &dialectic::record::Picture) -> Vec<Part> {
         let read = self.read;
         match draw(picture, &read.tree.runs) {

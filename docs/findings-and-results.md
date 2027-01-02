@@ -395,6 +395,7 @@ The first page is called "What we found" where the store holds a micropaper, and
 | | with none | "What we believe": the claims and tests, then the runs that are going |
 | a micropaper | as written | the question, then each finding and telling section in order, and who wrote it and when |
 | | beliefs under findings have moved | at the top and in the list, how many of its findings that touches |
+| | newer evidence than some findings | in the list, the date of the newest |
 | a finding | as written | its statement, its picture, and the claims it rests on with their beliefs |
 | | a belief under it has moved | beside its words, that they may say too much, with the belief when they were written and the belief now |
 | | older than its evidence | also "Newer evidence than its words", with the date of that evidence |

@@ -1,8 +1,8 @@
 //! A place is what a page shows and how the store is read. Its address, after the `#` of a URL, is
 //!
 //! ```text
-//! /                          the findings, the claims and the runs that are going
-//! /finding.NAME              one finding
+//! /                          the micropapers, the claims and the runs that are going
+//! /micropaper.NAME           one micropaper
 //! /run.NAME                  one run
 //! /claim.NAME                one claim
 //! /claim.NAME/evidence.ID    one piece of its evidence
@@ -79,11 +79,11 @@ impl Reader {
 /// What a page shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Sight {
-    /// The application's first page: the findings, the goal, what moved last, the tests to run next, every claim and the
+    /// The application's first page: the micropapers, the goal, what moved last, the tests to run next, every claim and the
     /// runs that are going.
     Claims,
-    /// One finding, by name.
-    Finding(String),
+    /// One micropaper, by name.
+    Micropaper(String),
     /// One run, by name.
     Run(String),
     /// One claim, by name.
@@ -137,8 +137,8 @@ pub enum Kind {
     Claim,
     /// A piece of evidence.
     Evidence,
-    /// A finding.
-    Finding,
+    /// A micropaper.
+    Micropaper,
     /// A run.
     Run,
 }
@@ -151,7 +151,7 @@ impl tiles::Page for Page {
             Sight::Claims => Kind::Claims,
             Sight::Claim(_) => Kind::Claim,
             Sight::Evidence { .. } => Kind::Evidence,
-            Sight::Finding(_) => Kind::Finding,
+            Sight::Micropaper(_) => Kind::Micropaper,
             Sight::Run(_) => Kind::Run,
         }
     }
@@ -159,7 +159,7 @@ impl tiles::Page for Page {
     fn shape(&self) -> Shape {
         let least = match self.sight {
             Sight::Claims => 280,
-            Sight::Claim(_) | Sight::Evidence { .. } | Sight::Finding(_) | Sight::Run(_) => 360,
+            Sight::Claim(_) | Sight::Evidence { .. } | Sight::Micropaper(_) | Sight::Run(_) => 360,
         };
         Shape::Flows { least: Px(least) }
     }
@@ -167,7 +167,7 @@ impl tiles::Page for Page {
     fn share(&self) -> Share {
         match self.sight {
             Sight::Claims => Share::ONE,
-            Sight::Claim(_) | Sight::Evidence { .. } | Sight::Finding(_) | Sight::Run(_) => Share::TWO,
+            Sight::Claim(_) | Sight::Evidence { .. } | Sight::Micropaper(_) | Sight::Run(_) => Share::TWO,
         }
     }
 }
@@ -175,7 +175,7 @@ impl tiles::Page for Page {
 impl Home for Page {
     fn home(&self) -> Page {
         match &self.sight {
-            Sight::Claims | Sight::Claim(_) | Sight::Finding(_) | Sight::Run(_) => self.to(Sight::Claims),
+            Sight::Claims | Sight::Claim(_) | Sight::Micropaper(_) | Sight::Run(_) => self.to(Sight::Claims),
             Sight::Evidence { claim, .. } => self.to(Sight::Claim(claim.clone())),
         }
     }
@@ -186,7 +186,7 @@ impl Address for Page {
         let path = match &self.sight {
             Sight::Claims => String::new(),
             Sight::Claim(name) => format!("claim.{}", escaped(name, "/?")),
-            Sight::Finding(name) => format!("finding.{}", escaped(name, "/?")),
+            Sight::Micropaper(name) => format!("micropaper.{}", escaped(name, "/?")),
             Sight::Run(name) => format!("run.{}", escaped(name, "/?")),
             Sight::Evidence { claim, id } => {
                 format!("claim.{}/evidence.{}", escaped(claim, "/?"), escaped(id, "/?"))
@@ -207,7 +207,7 @@ impl Address for Page {
                 Some((claim, id)) => Sight::Evidence { claim: unescaped(claim)?, id: unescaped(id)? },
             },
             Some((_, name)) if name.contains('/') => return None,
-            Some(("finding", name)) => Sight::Finding(unescaped(name)?),
+            Some(("micropaper", name)) => Sight::Micropaper(unescaped(name)?),
             Some(("run", name)) => Sight::Run(unescaped(name)?),
             Some(_) => return None,
         };
