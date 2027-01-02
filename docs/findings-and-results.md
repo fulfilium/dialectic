@@ -1,0 +1,343 @@
+# Findings and results
+
+This note designs two things that dialectic lacks. A **result** is a run that ended, well or not, with the numbers measured
+on what it made. A **finding** is a short page that tells somebody what we found. They are one design, because the picture of
+a finding is a view of results.
+
+They come in two steps. The first is the end of a run, the measurements, their commands and the list of the runs that are
+going. The second is views and findings, with their page. Each section says which step it belongs to, where that matters.
+
+## What each thing means
+
+A store is a finite set of facts, `S`. A reading looks at the facts dated at or before an instant and written by writers that
+the reader trusts. Everything below is a function of that set, so the order in which facts arrived cannot matter.
+
+| Thing | Meaning |
+|---|---|
+| The end of a run | A partial function from runs to `{lost < well < failed}`. Its value is the greatest end that `S` holds for the run. A run outside its domain is going. |
+| A measurement | A fact "this quantity, on this thing, came out as this number in this unit for this run". The measurements that stand are those that no other measurement in `S` replaces. Among them, a run, a quantity and a thing have at most one number. |
+| A view | A function from `S` to a drawing. It reads the measurements that it names, what has replaced them, and their runs, and nothing else. |
+| A finding | A choice of claims and views from `S`, with words between them. It asserts nothing of its own: what it says is true as far as its claims are believed. |
+
+**The ends are a chain, ordered by what was seen.** `lost` says that nobody saw the run end. `well` says that somebody saw it
+end as it should. `failed` says that somebody found what broke. So ends join by taking the greatest: `end(S ∪ T) =
+max(end(S), end(T))`. Two writers who did not see each other cannot make a contradiction, and a run is always exactly one of
+going, ended well and ended badly.
+
+**Replacing is superseding.** Prodrome already has the idea: a write stands until a later write that has seen it. A
+correction is such a write, and it names what it has seen. The name of an object is the hash of its bytes, so a correction can
+name only what existed before it, and corrections cannot loop.
+
+### The questions we asked of it
+
+- *Is it one existing idea with another name?* The end of a run is a register that only climbs, as the phase of a prediction
+  is. A correction is Prodrome's superseding write. A finding looks like a claim, but it has no belief of its own, so it is a
+  view with words and not a third kind of claim. What is new is the measurement: dialectic had no number with a unit.
+- *Does it compose with itself?* Two stores join, and so do their ends and measurements, by the equation above. A finding does
+  not contain findings. A larger finding rests on a claim composed of others (`compose`), which already says how the parts
+  bear on the whole.
+- *Is a list of steps with a walker in two places hiding a language?* A drawing could become one: the command line and the page
+  would each walk a view. So one function in the library turns a view into a `Drawing`, and the page and the command line only
+  print that value.
+- *Which invalid value can still be written?* See "What the types do not stop".
+
+## The records
+
+### The first step: results
+
+```rust
+/// How a run ended, each saying more than the one before. A run without an end is going.
+enum End { Lost(Said), Well, Failed(Said) }
+
+struct Measure { quantity: Said, value: Real, unit: Said, on: Said }
+
+Record::End(End)                                 // the event `Ended`
+Record::Measurement { of: Measure, replaces: Vec<Hash> }   // the event `Measured`
+```
+
+`Said` is a text that is not blank, and `Real` is Prodrome's finite number. So an end without its reason, a number that is not
+a number and a measurement without its unit are not values of these types. A number without a unit has the unit `1`. A run
+that diverged has no measurement of its loss: it failed, and its end says why.
+
+A reading gives each run its state and the measurements that stand:
+
+```rust
+enum State { Going, Ended { end: End, written: Written } }
+struct Measurement { of: Measure, object: Hash, written: Written, replaces: Vec<Measurement> }
+```
+
+Both are events of their own, so every store already written stays readable. They name no new kind of thing: both speak of a
+run. A reader who does not trust a writer reads neither the ends nor the measurements of that writer, because both are results.
+
+The commands:
+
+```console
+$ dialectic end RUN well
+$ dialectic end RUN failed --why TEXT
+$ dialectic end RUN lost --why TEXT
+$ dialectic measure RUN --name TEXT --value X --unit TEXT --on TEXT [--replaces NAME]
+$ dialectic runs
+$ dialectic context RUN
+```
+
+`--replaces NAME` finds the measurement of that name that stands on the run, and the record names its object. `runs` lists the
+runs that are going, the longest first, because of two runs that nobody ended the older one is the likelier to be dead.
+
+### The second step: views and findings
+
+```rust
+enum View {
+    /// "The controller used 0.86 of the thermostat's energy": words, the number, words.
+    Number { before: String, of: Hash, after: String },
+    /// One bar for each measurement, all of one quantity in one unit and none below 0.
+    Bars(NonEmpty<Bar>),
+    /// One point for each run: two of its measurements, such as hours of training and energy.
+    Curve(NonEmpty<Point>),
+}
+struct Bar { label: Said, of: Hash }
+struct Point { x: Hash, y: Hash }
+
+/// A large thing that a run made. It stays outside the store.
+struct Kept { sha256: Sha256, bytes: u64, form: Form, shows: Said }
+enum Form { Film { wide: NonZeroU16, high: NonZeroU16 }, Image { wide: NonZeroU16, high: NonZeroU16 }, Data }
+
+enum Picture { View(View), Kept(Hash) }
+
+struct Finding {
+    title: Said,
+    says: Said,                 // the finding, in a sentence or two
+    asks: Said,                 // the question it answers
+    picture: Picture,
+    claims: NonEmpty<String>,   // by their names in the store
+    parts: Vec<Part>,
+    builds_on: Vec<Said>,       // the work of others, as a reader would look it up
+}
+struct Part { heading: Said, words: Said, pictures: Vec<Picture> }
+```
+
+*The name.* We call it a finding, because a `Paper` in the schema is a paper by somebody else. The work that a finding builds on
+is a line of text. A `Paper` is evidence on one claim with a ratio, and most of what a page cites is not.
+
+*What it is stored as.* The declared types hold no record inside a record. So the finding, each part, each view and each kept
+thing is an event, and one names another by its object. Views and parts belong to the finding's name, and a kept thing to its
+run, as a measurement does. A bar's label and its measurement are two lists of one length, which the reading checks. A later
+version of a finding is another event under the same name, and the last one is read.
+
+*Why these forms.* A number in a sentence replaces the numbers that people type into pages by hand. Bars compare runs. A
+curve shows what happens as one thing is varied over several runs. Each form is an ordinary function of its measurements. We
+add a fourth when a page needs it. A curve with a hundred thousand points, such as a loss at every step of one run, is a large
+thing and no view.
+
+*A measurement that a view names and that was corrected* is drawn with the number that stands, and the finding then counts as
+touched by newer evidence.
+
+### What is derived and never stored
+
+| What | From |
+|---|---|
+| which predictions held | their outcomes, as today |
+| how strongly a claim is believed | its prior and its evidence, as today |
+| which runs are going | launched, and no end read |
+| which measurements stand | no other measurement names them in `replaces` |
+| when a finding was last touched | the latest date among the evidence on its claims, on their parts, and the corrections of what its views name |
+| whether a finding is older than its evidence | that date is after the finding's own |
+
+## The laws
+
+Each law is a test. The first step holds the first four, and the second step the others.
+
+1. A run is exactly one of going, ended well and ended badly. Ends written apart and joined in any order read as the greatest.
+2. In one store an end never goes back to one that says less.
+3. A measurement never changes. A corrected one names what it replaces, an earlier instant reads the number as it stood, and a
+   second number that replaces nothing is refused.
+4. What is said of a run reads the same in whatever order it was written, and moves no belief.
+5. A view depends only on the records it names: its drawing from `S` equals its drawing from the measurements it names, what
+   replaced them, and their runs.
+6. Records added in another order give the same page.
+7. A finding that names a claim the store lacks cannot be written.
+
+## What the types do not stop
+
+Some invalid values can be written by another program or by joining two copies of a store. The reading refuses them and names
+the record, as it does for every other record:
+
+- an end or a measurement of a run that nobody launched, or dated before its launch;
+- a good end that carries a reason, or a bad one without it (the event has one text for the reason);
+- a measurement that replaces something that is not a measurement of its run;
+- one quantity with two numbers on one thing. This happens when two copies of a store correct one number apart. A measurement
+  that replaces both settles it.
+
+Nothing stops the following, and we accept it:
+
+- *A wrong number or a misspelt quantity.* A correction may change any of the four fields.
+- *A number on the wrong run.* A correction stays with its run, so the wrong run keeps a number that is not its own until
+  somebody replaces it with the right one.
+- *Progress written as measurements.* A measurement on a run that is going is allowed, because some runs last for months and
+  we measure them on the way. A number that is old an hour later does not belong in a store, where every record stays.
+- *A run called lost too early.* See below.
+
+## A run whose machine died
+
+The program that runs a command sees it stop, so it writes `well` or `failed`. When a machine dies, that program dies too. The
+program that watches the machines then writes `lost`, under its own actor name, with what it saw last: "the machine has not
+answered since 11:40".
+
+On a page the two read differently: "It failed: out of memory" and "It was lost, and nobody saw it end: the machine has not
+answered since 11:40". A failure is something to understand. A loss is something to run again.
+
+The watcher can be wrong: the machine was cut off, comes back, and its run ends well. The order of the ends allows this. `well`
+is above `lost`, so the run writes its own end over the watcher's, and no other order of events gives another answer.
+
+*How far a run has got* comes from the program that watches the machines, and never from the store. A page of dialectic says that
+a run is going, who launched it and when. An application that knows more shows it beside the run, by the run's name.
+
+*Runs that were launched before there were ends* all read as going. The people of that project write their ends once. Where
+nobody knows how a run ended, `lost` says so.
+
+## Large things
+
+A film, a picture, a long curve and a saved model stay outside the store. The store holds the SHA-256 of the bytes, how many
+bytes there are, what the thing is, and a sentence that says what it shows. The page looks for the thing beside the store, at
+`things/SHA256`.
+
+When the thing is not there, its place on the page keeps its size, and says in words what would be there: "The film is not
+here. It shows the attic over one night. It is 4 MB, run hour-2 made it, and its SHA-256 is 3f9a…". The finding stays readable,
+and a person who holds the file can check that it is the right one.
+
+## How many runs a store can hold
+
+We made stores of runs with ten measurements each, beside 300 claims in 2,000 objects. A run is then about twelve objects: its
+launch, its ten measurements and its end. Every time is the median of five, in seconds, except as noted.
+
+| Runs | Objects | Open and list (`runs`) | Add a measurement | Draw the page, work alone | Draw the page, in a browser |
+|---:|---:|---:|---:|---:|---:|
+| 300 | 5,570 | 0.11 | 0.16 | 0.10 | 4.5 (0.9 carried) |
+| 3,000 | 37,700 | 0.69 | 1.1 | 0.5 | refused |
+| 10,000 | 121,000 | 3.0 | 4.3 | 1.7 | refused |
+
+The machine has four cores of an Intel Xeon at 2.1 GHz, 16 GB of memory, ext4 on a virtual disk, and Linux 6.18. The files
+were in the disk cache. "Work alone" is the page's own code, compiled for the machine: it reads the objects and draws the first
+page. We ran it twice and left out the time to load them. "In a browser" is Chromium 1280 wide, from the address to the first list, the median
+of three, with the store served by the same machine. `cargo run --release -p dialectic --example generated -- DIR RUNS`
+makes the stores.
+
+What the numbers say:
+
+- **The command line is felt from about 4,000 runs**, if we take a second as felt. Adding a record is felt from about 2,600.
+  The time grows with the number of objects, at about 20 microseconds for each.
+- **The page is felt much earlier, and stops at about 1,500 runs.** It makes one request for each object, and Prosopon's fetch
+  refuses a store of more than 20,000. A store of 1,400 runs (18,660 objects) took 15 seconds. The same store carried inside the
+  page (`nix run ./page#carry`) took 1.9 seconds, so nearly all of the time is in the requests.
+- **The disk holds more than the bytes.** The 121,000 objects are 45 MB of text and 496 MB of blocks.
+
+We considered one event with all the numbers of a run, which would hold four times as many runs. A correction would then name
+an object and a place in it, and the event would have four lists that must have one length. We keep one object for each number,
+and ask Prosopon for a store in one request (`docs/what-was-missing.md`).
+
+A record of a run can be refused only at the instants of its own run, so adding one reads the store at those alone. In the
+second store a number dated in the past has 36,000 later instants after it, and reading the store at each takes a quarter of
+a second. Reading at all of them would take hours. Reading at those of its run takes 2 seconds.
+
+A store holds what somebody will look at. A project with more runs than this keeps its sweeps in files, and writes the runs that
+a page shows.
+
+## How a project with many old files moves
+
+Only what its pages show moves. This command belongs to the second step, because it is the pages that say what to move:
+
+```console
+$ dialectic take FILE --store DIR --actor ACTOR
+```
+
+`FILE` is a plain table, one row for each measurement, with a tab between its columns: `run`, `group`, `command`, `launched`,
+`end`, `why`, `name`, `value`, `unit`, `on`. Each project writes its own small script from its files to this table. The command
+writes all of the rows or none, and checks the store once.
+
+What an old file cannot tell is left out, and not guessed:
+
+- *No end*: the run is written as `lost`, with "its file does not say how it ended". This is what `lost` means.
+- *No command*: the command is empty, and the page says that nobody wrote it.
+- *No date of launch*: the record has the date on which it was written.
+- *No unit, or nothing said of what it was measured on*: the row is refused, and the command names it. A number without these is
+  no measurement.
+- *Predictions*: an old run tests none, because a run names predictions registered before it. Its evidence is in the store as
+  `recall` or `observe`, under the group of its runs. The page of such a run leads to the evidence of its group.
+
+## What a person sees
+
+This is the second step. It changes the first rule of the page (`AGENTS.md`, "Three questions"): the page then answers what we
+found, what we believe, why, and what to test next.
+
+Everything has one place, and each opens as a window of the desktop that the page has:
+
+| Address | What it is | Up from it |
+|---|---|---|
+| `#` | the findings, then the claims and tests as today, then the runs that are going | |
+| `#finding.NAME` | one finding | `#` |
+| `#run.NAME` | one result | `#` |
+| `#claim.NAME` | one claim, as today | `#` |
+| `#claim.NAME/evidence.ID` | one prediction or other evidence, as today | its claim |
+
+**On a phone** (412 wide) one window fills the screen:
+
+```text
+ What we found                      The controller saves a seventh
+ ─────────────────────────────      ─────────────────────────────
+ The controller saves a seventh     It used 0.86 of the thermostat's
+ Likely, 0.90 · 12 November     ›   energy at equal comfort.
+
+ An hour of training is enough      Can a learned controller use
+ Newer evidence than its words  ›   less energy?
+
+ The goal                           thermostat ██████████████ 1
+ ...                                learned    ████████████   0.86
+                                    learned, 2 █████████████  0.91  ›
+
+ Runs that are going                It rests on
+ hour-2, since 9 November       ›   The learned controller uses ... ›
+```
+
+**At 1280** the list stands at the left, and the finding beside it with twice the share. A press on a bar opens the run in a
+third window, or over the finding where the screen has no room. Prosopon's desktop decides this, as it does for a claim.
+
+**The way back from a picture** takes three presses:
+
+1. A press on a bar, a point or a number opens the run it was measured on. The run's page says its command, how it ended, its
+   measurements, and what it tested.
+2. A press on a prediction there opens what it said before the run, and what came out.
+3. A press on the claim there opens the claim, with its belief.
+
+**The states.** There are no others:
+
+| Of | State | What it says |
+|---|---|---|
+| a finding | as written | the belief in its claims, and its date |
+| | older than its evidence | "Newer evidence than its words", with the date of that evidence |
+| a picture | drawn | the view or the film |
+| | not here | what it would show, its size, its run and its SHA-256 |
+| a run | going | "It is going", and who launched it |
+| | ended well | "It ended well" |
+| | failed | "It failed", and why |
+| | lost | "It was lost, and nobody saw it end", and what was seen last |
+
+A finding has the beliefs of its claims, each in the IPCC's words as on every other page. It has no number of its own, because
+a number for several claims needs a parent claim.
+
+*What is reused.* Prosopon's `components` has a bar in a row (`item` with `measured`), a film (`film`), titles, sentences and
+lists. `tiles` and `tileshost` have the windows and the addresses. `viewtree` draws them. The words of a part are plain
+paragraphs. `typeset` can draw Typst in the page, at the cost of several megabytes, and we take it when a finding needs
+mathematics. The catalogue has no curve over anything but time. We ask Prosopon for one, and show no curve until it is
+there.
+
+*The example* of the second step is the heat pump with a dozen runs, two going and one lost, three measurements each, and one
+finding. It is done when a person who presses its picture reaches the claim in three presses.
+
+## What we chose
+
+- A lost run is its own end, and not a failed run with a reason, because the two ask for different actions.
+- A bad end stands over a good one. Somebody who found the output cut off knows more than the program that exited cleanly.
+- A correction needs no reason. The number it replaces stays on the page under it, with its writer and its date.
+- Two numbers for one quantity are refused. Two measurements of one thing that are both meant to stand differ in what they were
+  measured on, and say so.
+- A finding names claims by name and measurements by object. A claim's belief is meant to move, and a measurement is not.
+- No second store, no server, no language for papers or charts, and no change to what a claim, a prediction or an outcome means.
