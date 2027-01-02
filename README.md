@@ -132,7 +132,7 @@ Its address says what is read and which windows are open, so a link shows everyo
   and the runs that are going. The list of every claim folds nothing, so the browser's own search finds a claim by its words.
   The claims that add nothing to the goal stand at its end.
 - `#micropaper.NAME` is a micropaper, and `#run.NAME` is a run: its command, whether it is going or how it ended, what was
-  measured on it and what it tested. A film of a micropaper is the file `things/SHA256` beside the store. Where the file is
+  measured on it, the films it made and what it tested. A film of a micropaper is the file `things/SHA256` beside the store. Where the file is
   not there, the page says in its place what the film shows and which file it is.
 - `#claim.NAME` is a claim, and `#claim.NAME/evidence.ID` a piece of its evidence. A claim is titled by its sentence, and
   its own page shows the name that a command takes and copies it. The windows follow after a `~`.

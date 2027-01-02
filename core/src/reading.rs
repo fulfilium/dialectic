@@ -13,7 +13,7 @@ use std::num::{NonZeroU16, NonZeroU64};
 use prodrome_dag::dag::Dag;
 use prodrome_dag::fold::{Product, read};
 use prodrome_dag::policy::Policy;
-use prodrome_dag::registers::fold;
+use prodrome_dag::registers::{Folded, fold};
 use prodrome_data::event::{Envelope, Hash};
 use prodrome_data::instant::instant_of;
 use prodrome_data::schema::Schema;
@@ -352,14 +352,17 @@ fn join(declared: Vec<(String, BTreeSet<String>)>) -> Vec<(BTreeSet<String>, BTr
 /// loop; a lineage with no groups; a pool with no cells; two goals; a goal that names an unknown claim, one that delivers nothing, or one
 /// whose belief is only an interval; a register in conflict.
 pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Declared>) -> Result<Tree, Error> {
-    let mut tree = checked(dag, at, policy)?;
+    let nodes = dag.nodes().map_err(|e| Error(e.to_string()))?;
+    // One fold serves the reading and every earlier one, because it does not depend on the instant.
+    let folded = fold(&nodes);
+    let mut tree = built(&folded, dag, at, policy, Wanted::Everything)?;
     // What a finding's claims were believed when its words were written is a reading of the store at that instant. Where
     // copies of a store were joined and that earlier reading does not build, nothing is said of it.
     for finding in tree.micropapers.values().flat_map(Micropaper::findings) {
         if tree.believed.contains_key(&finding.object) {
             continue;
         }
-        let Ok(then) = checked(dag, Some(finding.written.at), policy) else { continue };
+        let Ok(then) = built(&folded, dag, Some(finding.written.at), policy, Wanted::Beliefs) else { continue };
         let known = beliefs(&then);
         let believed = finding.claims.iter().filter_map(|claim| Some((claim.clone(), *known.get(claim.as_str())?)));
         tree.believed.insert(finding.object, believed.collect());
@@ -367,10 +370,34 @@ pub fn tree(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Decla
     Ok(tree)
 }
 
-/// The tree without what was believed before: all that a check of a record reads.
-pub(crate) fn checked(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Declared>) -> Result<Tree, Error> {
+/// The tree without what was believed before: all that a check of a record reads, and all that a command reads to name a
+/// measurement.
+///
+/// # Errors
+///
+/// Those of [`tree`].
+pub fn checked(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Policy<Declared>) -> Result<Tree, Error> {
     let nodes = dag.nodes().map_err(|e| Error(e.to_string()))?;
-    let folded = fold(&nodes);
+    built(&fold(&nodes), dag, at, policy, Wanted::Everything)
+}
+
+/// What a reading builds.
+#[derive(Clone, Copy)]
+enum Wanted {
+    /// All that the store holds.
+    Everything,
+    /// What a belief is computed from: no run, finding or micropaper, none of which moves one.
+    Beliefs,
+}
+
+/// The tree of the folded store, as `checked` says it.
+fn built(
+    folded: &Folded<Declared>,
+    dag: &Dag<Declared>,
+    at: Option<Instant>,
+    policy: &impl Policy<Declared>,
+    wanted: Wanted,
+) -> Result<Tree, Error> {
     let mut claims = BTreeMap::new();
     let mut rivals = BTreeMap::new();
     let mut delivery = BTreeMap::new();
@@ -421,6 +448,23 @@ pub(crate) fn checked(dag: &Dag<Declared>, at: Option<Instant>, policy: &impl Po
                 "{name}: written as a {kind} and as a {}; a name is one kind of record",
                 entry(other.event.constructor())
             ));
+        }
+        match (wanted, kind) {
+            (Wanted::Beliefs, Entry::Run | Entry::Finding | Entry::Micropaper) => continue,
+            (
+                Wanted::Beliefs,
+                Entry::Claim
+                | Entry::Parent
+                | Entry::Prediction
+                | Entry::Reading
+                | Entry::Paper
+                | Entry::Lineage
+                | Entry::Pool
+                | Entry::Goal
+                | Entry::Serve
+                | Entry::Proposal,
+            )
+            | (Wanted::Everything, _) => {}
         }
         let entity = Entity { name, admitted, registers: read(stream, at, policy) };
         let said = entity.remarks();

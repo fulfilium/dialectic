@@ -311,6 +311,20 @@ What the numbers say:
   page (`nix run ./page#carry`) took 1.9 seconds, so nearly all of the time is in the requests.
 - **The disk holds more than the bytes.** The 121,000 objects are 45 MB of text and 496 MB of blocks.
 
+*What findings add.* A reading says for each finding of a micropaper what its claims were believed when it was written. So
+it reads the store once more for each such finding, at that finding's instant. These readings share one fold of the objects,
+and build only what a belief is computed from: no run, finding or micropaper. We measured stores with one micropaper of 20
+findings, each written at an instant of its own after every other record, which is the slowest case. The times are the median
+of five, in seconds, on four cores of an Intel Xeon at 2.6 GHz with 16 GB of memory.
+
+| Runs | Objects without findings | Open and list, 0 / 1 / 20 findings | Draw the page, work alone, 0 / 1 / 20 findings |
+|---:|---:|---:|---:|
+| 300 | 5,570 | 0.10 / 0.11 / 0.27 | 0.07 / 0.08 / 0.24 |
+| 1,400 | 18,660 | 0.32 / 0.34 / 0.55 | 0.20 / 0.21 / 0.41 |
+
+Twenty findings add about 0.2 seconds, which is not felt. Writing a record reads no earlier beliefs, so findings add nothing
+to it.
+
 We considered one event with all the numbers of a run, which would hold four times as many runs. A correction would then name
 an object and a place in it, and the event would have four lists that must have one length. We keep one object for each number,
 and ask Prosopon for a store in one request (`docs/what-was-missing.md`).
@@ -397,7 +411,7 @@ The first page is called "What we found" where the store holds a micropaper, and
 | | beliefs under findings have moved | at the top and in the list, how many of its findings that touches |
 | | newer evidence than some findings | in the list, the date of the newest |
 | a finding | as written | its statement, its picture, and the claims it rests on with their beliefs |
-| | a belief under it has moved | beside its words, that they may say too much, with the belief when they were written and the belief now |
+| | a belief under it has moved | beside its words, that the belief has moved since they were written, with the belief then and the belief now |
 | | older than its evidence | also "Newer evidence than its words", with the date of that evidence |
 | a telling section | as written | its heading, its words and its pictures |
 | | a number it shows was corrected | also "Newer evidence than its words", with the date of the correction |
@@ -408,6 +422,7 @@ The first page is called "What we found" where the store holds a micropaper, and
 | | ended well | "It ended well", and who wrote so |
 | | failed | "It failed", why, and who wrote so |
 | | lost | "It was lost, and nobody saw it end", what was seen last, and who wrote so |
+| | that made films | each film, under "It made" |
 | a claim's open test | tested by no run | what it said, and how far it should move the belief |
 | | tested by runs | also how many test it and how they stand, each going run by its name |
 

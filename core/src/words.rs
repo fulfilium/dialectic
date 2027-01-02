@@ -338,11 +338,7 @@ pub fn micropaper(record: &Written, seen: Instant) -> String {
 /// named where the finding rests on several.
 pub fn shifted(claim: Option<&str>, then: Interval, now: Interval) -> String {
     let which = claim.map_or("The belief".to_owned(), |title| format!("The belief in \"{title}\""));
-    format!(
-        "{which} has moved since these words were written, so they may say too much. Then: {}. Now: {}.",
-        sure(then),
-        sure(now)
-    )
+    format!("{which} has moved since these words were written. Then: {}. Now: {}.", sure(then), sure(now))
 }
 
 /// How many findings of a micropaper rest on a belief that has moved, out of `of`: "1 of its 2 findings rests on a

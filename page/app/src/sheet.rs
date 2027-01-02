@@ -8,7 +8,7 @@ use dialectic::belief::rivals;
 use dialectic::context::{Context, Exhibit};
 use dialectic::finding::{Drawing, Drawn, draw};
 use dialectic::picture::{self, Picture};
-use dialectic::record::{Finding, Kind, Run, Section, State, Telling};
+use dialectic::record::{Film, Finding, Kind, Run, Section, State, Telling};
 use dialectic::weighed::{Dated, Since};
 use dialectic::words;
 use prodrome_fpl::fpl::Instant;
@@ -368,21 +368,14 @@ impl At<'_> {
                     facts: words::state(&read.tree.runs[run], read.tree.at),
                     to: self.to(Sight::Run(run.to_owned())),
                 };
-                vec![
-                    Part::Film {
-                        source: format!("things/{}", film.sha256.to_hex()),
-                        label: words::film(film, run),
-                        wide: film.wide.get(),
-                        high: film.high.get(),
-                    },
-                    Part::Rows { rows: vec![made] },
-                ]
+                vec![filmed(film, run), Part::Rows { rows: vec![made] }]
             }
             Drawing::Unread => vec![Part::Note { words: words::UNREAD.to_owned() }],
         }
     }
 
-    /// One run: whether it is going or how it ended, its command, what was measured on it and what it tested.
+    /// One run: whether it is going or how it ended, its command, what was measured on it, the films it made and what it
+    /// tested.
     fn run(&self, name: &str) -> Vec<Part> {
         let read = self.read;
         let seen = read.tree.at;
@@ -398,6 +391,8 @@ impl At<'_> {
         parts.extend(list("What it ran", said(std::iter::once(command))));
         let measured = run.measurements.iter().map(|m| words::measurement(m, seen));
         parts.extend(list("Measured", said(measured)));
+        let films: Vec<Part> = run.films.iter().map(|film| filmed(film, name)).collect();
+        parts.extend((!films.is_empty()).then(|| Part::Chapter { heading: "It made".to_owned(), parts: films }));
         let tested = run.tests.iter().filter_map(|id| Exhibit::of(read, id)).map(|exhibit| {
             let sight = Sight::Evidence { claim: exhibit.claim.to_owned(), id: exhibit.evidence.id.clone() };
             let (title, _) = words::exhibit(&exhibit, seen);
@@ -518,6 +513,16 @@ impl At<'_> {
     fn claim_row(&self, name: &str, facts: String) -> Row {
         let title = words::title(name, &self.read.tree.claims[name]);
         Row::Item { title, facts, to: self.to(Sight::Claim(name.to_owned())) }
+    }
+}
+
+/// A film that the run `run` made, which stands beside the page.
+fn filmed(film: &Film, run: &str) -> Part {
+    Part::Film {
+        source: format!("things/{}", film.sha256.to_hex()),
+        label: words::film(film, run),
+        wide: film.wide.get(),
+        high: film.high.get(),
     }
 }
 

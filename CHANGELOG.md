@@ -14,6 +14,7 @@
     A program that takes the application gives its desktop the door of `app/web/films.ts`, or no film loads.
   - Where a claim under a finding is believed otherwise than when its words were written, the page and `dialectic context`
     say so beside the finding, with the belief then and now, and at the top how many findings that touches.
+  - The page of a run shows the films that the run made.
   - `record::Tree` has `micropapers` and `believed`, `record::Run` has `films`, `context::Node` has a case `Micropaper`,
     `Weighed` has `micropapers`, and `finding::draw` turns a picture into a `Drawing`.
   - Under an open test, the page and `dialectic context` say in one sentence how many runs test it and how they stand, and
