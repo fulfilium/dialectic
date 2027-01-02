@@ -68,8 +68,8 @@ read at 2026-09-16T09:00:00, trusting every writer
 claim                belief           likelihood              new setting      confidence                                                 usefulness  grade
 few_real_days        0.429            about as likely as not  0.543            very low confidence, tested in 1 of 1 setting              0.400       low -imprecision
 saves_energy         0.632            about as likely as not  0.411            medium confidence, tested in 1 of 3 settings               0.300       high -indirectness
-trains_in_an_hour    0.400            about as likely as not  0.400            very low confidence, not tested yet                        0.300       low -imprecision
-worth_it             [0.000, 0.400]   -                       [0.000, 0.400]   very low confidence, from a part not tested yet            0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
+trains_in_an_hour    0.400            about as likely as not  0.400            very low confidence, tested in 0 of 1 setting              0.300       low -imprecision
+worth_it             [0.000, 0.400]   -                       [0.000, 0.400]   very low confidence, from a part tested in 0 of 1 setting  0.000       all of saves_energy, trains_in_an_hour, few_real_days, unmarked
 goal: Least(terms=(Ref(todo='saves_energy'), Ref(todo='trains_in_an_hour'), Ref(todo='few_real_days')))
 goal at the expected deliveries: 0.300
 ```

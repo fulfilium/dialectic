@@ -111,7 +111,6 @@ pub fn confidence(rated: Rated) -> String {
         Counted::Part => "from a part ",
     };
     let tested = match (rated.tested(), rated.settings()) {
-        (0, _) => "not tested yet".to_owned(),
         (tested, 1) => format!("tested in {tested} of 1 setting"),
         (tested, settings) => format!("tested in {tested} of {settings} settings"),
     };

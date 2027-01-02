@@ -4,7 +4,7 @@
 
 - A confidence is never said alone. Beside its word stands the number of settings (the reader's word for a cell) where
   the claim was tested: "high confidence, tested in 1 of 3 settings". A claim made of others says the count of the part
-  that gives its word, and an untested claim says "not tested yet". The page of a claim, `dialectic context` and
+  that gives its word, and an untested claim says "tested in 0 of 3 settings". The page of a claim, `dialectic context` and
   `dialectic show` say it; the last has it in its `confidence` column, which replaces the columns `cells` and `confidence`.
   - `dialectic json` has, under a claim made of others, `weakest_part` with `tested_pools` and `scope_pools`.
     `tested_pools` counts the tested pools of the claim's scope only, so evidence from outside the scope no longer adds
