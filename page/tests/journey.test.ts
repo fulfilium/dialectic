@@ -46,7 +46,7 @@ const tap = async (finder: string): Promise<void> => {
 const link = (href: string): string => `document.querySelector('.prosopon-item-open[href="${href}"]')`
 const up = `document.querySelector("#bar button")`
 
-const LIST = "What we believe"
+const LIST = "What we found"
 const CLAIM = "The controller saves energy in most of the customers' towns"
 const KEPT = "The learned controller uses less energy than the stock thermostat at equal comfort"
 
@@ -75,5 +75,6 @@ scene("an address that was kept opens its claim, with the list behind it", async
   await focused(KEPT)
   assert.equal(await page.evaluate(`document.querySelectorAll(".prosopon-names a").length`), 2)
   await tap(up)
-  await focused(LIST)
+  // At that instant nobody had written a finding, so the list is the claims alone.
+  await focused("What we believe")
 })

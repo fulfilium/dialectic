@@ -243,12 +243,9 @@ pub fn state(run: &Run, seen: Instant) -> String {
     ended("It", run, seen).map_or_else(|| "It is going".to_owned(), |(said, _)| said)
 }
 
-/// Who said so: who launched a run that is going, or who wrote its end.
-pub fn said_by(run: &Run, seen: Instant) -> String {
-    match &run.state {
-        State::Going => format!("Launched by {} on {}", run.written.by, day(run.written.at, seen)),
-        State::Ended { written: by, .. } => written(by, seen),
-    }
+/// Who launched a run and when, under a page that names it already.
+pub fn launch(run: &Run, seen: Instant) -> String {
+    format!("Launched by {} on {}", run.written.by, day(run.written.at, seen))
 }
 
 /// How long a run that is going has been: "Since 9 November".
@@ -281,13 +278,16 @@ pub fn run(name: &str, run: &Run, seen: Instant) -> Vec<(String, String)> {
 }
 
 /// What a film shows and which file it is, so that a person who holds the file can tell: "The attic over one night. It
-/// is 4 MB, run hour-2 made it, and its SHA-256 is 3f9a…"
+/// is 4 MB, run hour-2 made it, and its SHA-256 is 3f9a0c1d 77e2…". The 64 digits stand in groups of eight, because one
+/// word of 64 is wider than a phone.
 pub fn film(film: &Film, run: &str) -> String {
+    let digits = film.sha256.to_hex();
+    let groups: Vec<&str> = (0..digits.len()).step_by(8).map(|at| &digits[at..at + 8]).collect();
     format!(
         "{} It is {}, run {run} made it, and its SHA-256 is {}.",
         closed(&sentence(film.shows.as_str())),
         size(film.bytes.get()),
-        film.sha256.to_hex()
+        groups.join(" ")
     )
 }
 
@@ -328,6 +328,22 @@ pub fn caption<'a>(numbers: impl IntoIterator<Item = &'a Measure>) -> String {
 
 /// Why bars that a correction has left without a common scale have none.
 pub const APART: &str = "These are no longer one quantity in one unit with none below 0, so they have no bars.";
+
+/// A finding in a list: how sure we are of each claim it rests on and its date, or the date of newer evidence.
+pub fn listed(
+    beliefs: impl IntoIterator<Item = Interval>,
+    written: &Written,
+    newer: Option<Instant>,
+    seen: Instant,
+) -> String {
+    match newer {
+        Some(at) => self::newer(at, seen),
+        None => {
+            let sure: Vec<String> = beliefs.into_iter().map(sure).collect();
+            format!("{} · {}", sure.join("; "), day(written.at, seen))
+        }
+    }
+}
 
 /// What the date of a finding says.
 pub fn newer(at: Instant, seen: Instant) -> String {

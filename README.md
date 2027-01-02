@@ -113,19 +113,23 @@ this, never the table that `show` lays out for a person.
 
 ## The page
 
-`page/` shows a store in a browser: what we believe, why, and what to test next. It is a
-[Prosopon](https://github.com/fulfilium/prosopon) application on a desktop of windows: the list of claims, a claim in a
-window beside it, and a claim's evidence beside that, as far as the screen has room. Every number on it is one the library
-computes.
+`page/` shows a store in a browser: what we found, what we believe, why, and what to test next. It is a
+[Prosopon](https://github.com/fulfilium/prosopon) application on a desktop of windows: a list, a finding or a claim in a
+window beside it, and a run or a piece of evidence beside that, as far as the screen has room. Every number on it is one the
+library computes. A press on a bar of a finding opens the run it was measured on, a press there on a prediction opens what
+it said, and a press there on the claim opens the claim: three presses from a picture to the claim behind it.
 `nix run ./page` serves it with the worked example's store. It needs Chrome 105, Safari 26.2 or Firefox 147, or a later one.
 
-![Two pages on a phone. The first, "What we believe", lists the goal's three claims with how sure we are of each, then the claims whose belief moved last, and a line at the bottom. The second is one claim in its window: "Likely, 0.90", its belief drawn as a line that steps from 0.30 to 0.90, and the evidence behind it. The claim's names stand over it, and the line at the bottom goes up and turns to the next claim.](docs/the-page.png)
+![Two pages on a phone, before findings. The first, "What we believe", lists the goal's three claims with how sure we are of each, then the claims whose belief moved last, and a line at the bottom. The second is one claim in its window: "Likely, 0.90", its belief drawn as a line that steps from 0.30 to 0.90, and the evidence behind it. The claim's names stand over it, and the line at the bottom goes up and turns to the next claim.](docs/the-page.png)
 
 Its address says what is read and which windows are open, so a link shows everyone the same page:
 
-- `#` is the list of claims: the goal, what moved last, the tests to run next, and every claim, the most useful first. The
-  last list folds nothing, so the browser's own search finds a claim by its words. The claims that add nothing to the goal
-  stand at its end.
+- `#` is the first page: the findings, the goal, what moved last, the tests to run next, every claim, the most useful first,
+  and the runs that are going. The list of every claim folds nothing, so the browser's own search finds a claim by its words.
+  The claims that add nothing to the goal stand at its end.
+- `#finding.NAME` is a finding, and `#run.NAME` is a run: its command, whether it is going or how it ended, what was
+  measured on it and what it tested. A film of a finding is the file `things/SHA256` beside the store. Where the file is
+  not there, the page says in its place what the film shows and which file it is.
 - `#claim.NAME` is a claim, and `#claim.NAME/evidence.ID` a piece of its evidence. A claim is titled by its sentence, and
   its own page shows the name that a command takes and copies it. The windows follow after a `~`.
 - After a `?`, `store=` names another store (a URL, or `gh:owner/repo@rev/dir` for one on GitHub), `at=` an instant, and
@@ -141,7 +145,7 @@ browser is Prosopon's (`desktop.mount`), and the fetching of a store is `page/ap
 
 `nix run ./page#carry -- STORE OUT` writes the page with the store inside it. Use it for a host that
 serves a few files, and for a store of many objects: a store beside the page is one request for each object, and a page
-that carries its store makes none.
+that carries its store makes none. It copies the films of the directory `things` beside STORE.
 
 `AGENTS.md` holds the seven rules that keep the page small.
 

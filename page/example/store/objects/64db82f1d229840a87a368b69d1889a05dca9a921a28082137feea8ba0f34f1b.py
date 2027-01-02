@@ -1,0 +1,1 @@
+Change(genesis='e2f53ba6d78d47d4340d0913a741cb1672f67fa52d8f7357d18479ec64bd517c', deps=('148999316d086474b25330c4542ab61fa8c025463bc614add018e3288415a64b',), event=Measured(name='mild-2', at=datetime(2026, 9, 9, 18, 0, 0), actor='engineer', quantity='energy against the stock thermostat', value=0.91, unit='1', on='seven mild test days', replaces=()))

@@ -1,0 +1,1 @@
+Change(genesis='e2f53ba6d78d47d4340d0913a741cb1672f67fa52d8f7357d18479ec64bd517c', deps=('017462a6fbc6aa131a57d1928e7290b3b6e0baea51f1785f5f25017449873ea1',), event=Measured(name='cold-a', at=datetime(2026, 9, 25, 8, 0, 0), actor='engineer', quantity='time outside the comfort band', value=26.0, unit='min/day', on='seven cold test days', replaces=()))

@@ -1,7 +1,9 @@
 //! A place is what a page shows and how the store is read. Its address, after the `#` of a URL, is
 //!
 //! ```text
-//! /                          the claims
+//! /                          the findings, the claims and the runs that are going
+//! /finding.NAME              one finding
+//! /run.NAME                  one run
 //! /claim.NAME                one claim
 //! /claim.NAME/evidence.ID    one piece of its evidence
 //! ```
@@ -77,9 +79,13 @@ impl Reader {
 /// What a page shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Sight {
-    /// The list of claims, which is the application's first page: the goal, what moved last, the tests to run next, and
-    /// every claim.
+    /// The application's first page: the findings, the goal, what moved last, the tests to run next, every claim and the
+    /// runs that are going.
     Claims,
+    /// One finding, by name.
+    Finding(String),
+    /// One run, by name.
+    Run(String),
     /// One claim, by name.
     Claim(String),
     /// One piece of a claim's evidence, by name.
@@ -131,6 +137,10 @@ pub enum Kind {
     Claim,
     /// A piece of evidence.
     Evidence,
+    /// A finding.
+    Finding,
+    /// A run.
+    Run,
 }
 
 impl tiles::Page for Page {
@@ -141,13 +151,15 @@ impl tiles::Page for Page {
             Sight::Claims => Kind::Claims,
             Sight::Claim(_) => Kind::Claim,
             Sight::Evidence { .. } => Kind::Evidence,
+            Sight::Finding(_) => Kind::Finding,
+            Sight::Run(_) => Kind::Run,
         }
     }
 
     fn shape(&self) -> Shape {
         let least = match self.sight {
             Sight::Claims => 280,
-            Sight::Claim(_) | Sight::Evidence { .. } => 360,
+            Sight::Claim(_) | Sight::Evidence { .. } | Sight::Finding(_) | Sight::Run(_) => 360,
         };
         Shape::Flows { least: Px(least) }
     }
@@ -155,7 +167,7 @@ impl tiles::Page for Page {
     fn share(&self) -> Share {
         match self.sight {
             Sight::Claims => Share::ONE,
-            Sight::Claim(_) | Sight::Evidence { .. } => Share::TWO,
+            Sight::Claim(_) | Sight::Evidence { .. } | Sight::Finding(_) | Sight::Run(_) => Share::TWO,
         }
     }
 }
@@ -163,7 +175,7 @@ impl tiles::Page for Page {
 impl Home for Page {
     fn home(&self) -> Page {
         match &self.sight {
-            Sight::Claims | Sight::Claim(_) => self.to(Sight::Claims),
+            Sight::Claims | Sight::Claim(_) | Sight::Finding(_) | Sight::Run(_) => self.to(Sight::Claims),
             Sight::Evidence { claim, .. } => self.to(Sight::Claim(claim.clone())),
         }
     }
@@ -174,6 +186,8 @@ impl Address for Page {
         let path = match &self.sight {
             Sight::Claims => String::new(),
             Sight::Claim(name) => format!("claim.{}", escaped(name, "/?")),
+            Sight::Finding(name) => format!("finding.{}", escaped(name, "/?")),
+            Sight::Run(name) => format!("run.{}", escaped(name, "/?")),
             Sight::Evidence { claim, id } => {
                 format!("claim.{}/evidence.{}", escaped(claim, "/?"), escaped(id, "/?"))
             }
@@ -184,14 +198,18 @@ impl Address for Page {
     fn parse(address: &str) -> Option<Page> {
         let address = address.strip_prefix('/')?;
         let (path, query) = address.split_once('?').unwrap_or((address, ""));
-        let sight = match path.strip_prefix("claim.") {
+        let sight = match path.split_once('.') {
             None if path.is_empty() => Sight::Claims,
             None => return None,
-            Some(rest) => match rest.split_once("/evidence.") {
+            Some(("claim", rest)) => match rest.split_once("/evidence.") {
                 None if rest.contains('/') => return None,
                 None => Sight::Claim(unescaped(rest)?),
                 Some((claim, id)) => Sight::Evidence { claim: unescaped(claim)?, id: unescaped(id)? },
             },
+            Some((_, name)) if name.contains('/') => return None,
+            Some(("finding", name)) => Sight::Finding(unescaped(name)?),
+            Some(("run", name)) => Sight::Run(unescaped(name)?),
+            Some(_) => return None,
         };
         Some(Page { sight, reader: Reader::read(query)? })
     }

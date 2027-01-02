@@ -3,14 +3,14 @@
 
 use std::time::Duration;
 
-use components::{Back, Go, Share, Steps, Telling, Title, item, label, sentence};
+use components::{Back, Go, Sentence, Shape, Share, Steps, Telling, Title, film, item, label, link, sentence};
 use viewtree::gap::Mark;
 use viewtree::host::Hosted;
 use viewtree::kit::disclosure;
 use viewtree::node::Never;
 use viewtree::{Beside, Handle, Node, Program, view};
 
-use crate::sheet::{Belief, Level, Part, Row, Sheet, To};
+use crate::sheet::{Bar, Belief, Level, Part, Row, Sheet, To};
 
 /// How many rows a list shows before it folds.
 const FEW: usize = 7;
@@ -113,21 +113,49 @@ fn drawn(part: &Part) -> Node<Msg> {
             pile(vec![named.press("Copy", Msg::Copied(name.clone())).draw(Mark::Quiet)])
         }
         Part::Note { words } => sentence(Telling::Note, words.clone()),
+        Part::Rows { rows } => {
+            let mut shown: Vec<Node<Msg>> = rows.iter().map(row).collect();
+            let rest = shown.split_off(shown.len().min(FEW));
+            view! { Div [pile(shown), fold(format!("{} more", rest.len()), rest)] }
+        }
+        Part::Chapter { heading, parts } => {
+            let parts = parts.iter().enumerate().map(|(n, part)| (n.to_string(), drawn(part)));
+            components::section(heading.clone(), components::column(parts))
+        }
+        Part::Bars { caption, bars } => components::column([
+            ("caption", sentence(Telling::Note, caption.clone())),
+            ("bars", pile(bars.iter().map(bar).collect())),
+        ]),
+        Part::Quoted { before, number, href, after } => {
+            let words = [before.clone().into(), link(number.clone(), href.clone()), after.clone().into()];
+            sentence(Telling::Read, Sentence::from(words))
+        }
+        Part::Film { source, label, wide, high } => {
+            let shape = Shape::of(*wide, *high).expect("a film's sides are above 0");
+            film(source, label, shape)
+        }
     }
+}
+
+fn bar(bar: &Bar) -> Node<Msg> {
+    let facts = (!bar.facts.is_empty()).then(|| bar.facts.clone());
+    let row = item(Title::new(bar.label.clone()).facts(facts)).measured(bar.value.clone(), Share::clamped(bar.share));
+    press(row, &bar.to)
+}
+
+fn press(row: components::Item<Msg>, to: &To) -> Node<Msg> {
+    let row = match to {
+        To::Nowhere => row,
+        To::Page { href } => row.opens(Go::Link(href.clone())),
+        To::Open { href } => row.current(Go::Link(href.clone())),
+    };
+    row.draw(Mark::Quiet)
 }
 
 fn row(row: &Row) -> Node<Msg> {
     match row {
         Row::Said { words } => label(words.clone()),
-        Row::Item { title, facts, to } => {
-            let row = item(Title::new(title.clone()).facts([facts.clone()]));
-            let row = match to {
-                To::Nowhere => row,
-                To::Page { href } => row.opens(Go::Link(href.clone())),
-                To::Open { href } => row.current(Go::Link(href.clone())),
-            };
-            row.draw(Mark::Quiet)
-        }
+        Row::Item { title, facts, to } => press(item(Title::new(title.clone()).facts([facts.clone()])), to),
     }
 }
 

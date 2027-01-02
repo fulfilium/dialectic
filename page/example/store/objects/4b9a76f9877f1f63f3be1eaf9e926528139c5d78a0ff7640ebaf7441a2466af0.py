@@ -1,1 +1,0 @@
-Change(genesis='23e38019549639ecf8352db9a38fc1435661492bb5258f3204974b94e74b9400', deps=(), event=Proposed(name='rewrite_paper', at=datetime(2026, 10, 21, 9, 15, 0), actor='engineer', intent='write the results up', cost=20000, bears=(), lifts=(), requires=(), works=1000, status='open'))

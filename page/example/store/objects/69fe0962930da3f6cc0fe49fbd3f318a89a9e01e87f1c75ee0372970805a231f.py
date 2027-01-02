@@ -1,1 +1,0 @@
-Change(genesis='23e38019549639ecf8352db9a38fc1435661492bb5258f3204974b94e74b9400', deps=('79e72740cc25cddd75c1c17439b5aa46f66671b07a5a9f80e8212799a4a02f9d',), event=Measured(name='hour-1', at=datetime(2026, 11, 8, 11, 0, 0), actor='engineer', quantity='energy against the stock thermostat', value=1.04, unit='1', on='the simulated houses', replaces=()))

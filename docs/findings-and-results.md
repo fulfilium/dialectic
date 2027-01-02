@@ -5,7 +5,8 @@ on what it made. A **finding** is a short page that tells somebody what we found
 a finding is a view of results.
 
 They come in two steps. The first is the end of a run, the measurements, their commands and the list of the runs that are
-going. The second is views and findings, with their page. Each section says which step it belongs to, where that matters.
+going. The second is views and findings, with their page. Each section says which step it belongs to, where that matters. The
+command that moves old files (`dialectic take`) comes after both.
 
 ## What each thing means
 
@@ -236,7 +237,8 @@ schema. The page cannot show a picture in a file, because the catalogue has no p
 saved model.
 
 When the film is not there, its place on the page keeps its shape, and says in words what would be there: "This film did not
-load: The attic over one night. It is 4 MB, run hour-2 made it, and its SHA-256 is 3f9a…", with all 64 digits. The finding
+load: The attic over one night. It is 4 MB, run hour-2 made it, and its SHA-256 is 3f9a0c1d 77e2…", with all 64 digits in
+groups of eight. The finding
 stays readable, and a person who holds the file can check that it is the right one.
 
 The command line records a film and copies no file. The person who ran `dialectic film` puts the file at `things/SHA256`
@@ -281,7 +283,7 @@ a page shows.
 
 ## How a project with many old files moves
 
-Only what its pages show moves. This command belongs to the second step, because it is the pages that say what to move:
+Only what its pages show moves. This command comes after the second step, because it is the pages that say what to move:
 
 ```console
 $ dialectic take FILE --store DIR --actor ACTOR
@@ -303,18 +305,17 @@ What an old file cannot tell is left out, and not guessed:
 
 ## What a person sees
 
-This is the second step. It changes the first rule of the page (`AGENTS.md`, "Three questions"): the page then answers what we
-found, what we believe, why, and what to test next.
+The page answers what we found, what we believe, why, and what to test next (`AGENTS.md`, "Four questions").
 
 Everything has one place, and each opens as a window of the desktop that the page has:
 
 | Address | What it is | Up from it |
 |---|---|---|
-| `#` | the findings, then the claims and tests as today, then the runs that are going | |
+| `#` | the findings, then the claims and tests, then the runs that are going | |
 | `#finding.NAME` | one finding | `#` |
 | `#run.NAME` | one result | `#` |
-| `#claim.NAME` | one claim, as today | `#` |
-| `#claim.NAME/evidence.ID` | one prediction or other evidence, as today | its claim |
+| `#claim.NAME` | one claim | `#` |
+| `#claim.NAME/evidence.ID` | one prediction or other evidence | its claim |
 
 **On a phone** (412 wide) one window fills the screen:
 
@@ -338,10 +339,12 @@ Everything has one place, and each opens as a window of the desktop that the pag
 **At 1280** the list stands at the left, and the finding beside it with twice the share. A press on a bar opens the run in a
 third window, or over the finding where the screen has no room. Prosopon's desktop decides this, as it does for a claim.
 
+The first page is called "What we found" where the store holds a finding, and "What we believe" where it holds none.
+
 **The way back from a picture** takes three presses:
 
-1. A press on a bar, a point or a number opens the run it was measured on. The run's page says its command, how it ended, its
-   measurements, and what it tested.
+1. A press on a bar or a number opens the run it was measured on. The run's page says its command, how it ended, its
+   measurements, and what it tested. Under a film, a row opens the run that made it.
 2. A press on a prediction there opens what it said before the run, and what came out.
 3. A press on the claim there opens the claim, with its belief.
 
@@ -349,26 +352,31 @@ third window, or over the finding where the screen has no room. Prosopon's deskt
 
 | Of | State | What it says |
 |---|---|---|
-| a finding | as written | the belief in its claims, and its date |
-| | older than its evidence | "Newer evidence than its words", with the date of that evidence |
-| a picture | drawn | the view or the film |
-| | not here | what it would show, its size, its run and its SHA-256 |
-| a run | going | "It is going", and who launched it |
-| | ended well | "It ended well" |
-| | failed | "It failed", and why |
-| | lost | "It was lost, and nobody saw it end", and what was seen last |
+| the first page | with findings | "What we found": each finding with the belief in its claims and its date, then the claims and tests, then the runs that are going |
+| | with none | "What we believe": the claims and tests, then the runs that are going |
+| a finding | as written | what we found, the question, the picture, the claims with their beliefs, the parts, who wrote it and when |
+| | older than its evidence | also "Newer evidence than its words", with the date of that evidence |
+| a picture | drawn | the numbers, the bars or the film |
+| | not here | of a film: what it shows, its size, its run and its SHA-256 |
+| | not read | that it names a number or a film that this reading does not hold |
+| a run | going | "It is going", its command and who launched it |
+| | ended well | "It ended well", and who wrote so |
+| | failed | "It failed", why, and who wrote so |
+| | lost | "It was lost, and nobody saw it end", what was seen last, and who wrote so |
+| a claim's open test | tested by no run | what it said, and how far it should move the belief |
+| | tested by runs | also how many test it and how they stand, each going run by its name |
 
 A finding has the beliefs of its claims, each in the IPCC's words as on every other page. It has no number of its own, because
 a number for several claims needs a parent claim.
 
-*What is reused.* Prosopon's `components` has a bar in a row (`item` with `measured`), a film (`film`), titles, sentences and
-lists. `tiles` and `tileshost` have the windows and the addresses. `viewtree` draws them. The words of a part are plain
+*What is reused.* Prosopon's `components` has a bar in a row (`item` with `measured`), a film (`film`), a link in a sentence,
+titles, sentences and lists. `tiles` and `tileshost` have the windows and the addresses. `viewtree` draws them. The words of a part are plain
 paragraphs. `typeset` can draw Typst in the page, at the cost of several megabytes, and we take it when a finding needs
-mathematics. The catalogue has no curve over anything but time. We ask Prosopon for one, and show no curve until it is
-there.
+mathematics. The catalogue has no curve over anything but time, and no picture from a file. We ask Prosopon for them
+(`docs/what-was-missing.md`).
 
-*The example* of the second step is the heat pump with a dozen runs, two going and one lost, three measurements each, and one
-finding. It is done when a person who presses its picture reaches the claim in three presses.
+*The example* is the heat pump with a dozen runs, two going and one lost, three measurements each, and one finding. A journey
+in a browser presses the finding's bar and reaches the claim in three presses.
 
 ## What we chose
 

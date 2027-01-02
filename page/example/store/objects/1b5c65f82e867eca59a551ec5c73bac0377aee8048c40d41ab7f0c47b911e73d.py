@@ -1,0 +1,1 @@
+Change(genesis='e2f53ba6d78d47d4340d0913a741cb1672f67fa52d8f7357d18479ec64bd517c', deps=(), event=Claimed(name='attic', at=datetime(2026, 10, 20, 9, 5, 0), actor='lead', says='the attic is insulated as planned', prior=600, why="the builder's receipt says so", cells=('real',), rivals=('the receipt is for another house',), delivers=0))

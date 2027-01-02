@@ -802,10 +802,10 @@ $ bars=$(dialectic bars controller_saves --store heat-pump --actor lead --at 202
     --name "energy against the stock thermostat" --bar thermostat=stock-mild --bar learned=mild-1 \
     --bar "learned, shorter horizon=mild-2")
 $ number=$(dialectic number controller_saves --store heat-pump --actor lead --at 2026-11-12T09:01:00 \
-    --of mild-1 --name "energy against the stock thermostat" --before "The controller used " \
-    --after " of the thermostat's energy over the same seven days.")
+    --of mild-1 --name "time outside the comfort band" --before "The learned controller left the home outside the comfort band for " \
+    --after " on those days.")
 $ compared=$(dialectic part controller_saves --store heat-pump --actor lead --at 2026-11-12T09:02:00 \
-    --heading "How we compared" --words "Both controllers ran the same seven mild test days, and held the home in the same comfort band." \
+    --heading "How we compared" --words "Both controllers ran the same seven mild test days, with the same comfort band." \
     --picture $number)
 $ house=$(dialectic part controller_saves --store heat-pump --actor lead --at 2026-11-12T09:03:00 \
     --heading "In the real house" --words "In one week in the real house the room stayed in the band through the night." \
@@ -835,11 +835,11 @@ Written by lead on 12 November
 it rests on:
   saves_energy: The learned controller uses less energy than the stock thermostat at equal comfort (Likely, 0.90)
 How we compared:
-  Both controllers ran the same seven mild test days, and held the home in the same comfort band.
-  The controller used 0.86 of the thermostat's energy over the same seven days. [mild-1]
+  Both controllers ran the same seven mild test days, with the same comfort band.
+  The learned controller left the home outside the comfort band for 21.5 min/day on those days. [mild-1]
 In the real house:
   In one week in the real house the room stayed in the band through the night.
-  The temperature of the living room over one night, inside the comfort band. It is 5.9 kB, run real-week made it, and its SHA-256 is e17876047ea9fbb584b744a990174e4fcd257174f76791522767cb1fabb88faa.
+  The temperature of the living room over one night, inside the comfort band. It is 5.9 kB, run real-week made it, and its SHA-256 is e1787604 7ea9fbb5 84b744a9 90174e4f cd257174 f7679152 2767cb1f abb88faa.
 it builds on:
   the study of a cold climate that the claim cites
 

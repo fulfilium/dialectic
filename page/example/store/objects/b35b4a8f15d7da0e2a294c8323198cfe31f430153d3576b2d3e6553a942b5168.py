@@ -1,1 +1,0 @@
-Change(genesis='23e38019549639ecf8352db9a38fc1435661492bb5258f3204974b94e74b9400', deps=('2d2f557cbfaf4d31949f7782b0984200b1963fc1214ecbfc3d18563e2c0a6806',), event=Measured(name='field-week', at=datetime(2026, 11, 6, 8, 0, 0), actor='engineer', quantity='energy against the stock thermostat', value=0.9, unit='1', on='the first four days', replaces=()))

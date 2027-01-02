@@ -14,6 +14,9 @@ An entry goes when its library has the shape and dialectic has taken it.
   draws a share over time. Until there is a part, a finding shows no curve (`docs/findings-and-results.md`).
 - **A picture in a file.** A finding may want to show a picture that a run drew. `components` has a film and no image. Until
   there is a part, no picture file is in the schema: the store holds films alone (`docs/findings-and-results.md`).
+- **A long word where a film did not load.** The words that stand in place of a film hold its SHA-256. `components.css` gives
+  `.film-refused` no `overflow-wrap`, so one word of 64 digits widens the text past a phone's screen and both sides are cut
+  off. We write the digits in groups of eight.
 - **A desktop whose pages have files.** A film loads only from a path that the page's door owns. `desktop.mount` types a page
   as its program, its ports, its device and what it hears, and no door, though it passes all of them to `plain.mount`. We
   give the door in a constant, which TypeScript lets through. A typed `door` on `desktop.Page` would keep that promise.

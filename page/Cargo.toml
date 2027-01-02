@@ -1,6 +1,6 @@
 [package]
 name = "dialectic-page"
-description = "A dialectic store in a browser: what we believe, why, and what to test next"
+description = "A dialectic store in a browser: what we found, what we believe, why, and what to test next"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"

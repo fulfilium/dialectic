@@ -84,8 +84,8 @@ The design note gives the reasons for these. Change one only together with the n
 `page/` is a Prosopon application that shows a store in a browser. These rules keep it small enough that one reader can
 hold it whole. A change that needs one of them bent is a change of the rule, and the maintainer makes it.
 
-1. **Three questions.** The page answers what we believe, why, and what to test next. A view that answers none of them is
-   not added.
+1. **Four questions.** The page answers what we found, what we believe, why, and what to test next. A view that answers
+   none of them is not added.
 2. **The page computes nothing.** Every number, word and order comes from `core/`. What the page needs and the library
    lacks goes into the library with its law, where the command line can print it too.
 3. **The address is the whole state.** The store, the instant, the writers not trusted and the claim are in it, so a link

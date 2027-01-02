@@ -1,0 +1,1 @@
+Change(genesis='e2f53ba6d78d47d4340d0913a741cb1672f67fa52d8f7357d18479ec64bd517c', deps=('934880de934d1eb2a000cb883a384bbec13f0a65e7ab981eb9da927fd044e993',), event=Measured(name='field-week', at=datetime(2026, 11, 6, 8, 0, 0), actor='engineer', quantity='energy used', value=31.0, unit='kWh', on='the first four days', replaces=()))

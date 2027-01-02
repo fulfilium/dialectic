@@ -1,1 +1,0 @@
-Change(genesis='23e38019549639ecf8352db9a38fc1435661492bb5258f3204974b94e74b9400', deps=('b35b4a8f15d7da0e2a294c8323198cfe31f430153d3576b2d3e6553a942b5168',), event=Measured(name='field-week', at=datetime(2026, 11, 6, 8, 0, 0), actor='engineer', quantity='time outside the comfort band', value=23.0, unit='min/day', on='the first four days', replaces=()))

@@ -6,8 +6,10 @@ use std::time::Duration;
 use dialectic::Weighed;
 use dialectic::belief::rivals;
 use dialectic::context::{Context, Exhibit};
+use dialectic::finding::{Drawing, Drawn, draw};
 use dialectic::picture::{self, Picture};
-use dialectic::record::Kind;
+use dialectic::record::{Finding, Kind, Run, State};
+use dialectic::weighed::Dated;
 use dialectic::words;
 use prodrome_fpl::fpl::Instant;
 use prodrome_json::FromJson;
@@ -72,6 +74,62 @@ pub enum Part {
         /// In words.
         words: String,
     },
+    /// The first seven rows under no heading, and the others folded.
+    Rows {
+        /// The rows.
+        rows: Vec<Row>,
+    },
+    /// A section of a finding: its heading, and what stands under it.
+    Chapter {
+        /// The heading.
+        heading: String,
+        /// Its paragraph and its pictures.
+        parts: Vec<Part>,
+    },
+    /// Bars on one scale, each a press away from its run.
+    Bars {
+        /// What they measure.
+        caption: String,
+        /// The bars.
+        bars: Vec<Bar>,
+    },
+    /// A number in a sentence, the number a press away from its run.
+    Quoted {
+        /// The words before the number.
+        before: String,
+        /// The number with its unit.
+        number: String,
+        /// The link to its run.
+        href: String,
+        /// The words after it.
+        after: String,
+    },
+    /// A film, which says what it would show where it is not there.
+    Film {
+        /// Where it is looked for, beside the page.
+        source: String,
+        /// What it shows and which file it is.
+        label: String,
+        /// How wide it is to how high.
+        wide: u16,
+        /// How high.
+        high: u16,
+    },
+}
+
+/// One bar.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, FromJson)]
+pub struct Bar {
+    /// What it is called.
+    pub label: String,
+    /// Its number with its unit.
+    pub value: String,
+    /// Its length, from 0 to 1.
+    pub share: f64,
+    /// What it was measured on, where the bars differ in it.
+    pub facts: String,
+    /// Where a press leads.
+    pub to: To,
 }
 
 /// One row.
@@ -170,6 +228,8 @@ impl Claims {
             Sight::Claims => at.claims(),
             Sight::Claim(name) => at.claim(name),
             Sight::Evidence { claim, id } => at.evidence(claim, id),
+            Sight::Finding(name) => at.finding(name),
+            Sight::Run(name) => at.run(name),
         };
         parts.push(Part::Note { words: at.note(left_out) });
         Sheet { title: self.name(page), parts }
@@ -184,9 +244,17 @@ struct At<'a> {
 }
 
 impl At<'_> {
-    /// The goal's claims, what moved a belief last, the tests to run next, and every claim, the most useful first.
+    /// The findings, the goal's claims, what moved a belief last, the tests to run next, every claim, the most useful
+    /// first, and the runs that are going.
     fn claims(&self) -> Vec<Part> {
         let read = self.read;
+        let findings: Vec<Row> = read.findings.iter().map(|dated| self.finding_row(dated)).collect();
+        let findings = (!findings.is_empty()).then_some(Part::Rows { rows: findings });
+        let going = read.going.iter().map(|name| {
+            let since = words::since(&read.tree.runs[name], read.tree.at);
+            Row::Item { title: name.clone(), facts: since, to: self.to(Sight::Run(name.clone())) }
+        });
+        let going = list("Runs that are going", going.collect());
         let goal = read.by_usefulness.iter().filter(|name| read.tree.delivers.contains_key(*name));
         let goal = goal.map(|name| self.row(name)).collect();
         let last = read.latest.iter().map(|of| self.claim_row(&of.claim, words::moves(of, read.tree.at))).collect();
@@ -194,10 +262,128 @@ impl At<'_> {
         let every: Vec<Row> = read.by_usefulness.iter().map(|name| self.row(name)).collect();
         let every =
             (!every.is_empty()).then(|| Part::Every { heading: format!("Every claim ({})", every.len()), rows: every });
-        [list("The goal", goal), list("What moved a belief last", last), list("What to test next", tests), every]
-            .into_iter()
-            .flatten()
-            .collect()
+        let claims = [list("The goal", goal), list("What moved a belief last", last), list("What to test next", tests)];
+        std::iter::once(findings).chain(claims).chain([every, going]).flatten().collect()
+    }
+
+    fn finding_row(&self, dated: &Dated) -> Row {
+        let finding = &self.read.tree.findings[&dated.name];
+        let beliefs = finding.claims.iter().map(|claim| self.read.claims[claim].belief);
+        Row::Item {
+            title: words::sentence(finding.title.as_str()),
+            facts: words::listed(beliefs, &finding.written, dated.newer, self.read.tree.at),
+            to: self.to(Sight::Finding(dated.name.clone())),
+        }
+    }
+
+    /// One finding: what we found and the question, the picture, the claims it rests on, its sections and what it builds
+    /// on. Its title is the page's.
+    fn finding(&self, name: &str) -> Vec<Part> {
+        let read = self.read;
+        let seen = read.tree.at;
+        let Some(dated) = read.findings.iter().find(|dated| dated.name == name) else {
+            return vec![Part::Sentence { words: format!("This store holds no finding {name} at this instant.") }];
+        };
+        let finding: &Finding = &read.tree.findings[name];
+        let mut parts = vec![
+            Part::Sentence { words: finding.says.as_str().to_owned() },
+            Part::Sentence { words: finding.asks.as_str().to_owned() },
+        ];
+        parts.extend(dated.newer.map(|at| Part::Sentence { words: words::newer(at, seen) }));
+        parts.extend(self.picture(&finding.picture));
+        let claims = finding.claims.iter().map(|claim| self.row(claim)).collect();
+        parts.extend(list("It rests on", claims));
+        parts.extend(finding.parts.iter().map(|part| {
+            let words = Part::Sentence { words: part.words.as_str().to_owned() };
+            let pictures = part.pictures.iter().flat_map(|picture| self.picture(picture));
+            Part::Chapter {
+                heading: part.heading.as_str().to_owned(),
+                parts: std::iter::once(words).chain(pictures).collect(),
+            }
+        }));
+        let builds_on = finding.builds_on.iter().map(|on| Row::Said { words: words::sentence(on.as_str()) });
+        parts.extend(list("It builds on", builds_on.collect()));
+        parts.push(Part::Note { words: words::written(&finding.written, seen) });
+        parts
+    }
+
+    /// A picture of a finding, as `finding::draw` drew it. Under a film stands the way to the run that made it.
+    fn picture(&self, picture: &dialectic::record::Picture) -> Vec<Part> {
+        let read = self.read;
+        match draw(picture, &read.tree.runs) {
+            Drawing::Number { before, number, after } => vec![Part::Quoted {
+                before: before.to_owned(),
+                number: words::amount(&number.measurement.of),
+                href: self.page.to(Sight::Run(number.run.to_owned())).href(),
+                after: after.to_owned(),
+            }],
+            Drawing::Bars(bars) => {
+                fn on<'a>(number: Drawn<'a>) -> &'a str {
+                    number.measurement.of.on.as_str()
+                }
+                let differ = bars.iter().any(|bar| on(bar.number) != on(bars.first.number));
+                let caption = words::caption(bars.iter().map(|bar| &bar.number.measurement.of));
+                let bars = bars.iter().map(|bar| Bar {
+                    label: bar.label.as_str().to_owned(),
+                    value: words::amount(&bar.number.measurement.of),
+                    share: bar.share,
+                    facts: if differ { words::sentence(on(bar.number)) } else { String::new() },
+                    to: self.to(Sight::Run(bar.number.run.to_owned())),
+                });
+                vec![Part::Bars { caption, bars: bars.collect() }]
+            }
+            Drawing::Apart(numbers) => {
+                let rows = numbers.iter().map(|(label, number)| Row::Item {
+                    title: format!("{}: {}", label.as_str(), words::amount(&number.measurement.of)),
+                    facts: words::sentence(number.measurement.of.quantity.as_str()),
+                    to: self.to(Sight::Run(number.run.to_owned())),
+                });
+                vec![Part::Note { words: words::APART.to_owned() }, Part::Rows { rows: rows.collect() }]
+            }
+            Drawing::Film { run, film } => {
+                let made = Row::Item {
+                    title: "The run that made it".to_owned(),
+                    facts: words::state(&read.tree.runs[run], read.tree.at),
+                    to: self.to(Sight::Run(run.to_owned())),
+                };
+                vec![
+                    Part::Film {
+                        source: format!("things/{}", film.sha256.to_hex()),
+                        label: words::film(film, run),
+                        wide: film.wide.get(),
+                        high: film.high.get(),
+                    },
+                    Part::Rows { rows: vec![made] },
+                ]
+            }
+            Drawing::Unread => vec![Part::Note { words: words::UNREAD.to_owned() }],
+        }
+    }
+
+    /// One run: whether it is going or how it ended, its command, what was measured on it and what it tested.
+    fn run(&self, name: &str) -> Vec<Part> {
+        let read = self.read;
+        let seen = read.tree.at;
+        let Some(run): Option<&Run> = read.tree.runs.get(name) else {
+            return vec![Part::Sentence { words: format!("This store holds no run {name} at this instant.") }];
+        };
+        let mut parts = vec![Part::Sentence { words: words::state(run, seen) }];
+        parts.extend(match &run.state {
+            State::Going => None,
+            State::Ended { written, .. } => Some(Part::Note { words: words::written(written, seen) }),
+        });
+        let command = (run.command.clone(), words::launch(run, seen));
+        parts.extend(list("What it ran", said(std::iter::once(command))));
+        let measured = run.measurements.iter().map(|m| words::measurement(m, seen));
+        parts.extend(list("Measured", said(measured)));
+        let tested = run.tests.iter().filter_map(|id| Exhibit::of(read, id)).map(|exhibit| {
+            let sight = Sight::Evidence { claim: exhibit.claim.to_owned(), id: exhibit.evidence.id.clone() };
+            let (title, _) = words::exhibit(&exhibit, seen);
+            let claim = words::title(exhibit.claim, &read.tree.claims[exhibit.claim]);
+            Row::Item { title, facts: claim, to: self.to(sight) }
+        });
+        parts.extend(list("What it tested", tested.collect()));
+        parts
     }
 
     /// One claim: how sure we are, how the belief came there, what the claim is for, its evidence and its open tests. Its
@@ -272,7 +458,10 @@ impl At<'_> {
         let did = Part::Sentence { words: words::did(&exhibit, read.tree.at) };
         let after = [
             list("What it bears on", vec![self.row(exhibit.claim)]),
-            list("What was written", said(words::told(&exhibit, read.tree.at).into_iter().map(|t| (t.said, t.under)))),
+            list(
+                "What was written",
+                words::told(&exhibit, read.tree.at).into_iter().map(|told| self.told(told)).collect(),
+            ),
         ];
         std::iter::once(did).chain(after.into_iter().flatten()).collect()
     }
@@ -285,6 +474,12 @@ impl At<'_> {
         };
         let missing = if left_out == 0 { String::new() } else { format!(". {left_out} objects could not be read") };
         format!("{}{without}{missing}", words::as_of(self.read.tree.at))
+    }
+
+    /// A line of a test's history. The launch of a run leads to the run.
+    fn told(&self, told: words::Told<'_>) -> Row {
+        let to = told.run.map_or(To::Nowhere, |run| self.to(Sight::Run(run.to_owned())));
+        Row::Item { title: told.said, facts: told.under, to }
     }
 
     fn to(&self, sight: Sight) -> To {

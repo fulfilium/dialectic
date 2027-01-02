@@ -6,6 +6,10 @@
   film that a run made, `part` a section, and `finding` the page. `dialectic context FINDING` prints it, and `dialectic json`
   has a list `findings` and the films of each run. The events are `Quoted`, `Charted`, `Filmed`, `Explained` and `Found`, and
   every store written before reads as it did.
+  - The page answers a fourth question, what we found. Its first page lists the findings, then the claims and tests, then
+    the runs that are going. `#finding.NAME` is a finding and `#run.NAME` a run, and a press on a finding's bar reaches its
+    claim in three presses. A test's page links to the runs that test it. A film is the file `things/SHA256` beside the store.
+    A program that takes the application gives its desktop the door of `app/web/films.ts`, or no film loads.
   - `record::Tree` has `findings`, `record::Run` has `films`, `context::Node` has a case `Finding`, `Weighed` has
     `findings`, and `finding::draw` turns a picture into a `Drawing`.
   - Under an open test, the page and `dialectic context` say in one sentence how many runs test it and how they stand, and

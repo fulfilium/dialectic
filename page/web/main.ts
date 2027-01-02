@@ -1,6 +1,7 @@
 // The page: the claims alone on a desktop of windows (`prosopon/desktop.ts`), over the desk of `page/src`.
 
 import desktop from "../prosopon/desktop"
+import { filmed } from "./films"
 import { stores } from "./stores"
 import init, { DialecticBar, DialecticDesk, DialecticPage, DialecticStore, running_kept } from "./page.js"
 
@@ -15,5 +16,5 @@ await desktop.mount<null, DialecticDesk>({
   running_kept,
   fragments: desktop.fragments.path,
   wants: stores(DialecticStore),
-  page: () => ({ Page: DialecticPage }),
+  page: () => filmed(DialecticPage),
 })

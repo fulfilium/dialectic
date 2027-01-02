@@ -1,1 +1,0 @@
-Change(genesis='23e38019549639ecf8352db9a38fc1435661492bb5258f3204974b94e74b9400', deps=('13cbad201061e0af98ba1da4f78117243e1677276e4d314f07f3a84ee7140afe',), event=Uninformative(name='warm-week', at=datetime(2026, 10, 27, 9, 0, 0), actor='lead', reason='the home stayed above 20 degrees with the heat pump off, so a constant command meets the line too'))

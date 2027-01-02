@@ -2,6 +2,7 @@
 // store from `dialectic-app` (`app/web`), which the build puts beside this file.
 
 import desktop from "../prosopon/desktop"
+import { filmed } from "./films"
 import { stores } from "./stores"
 import init, { BarPage, ClaimsPage, ClaimsStore, NotesDesk, NotesPage, running_kept } from "./notes.js"
 import type { Leaf } from "./notes.js"
@@ -14,5 +15,5 @@ await desktop.mount<Leaf, NotesDesk>({
   running_kept,
   fragments: desktop.fragments.path,
   wants: stores(ClaimsStore),
-  page: leaf => ({ Page: leaf.type === "Notes" ? NotesPage : ClaimsPage }),
+  page: leaf => (leaf.type === "Notes" ? { Page: NotesPage } : filmed(ClaimsPage)),
 })

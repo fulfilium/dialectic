@@ -1,0 +1,1 @@
+Change(genesis='e2f53ba6d78d47d4340d0913a741cb1672f67fa52d8f7357d18479ec64bd517c', deps=('5c2b8ee82b30f2c3c566b486a7bfb9920ffdbd6cbf5bcca05fa6ae280cc7b2ca',), event=Measured(name='real-week', at=datetime(2026, 10, 9, 8, 0, 0), actor='engineer', quantity='time outside the comfort band', value=24.0, unit='min/day', on='the real house', replaces=()))
