@@ -291,8 +291,8 @@ impl At<'_> {
             let title = several.then(|| words::title(&s.claim, &read.tree.claims[&s.claim]));
             Part::Sentence { words: words::shifted(title.as_deref(), s.then, s.now) }
         }));
-        parts.push(Part::Sentence { words: finding.asks.as_str().to_owned() });
         parts.extend(dated.newer.map(|at| Part::Sentence { words: words::newer(at, seen) }));
+        parts.push(Part::Sentence { words: finding.asks.as_str().to_owned() });
         parts.extend(self.picture(&finding.picture));
         let claims = finding.claims.iter().map(|claim| self.row(claim)).collect();
         parts.extend(list("It rests on", claims));
