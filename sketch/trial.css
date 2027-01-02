@@ -1,0 +1,32 @@
+/* The pictures of `src/draw.rs`, and the made-up drawings, in the tokens of the look. */
+
+.picture { color: var(--ink); font: var(--t-note); }
+.picture svg { display: block; width: 100%; height: auto; border-radius: var(--r-control); }
+
+/* A scale from nothing to everything: where a thing stands, and what an experiment could make of it. */
+.reach, .either { position: relative; height: 10px; border-radius: var(--r-round); background: var(--fill); }
+.reach i, .either i { position: absolute; inset-block: 0; }
+.span { background: var(--main); opacity: 0.55; border-radius: var(--r-round); }
+.now { width: 4px; margin-inline-start: -2px; inset-block: -5px !important; border-radius: var(--r-round); background: var(--ink); }
+.unknown { right: 0; border-radius: 0 var(--r-round) var(--r-round) 0; background: repeating-linear-gradient(-45deg, transparent 0 4px, var(--edge) 4px 5px); }
+.said, .either { margin-block: 1.8em; }
+.said b, .said small, .either b { position: absolute; white-space: nowrap; font: var(--t-note); }
+.said .at { bottom: 1.1em; translate: -50% 0; font-weight: 700; }
+.said small { top: 1.1em; color: var(--note); }
+.said .rest { right: 0; }
+.either b { top: 1.1em; translate: -50% 0; }
+
+svg .air { fill: var(--raised); }
+svg .soil { fill: color-mix(in oklab, var(--kind-2) 28%, var(--fill)); }
+svg .grain { fill: color-mix(in oklab, var(--ink) 22%, transparent); }
+svg .damp { fill: color-mix(in oklab, var(--kind-1) 32%, transparent); }
+svg .clay { fill: var(--main); }
+svg .water { fill: var(--kind-1); }
+svg .lid { fill: var(--main-held); }
+svg .leaf { fill: var(--kind-4); }
+svg .root, svg .stem, svg .steam, svg .straw { fill: none; stroke-linecap: round; stroke-width: 3; }
+svg .root { stroke: var(--ink); }
+svg .stem { stroke: var(--kind-4); stroke-width: 5; }
+svg .steam { stroke: var(--kind-1); stroke-dasharray: 2 8; }
+svg .straw { stroke: var(--kind-2); stroke-width: 4; }
+svg .arrow { fill: none; stroke: var(--ink); stroke-width: 3; }

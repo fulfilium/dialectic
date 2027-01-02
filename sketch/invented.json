@@ -1,0 +1,308 @@
+{
+ "built": 1798851600000,
+ "looked": 1797883200000,
+ "micropapers": [
+  {
+   "name": "clay-pots-keep-a-bed-wet",
+   "short": "Clay pots",
+   "title": "A buried clay pot keeps a bed wet for nine days",
+   "at": 1798754400000,
+   "asks": "Can a bed water itself with no pump and no clock?",
+   "goals": [],
+   "page": null,
+   "findings": [
+    {
+     "title": "The soil beside a pot stays damp for nine days",
+     "words": "We buried one unglazed pot in each of twelve beds and filled it once. The soil beside it stayed damp for nine days, and in a dry week the pot emptied faster. Nobody set anything: the dry soil does the asking.",
+     "picture": {
+      "type": "Drawing",
+      "svg": "<svg viewBox=\"0 0 640 320\" role=\"img\"><rect y=\"0\" width=\"640\" height=\"118\" class=\"air\"/><rect y=\"118\" width=\"640\" height=\"202\" class=\"soil\"/><ellipse cx=\"155\" cy=\"149\" rx=\"3.2\" ry=\"1.7\" class=\"grain\"/><ellipse cx=\"50\" cy=\"203\" rx=\"4.8\" ry=\"2.7\" class=\"grain\"/><ellipse cx=\"485\" cy=\"170\" rx=\"3.6\" ry=\"1.9\" class=\"grain\"/><ellipse cx=\"116\" cy=\"149\" rx=\"2.6\" ry=\"2.9\" class=\"grain\"/><ellipse cx=\"525\" cy=\"277\" rx=\"4.4\" ry=\"1.8\" class=\"grain\"/><ellipse cx=\"201\" cy=\"244\" rx=\"4.2\" ry=\"2.8\" class=\"grain\"/><ellipse cx=\"557\" cy=\"146\" rx=\"3.8\" ry=\"2.5\" class=\"grain\"/><ellipse cx=\"324\" cy=\"162\" rx=\"3.4\" ry=\"1.6\" class=\"grain\"/><ellipse cx=\"591\" cy=\"288\" rx=\"3.6\" ry=\"2.0\" class=\"grain\"/><ellipse cx=\"575\" cy=\"234\" rx=\"4.6\" ry=\"2.8\" class=\"grain\"/><ellipse cx=\"325\" cy=\"205\" rx=\"3.8\" ry=\"2.1\" class=\"grain\"/><ellipse cx=\"109\" cy=\"186\" rx=\"4.4\" ry=\"1.6\" class=\"grain\"/><ellipse cx=\"37\" cy=\"244\" rx=\"2.8\" ry=\"2.3\" class=\"grain\"/><ellipse cx=\"302\" cy=\"192\" rx=\"5.0\" ry=\"1.8\" class=\"grain\"/><ellipse cx=\"266\" cy=\"167\" rx=\"3.9\" ry=\"1.9\" class=\"grain\"/><ellipse cx=\"230\" cy=\"266\" rx=\"3.0\" ry=\"2.3\" class=\"grain\"/><ellipse cx=\"572\" cy=\"148\" rx=\"2.2\" ry=\"1.8\" class=\"grain\"/><ellipse cx=\"485\" cy=\"242\" rx=\"2.7\" ry=\"2.0\" class=\"grain\"/><ellipse cx=\"119\" cy=\"214\" rx=\"2.1\" ry=\"2.5\" class=\"grain\"/><ellipse cx=\"567\" cy=\"304\" rx=\"4.2\" ry=\"2.9\" class=\"grain\"/><ellipse cx=\"19\" cy=\"183\" rx=\"4.9\" ry=\"2.7\" class=\"grain\"/><ellipse cx=\"264\" cy=\"302\" rx=\"3.9\" ry=\"2.7\" class=\"grain\"/><ellipse cx=\"191\" cy=\"165\" rx=\"3.3\" ry=\"1.7\" class=\"grain\"/><ellipse cx=\"246\" cy=\"305\" rx=\"3.0\" ry=\"1.5\" class=\"grain\"/><ellipse cx=\"36\" cy=\"161\" rx=\"4.4\" ry=\"2.0\" class=\"grain\"/><ellipse cx=\"189\" cy=\"148\" rx=\"4.9\" ry=\"2.1\" class=\"grain\"/><ellipse cx=\"138\" cy=\"141\" rx=\"2.2\" ry=\"1.8\" class=\"grain\"/><ellipse cx=\"430\" cy=\"157\" rx=\"2.1\" ry=\"2.2\" class=\"grain\"/><ellipse cx=\"163\" cy=\"312\" rx=\"2.4\" ry=\"2.3\" class=\"grain\"/><ellipse cx=\"491\" cy=\"204\" rx=\"5.0\" ry=\"2.2\" class=\"grain\"/><ellipse cx=\"159\" cy=\"205\" rx=\"2.1\" ry=\"2.1\" class=\"grain\"/><ellipse cx=\"163\" cy=\"292\" rx=\"4.5\" ry=\"2.2\" class=\"grain\"/><ellipse cx=\"28\" cy=\"176\" rx=\"2.7\" ry=\"1.8\" class=\"grain\"/><ellipse cx=\"152\" cy=\"288\" rx=\"2.4\" ry=\"1.6\" class=\"grain\"/><ellipse cx=\"587\" cy=\"233\" rx=\"5.0\" ry=\"2.1\" class=\"grain\"/><ellipse cx=\"570\" cy=\"249\" rx=\"4.4\" ry=\"2.6\" class=\"grain\"/><ellipse cx=\"316\" cy=\"147\" rx=\"2.6\" ry=\"2.8\" class=\"grain\"/><ellipse cx=\"569\" cy=\"298\" rx=\"3.0\" ry=\"2.5\" class=\"grain\"/><ellipse cx=\"507\" cy=\"247\" rx=\"4.4\" ry=\"2.3\" class=\"grain\"/><ellipse cx=\"417\" cy=\"255\" rx=\"2.8\" ry=\"2.9\" class=\"grain\"/><ellipse cx=\"605\" cy=\"144\" rx=\"4.9\" ry=\"2.9\" class=\"grain\"/><ellipse cx=\"425\" cy=\"138\" rx=\"4.7\" ry=\"1.7\" class=\"grain\"/><ellipse cx=\"612\" cy=\"251\" rx=\"2.2\" ry=\"1.8\" class=\"grain\"/><ellipse cx=\"404\" cy=\"234\" rx=\"4.2\" ry=\"2.9\" class=\"grain\"/><ellipse cx=\"144\" cy=\"131\" rx=\"4.8\" ry=\"1.5\" class=\"grain\"/><ellipse cx=\"555\" cy=\"151\" rx=\"4.4\" ry=\"2.7\" class=\"grain\"/><ellipse cx=\"556\" cy=\"230\" rx=\"4.6\" ry=\"1.8\" class=\"grain\"/><ellipse cx=\"427\" cy=\"190\" rx=\"4.7\" ry=\"2.7\" class=\"grain\"/><ellipse cx=\"302\" cy=\"226\" rx=\"2.1\" ry=\"1.6\" class=\"grain\"/><ellipse cx=\"379\" cy=\"219\" rx=\"4.6\" ry=\"2.4\" class=\"grain\"/><ellipse cx=\"95\" cy=\"196\" rx=\"4.3\" ry=\"2.3\" class=\"grain\"/><ellipse cx=\"15\" cy=\"282\" rx=\"4.5\" ry=\"1.6\" class=\"grain\"/><ellipse cx=\"347\" cy=\"199\" rx=\"4.4\" ry=\"2.0\" class=\"grain\"/><ellipse cx=\"154\" cy=\"219\" rx=\"4.9\" ry=\"1.6\" class=\"grain\"/><ellipse cx=\"79\" cy=\"243\" rx=\"4.7\" ry=\"2.3\" class=\"grain\"/><ellipse cx=\"279\" cy=\"286\" rx=\"4.3\" ry=\"1.6\" class=\"grain\"/><ellipse cx=\"558\" cy=\"166\" rx=\"2.9\" ry=\"2.8\" class=\"grain\"/><ellipse cx=\"272\" cy=\"275\" rx=\"2.5\" ry=\"2.8\" class=\"grain\"/><ellipse cx=\"118\" cy=\"157\" rx=\"3.5\" ry=\"2.0\" class=\"grain\"/><ellipse cx=\"346\" cy=\"295\" rx=\"4.1\" ry=\"1.5\" class=\"grain\"/><ellipse cx=\"203\" cy=\"229\" rx=\"3.5\" ry=\"2.6\" class=\"grain\"/><ellipse cx=\"310\" cy=\"144\" rx=\"2.7\" ry=\"2.8\" class=\"grain\"/><ellipse cx=\"231\" cy=\"270\" rx=\"5.0\" ry=\"2.4\" class=\"grain\"/><ellipse cx=\"430\" cy=\"241\" rx=\"2.9\" ry=\"2.9\" class=\"grain\"/><ellipse cx=\"299\" cy=\"296\" rx=\"2.9\" ry=\"2.8\" class=\"grain\"/><ellipse cx=\"499\" cy=\"242\" rx=\"3.3\" ry=\"1.7\" class=\"grain\"/><ellipse cx=\"489\" cy=\"196\" rx=\"4.0\" ry=\"1.7\" class=\"grain\"/><ellipse cx=\"60\" cy=\"156\" rx=\"4.4\" ry=\"1.8\" class=\"grain\"/><ellipse cx=\"571\" cy=\"198\" rx=\"3.7\" ry=\"2.0\" class=\"grain\"/><ellipse cx=\"395\" cy=\"147\" rx=\"3.2\" ry=\"2.9\" class=\"grain\"/><ellipse cx=\"320\" cy=\"205\" rx=\"150\" ry=\"98\" class=\"damp\"/><ellipse cx=\"320\" cy=\"205\" rx=\"108\" ry=\"80\" class=\"damp\"/><path d=\"M296 104 h48 v22 q44 22 44 74 q0 62 -68 62 q-68 0 -68 -62 q0 -52 44 -74z\" class=\"clay\"/><path d=\"M266 176 q-4 12 -4 24 q0 52 58 52 q58 0 58 -52 q0 -12 -4 -24z\" class=\"water\"/><rect x=\"290\" y=\"94\" width=\"60\" height=\"12\" rx=\"4\" class=\"lid\"/><path d=\"M190 118 Q210 162 248 196\" class=\"root\" stroke-width=\"2.4\"/><path d=\"M216 162 q-2 8 -15 12\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M239 187 q4 8 10 22\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M239 187 q-4 8 3 18\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M190 118 Q217 184 240 232\" class=\"root\" stroke-width=\"2.4\"/><path d=\"M229 209 q6 8 -12 20\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M227 204 q3 8 4 22\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M217 181 q5 8 -3 19\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M150 118 Q197 172 222 214\" class=\"root\" stroke-width=\"2.4\"/><path d=\"M193 171 q-3 8 -6 20\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M217 205 q5 8 -3 17\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M211 197 q-3 8 -3 12\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M450 118 Q414 158 396 190\" class=\"root\" stroke-width=\"2.4\"/><path d=\"M407 172 q1 8 -4 23\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M409 169 q-4 8 -14 24\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M400 183 q5 8 3 16\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M450 118 Q414 173 400 228\" class=\"root\" stroke-width=\"2.4\"/><path d=\"M421 170 q5 8 13 21\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M423 165 q-3 8 -6 23\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M422 166 q3 8 6 19\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M490 118 Q464 164 412 210\" class=\"root\" stroke-width=\"2.4\"/><path d=\"M446 177 q-4 8 -13 12\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M456 166 q-5 8 -14 24\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M457 165 q5 8 6 21\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M190 118 Q187.0 76.0 184 34\" class=\"stem\"/><path d=\"M188 89 q-11 -16 -23 -6 q9 11 23 6z\" class=\"leaf\"/><path d=\"M187 72 q11 -15 21 -5 q-8 11 -21 5z\" class=\"leaf\"/><path d=\"M186 55 q-10 -13 -19 -5 q8 10 19 5z\" class=\"leaf\"/><path d=\"M184 37 q9 -12 17 -4 q-7 9 -17 4z\" class=\"leaf\"/><path d=\"M150 118 Q145.0 87.0 140 56\" class=\"stem\"/><path d=\"M146 96 q-11 -16 -23 -6 q9 11 23 6z\" class=\"leaf\"/><path d=\"M144 84 q11 -15 21 -5 q-8 11 -21 5z\" class=\"leaf\"/><path d=\"M142 72 q-10 -13 -19 -5 q8 10 19 5z\" class=\"leaf\"/><path d=\"M140 58 q9 -12 17 -4 q-7 9 -17 4z\" class=\"leaf\"/><path d=\"M450 118 Q453.0 74.0 456 30\" class=\"stem\"/><path d=\"M452 87 q-11 -16 -23 -6 q9 11 23 6z\" class=\"leaf\"/><path d=\"M453 70 q11 -15 21 -5 q-8 11 -21 5z\" class=\"leaf\"/><path d=\"M454 52 q-10 -13 -19 -5 q8 10 19 5z\" class=\"leaf\"/><path d=\"M456 33 q9 -12 17 -4 q-7 9 -17 4z\" class=\"leaf\"/><path d=\"M490 118 Q496.0 89.0 502 60\" class=\"stem\"/><path d=\"M494 98 q-11 -16 -23 -6 q9 11 23 6z\" class=\"leaf\"/><path d=\"M497 86 q11 -15 21 -5 q-8 11 -21 5z\" class=\"leaf\"/><path d=\"M499 74 q-10 -13 -19 -5 q8 10 19 5z\" class=\"leaf\"/><path d=\"M502 62 q9 -12 17 -4 q-7 9 -17 4z\" class=\"leaf\"/></svg>",
+      "shows": "A clay pot full of water, buried between four plants whose roots reach its wall"
+     },
+     "rests": [
+      {
+       "belief": "clay-pots",
+       "before": 0.68,
+       "then": 0.91
+      }
+     ]
+    },
+    {
+     "title": "It helps most where it is driest",
+     "words": "Days until the soil is dry, a hand's width from the plant, without the pot and with it.",
+     "picture": {
+      "type": "Numbers",
+      "bars": [
+       {
+        "label": "In shade",
+        "was": 5,
+        "now": 12
+       },
+       {
+        "label": "In sun",
+        "was": 3,
+        "now": 9
+       },
+       {
+        "label": "In sun and wind",
+        "was": 2,
+        "now": 7
+       }
+      ],
+      "unit": " days"
+     },
+     "rests": [
+      {
+       "belief": "pots-help-the-dry",
+       "before": 0.5,
+       "then": 0.74
+      }
+     ]
+    }
+   ],
+   "open": []
+  },
+  {
+   "name": "straw-halves-the-water",
+   "short": "Straw",
+   "title": "Straw halves the water, and it was the sun and not the wind",
+   "at": 1798390800000,
+   "asks": "Where does the water of a bare bed go?",
+   "goals": [],
+   "page": null,
+   "findings": [
+    {
+     "title": "Straw halves the water that a bed loses",
+     "words": "Nine beds with straw lost half of what nine bare ones did.",
+     "picture": {
+      "type": "Drawing",
+      "svg": "<svg viewBox=\"0 0 640 320\" role=\"img\"><rect width=\"640\" height=\"320\" class=\"air\"/><rect x=\"30\" y=\"150\" width=\"270\" height=\"150\" class=\"soil\"/><rect x=\"340\" y=\"150\" width=\"270\" height=\"150\" class=\"soil\"/><ellipse cx=\"204\" cy=\"286\" rx=\"4.6\" ry=\"2.6\" class=\"grain\"/><ellipse cx=\"180\" cy=\"252\" rx=\"4.2\" ry=\"2.3\" class=\"grain\"/><ellipse cx=\"166\" cy=\"180\" rx=\"4.5\" ry=\"2.2\" class=\"grain\"/><ellipse cx=\"57\" cy=\"182\" rx=\"4.6\" ry=\"1.9\" class=\"grain\"/><ellipse cx=\"138\" cy=\"250\" rx=\"4.6\" ry=\"2.0\" class=\"grain\"/><ellipse cx=\"137\" cy=\"216\" rx=\"2.1\" ry=\"2.8\" class=\"grain\"/><ellipse cx=\"45\" cy=\"287\" rx=\"2.5\" ry=\"1.7\" class=\"grain\"/><ellipse cx=\"252\" cy=\"269\" rx=\"2.7\" ry=\"2.3\" class=\"grain\"/><ellipse cx=\"159\" cy=\"255\" rx=\"2.6\" ry=\"2.7\" class=\"grain\"/><ellipse cx=\"289\" cy=\"253\" rx=\"4.8\" ry=\"2.9\" class=\"grain\"/><ellipse cx=\"135\" cy=\"272\" rx=\"4.5\" ry=\"2.4\" class=\"grain\"/><ellipse cx=\"67\" cy=\"242\" rx=\"4.7\" ry=\"2.0\" class=\"grain\"/><ellipse cx=\"202\" cy=\"278\" rx=\"3.8\" ry=\"1.6\" class=\"grain\"/><ellipse cx=\"198\" cy=\"194\" rx=\"4.6\" ry=\"2.5\" class=\"grain\"/><ellipse cx=\"117\" cy=\"278\" rx=\"3.9\" ry=\"2.0\" class=\"grain\"/><ellipse cx=\"249\" cy=\"278\" rx=\"4.7\" ry=\"2.8\" class=\"grain\"/><ellipse cx=\"205\" cy=\"252\" rx=\"3.8\" ry=\"2.3\" class=\"grain\"/><ellipse cx=\"287\" cy=\"207\" rx=\"2.2\" ry=\"2.6\" class=\"grain\"/><ellipse cx=\"165\" cy=\"232\" rx=\"3.8\" ry=\"1.9\" class=\"grain\"/><ellipse cx=\"90\" cy=\"169\" rx=\"4.3\" ry=\"2.9\" class=\"grain\"/><ellipse cx=\"214\" cy=\"175\" rx=\"4.9\" ry=\"2.7\" class=\"grain\"/><ellipse cx=\"167\" cy=\"160\" rx=\"4.5\" ry=\"2.4\" class=\"grain\"/><ellipse cx=\"196\" cy=\"162\" rx=\"4.2\" ry=\"1.6\" class=\"grain\"/><ellipse cx=\"160\" cy=\"179\" rx=\"3.1\" ry=\"2.8\" class=\"grain\"/><ellipse cx=\"227\" cy=\"268\" rx=\"2.9\" ry=\"2.1\" class=\"grain\"/><ellipse cx=\"191\" cy=\"164\" rx=\"3.2\" ry=\"3.0\" class=\"grain\"/><ellipse cx=\"229\" cy=\"274\" rx=\"2.9\" ry=\"2.5\" class=\"grain\"/><ellipse cx=\"237\" cy=\"253\" rx=\"3.3\" ry=\"1.8\" class=\"grain\"/><ellipse cx=\"354\" cy=\"277\" rx=\"4.8\" ry=\"1.9\" class=\"grain\"/><ellipse cx=\"539\" cy=\"214\" rx=\"3.9\" ry=\"2.8\" class=\"grain\"/><ellipse cx=\"430\" cy=\"242\" rx=\"2.8\" ry=\"2.3\" class=\"grain\"/><ellipse cx=\"358\" cy=\"195\" rx=\"2.9\" ry=\"2.9\" class=\"grain\"/><ellipse cx=\"383\" cy=\"260\" rx=\"2.3\" ry=\"3.0\" class=\"grain\"/><ellipse cx=\"391\" cy=\"172\" rx=\"2.6\" ry=\"2.9\" class=\"grain\"/><ellipse cx=\"517\" cy=\"278\" rx=\"3.5\" ry=\"1.7\" class=\"grain\"/><ellipse cx=\"435\" cy=\"220\" rx=\"5.0\" ry=\"1.7\" class=\"grain\"/><ellipse cx=\"411\" cy=\"271\" rx=\"2.3\" ry=\"3.0\" class=\"grain\"/><ellipse cx=\"424\" cy=\"235\" rx=\"4.0\" ry=\"2.9\" class=\"grain\"/><ellipse cx=\"369\" cy=\"272\" rx=\"2.5\" ry=\"2.6\" class=\"grain\"/><ellipse cx=\"357\" cy=\"261\" rx=\"2.5\" ry=\"1.8\" class=\"grain\"/><ellipse cx=\"359\" cy=\"203\" rx=\"3.0\" ry=\"3.0\" class=\"grain\"/><ellipse cx=\"502\" cy=\"208\" rx=\"5.0\" ry=\"1.8\" class=\"grain\"/><ellipse cx=\"404\" cy=\"286\" rx=\"4.9\" ry=\"2.5\" class=\"grain\"/><ellipse cx=\"595\" cy=\"168\" rx=\"4.7\" ry=\"2.6\" class=\"grain\"/><ellipse cx=\"517\" cy=\"271\" rx=\"2.3\" ry=\"1.8\" class=\"grain\"/><ellipse cx=\"384\" cy=\"223\" rx=\"3.6\" ry=\"2.3\" class=\"grain\"/><ellipse cx=\"441\" cy=\"258\" rx=\"4.5\" ry=\"2.6\" class=\"grain\"/><ellipse cx=\"359\" cy=\"180\" rx=\"2.7\" ry=\"1.9\" class=\"grain\"/><ellipse cx=\"493\" cy=\"186\" rx=\"3.9\" ry=\"2.0\" class=\"grain\"/><ellipse cx=\"441\" cy=\"253\" rx=\"4.8\" ry=\"1.8\" class=\"grain\"/><ellipse cx=\"437\" cy=\"290\" rx=\"2.6\" ry=\"1.5\" class=\"grain\"/><ellipse cx=\"398\" cy=\"269\" rx=\"4.2\" ry=\"2.9\" class=\"grain\"/><ellipse cx=\"474\" cy=\"165\" rx=\"2.9\" ry=\"2.6\" class=\"grain\"/><ellipse cx=\"448\" cy=\"178\" rx=\"3.1\" ry=\"2.2\" class=\"grain\"/><ellipse cx=\"439\" cy=\"219\" rx=\"2.4\" ry=\"1.5\" class=\"grain\"/><ellipse cx=\"546\" cy=\"257\" rx=\"3.3\" ry=\"1.7\" class=\"grain\"/><rect x=\"30\" y=\"244\" width=\"270\" height=\"56\" class=\"water\"/><rect x=\"340\" y=\"196\" width=\"270\" height=\"104\" class=\"water\"/><path d=\"M60 142 q-9 -12 0 -23 t0 -23 t0 -23\" class=\"steam\"/><path d=\"M95 142 q-9 -15 0 -31 t0 -31 t0 -31\" class=\"steam\"/><path d=\"M215 142 q-9 -15 0 -29 t0 -29 t0 -29\" class=\"steam\"/><path d=\"M250 142 q-9 -16 0 -32 t0 -32 t0 -32\" class=\"steam\"/><path d=\"M280 142 q-9 -11 0 -22 t0 -22 t0 -22\" class=\"steam\"/><path d=\"M590 128 q-9 -6 0 -11 t0 -11 t0 -11\" class=\"steam\"/><path d=\"M411 141 l32 -0\" class=\"straw\"/><path d=\"M579 141 l21 2\" class=\"straw\"/><path d=\"M486 142 l30 -7\" class=\"straw\"/><path d=\"M446 146 l20 -6\" class=\"straw\"/><path d=\"M383 137 l25 -3\" class=\"straw\"/><path d=\"M495 135 l24 2\" class=\"straw\"/><path d=\"M472 148 l33 -3\" class=\"straw\"/><path d=\"M421 141 l27 -2\" class=\"straw\"/><path d=\"M551 135 l26 -5\" class=\"straw\"/><path d=\"M556 142 l34 -5\" class=\"straw\"/><path d=\"M514 142 l19 4\" class=\"straw\"/><path d=\"M554 133 l33 4\" class=\"straw\"/><path d=\"M487 141 l22 -6\" class=\"straw\"/><path d=\"M455 147 l21 -0\" class=\"straw\"/><path d=\"M408 144 l33 5\" class=\"straw\"/><path d=\"M409 139 l18 0\" class=\"straw\"/><path d=\"M549 146 l19 -1\" class=\"straw\"/><path d=\"M358 139 l33 -3\" class=\"straw\"/><path d=\"M547 148 l31 -4\" class=\"straw\"/><path d=\"M565 148 l34 -7\" class=\"straw\"/><path d=\"M339 137 l26 -1\" class=\"straw\"/><path d=\"M361 143 l29 2\" class=\"straw\"/><path d=\"M464 141 l29 -6\" class=\"straw\"/><path d=\"M446 134 l20 4\" class=\"straw\"/><path d=\"M418 138 l22 1\" class=\"straw\"/><path d=\"M367 143 l19 6\" class=\"straw\"/><path d=\"M377 145 l27 -1\" class=\"straw\"/><path d=\"M413 138 l30 0\" class=\"straw\"/><path d=\"M470 136 l28 -5\" class=\"straw\"/><path d=\"M457 143 l27 1\" class=\"straw\"/><path d=\"M479 135 l33 3\" class=\"straw\"/><path d=\"M517 148 l25 -2\" class=\"straw\"/><path d=\"M413 137 l23 -3\" class=\"straw\"/><path d=\"M390 140 l23 -2\" class=\"straw\"/><path d=\"M502 137 l32 4\" class=\"straw\"/><path d=\"M419 146 l21 -6\" class=\"straw\"/><path d=\"M584 133 l18 5\" class=\"straw\"/><path d=\"M339 143 l27 -4\" class=\"straw\"/><path d=\"M399 148 l24 -4\" class=\"straw\"/><path d=\"M447 144 l23 -6\" class=\"straw\"/><path d=\"M533 134 l19 -7\" class=\"straw\"/><path d=\"M583 139 l30 1\" class=\"straw\"/><path d=\"M579 138 l24 3\" class=\"straw\"/><path d=\"M338 138 l30 1\" class=\"straw\"/><path d=\"M459 148 l25 3\" class=\"straw\"/><path d=\"M435 133 l24 -4\" class=\"straw\"/><path d=\"M345 137 l20 -1\" class=\"straw\"/><path d=\"M520 145 l32 -3\" class=\"straw\"/><path d=\"M503 147 l24 6\" class=\"straw\"/><path d=\"M363 148 l32 7\" class=\"straw\"/><path d=\"M543 144 l25 3\" class=\"straw\"/><path d=\"M555 142 l28 6\" class=\"straw\"/><path d=\"M408 138 l19 5\" class=\"straw\"/><path d=\"M493 143 l22 -4\" class=\"straw\"/><path d=\"M456 147 l24 -1\" class=\"straw\"/><path d=\"M441 146 l20 5\" class=\"straw\"/><path d=\"M341 144 l30 -0\" class=\"straw\"/><path d=\"M521 137 l20 -2\" class=\"straw\"/><path d=\"M403 144 l27 2\" class=\"straw\"/><path d=\"M579 145 l31 7\" class=\"straw\"/><path d=\"M567 145 l24 0\" class=\"straw\"/><path d=\"M525 145 l32 3\" class=\"straw\"/><path d=\"M503 136 l28 -4\" class=\"straw\"/><path d=\"M498 135 l18 6\" class=\"straw\"/><path d=\"M553 137 l19 4\" class=\"straw\"/><path d=\"M529 135 l31 5\" class=\"straw\"/><path d=\"M480 137 l19 -6\" class=\"straw\"/><path d=\"M447 144 l28 -4\" class=\"straw\"/><path d=\"M535 133 l28 -5\" class=\"straw\"/><path d=\"M339 135 l31 -4\" class=\"straw\"/><path d=\"M341 140 l24 1\" class=\"straw\"/><path d=\"M481 144 l33 -2\" class=\"straw\"/><path d=\"M495 134 l22 -6\" class=\"straw\"/><path d=\"M551 138 l29 5\" class=\"straw\"/><path d=\"M433 136 l22 -0\" class=\"straw\"/><path d=\"M434 133 l32 2\" class=\"straw\"/><path d=\"M553 146 l30 5\" class=\"straw\"/><path d=\"M512 139 l31 6\" class=\"straw\"/><path d=\"M365 134 l21 -1\" class=\"straw\"/><path d=\"M551 141 l32 -2\" class=\"straw\"/><path d=\"M478 136 l28 -3\" class=\"straw\"/><path d=\"M340 139 l27 5\" class=\"straw\"/><path d=\"M409 148 l31 -5\" class=\"straw\"/><path d=\"M530 148 l33 3\" class=\"straw\"/><path d=\"M434 141 l28 2\" class=\"straw\"/><path d=\"M385 147 l27 -6\" class=\"straw\"/><path d=\"M414 133 l25 -6\" class=\"straw\"/><path d=\"M469 137 l31 4\" class=\"straw\"/><path d=\"M384 146 l27 -3\" class=\"straw\"/><path d=\"M563 132 l24 1\" class=\"straw\"/><path d=\"M378 140 l32 -2\" class=\"straw\"/><path d=\"M513 135 l34 6\" class=\"straw\"/><path d=\"M379 145 l23 -7\" class=\"straw\"/><path d=\"M390 144 l25 0\" class=\"straw\"/><path d=\"M370 135 l24 0\" class=\"straw\"/><path d=\"M155 150 Q147.0 119.0 139 88\" class=\"stem\"/><path d=\"M149 128 q-11 -16 -23 -6 q9 11 23 6z\" class=\"leaf\"/><path d=\"M146 116 q11 -15 21 -5 q-8 11 -21 5z\" class=\"leaf\"/><path d=\"M143 104 q-10 -13 -19 -5 q8 10 19 5z\" class=\"leaf\"/><path d=\"M139 90 q9 -12 17 -4 q-7 9 -17 4z\" class=\"leaf\"/><path d=\"M475 134 Q477.0 88.0 479 42\" class=\"stem\"/><path d=\"M476 102 q-11 -16 -23 -6 q9 11 23 6z\" class=\"leaf\"/><path d=\"M477 83 q11 -15 21 -5 q-8 11 -21 5z\" class=\"leaf\"/><path d=\"M478 65 q-10 -13 -19 -5 q8 10 19 5z\" class=\"leaf\"/><path d=\"M479 45 q9 -12 17 -4 q-7 9 -17 4z\" class=\"leaf\"/><path d=\"M155 150 Q156 195 140 236\" class=\"root\" stroke-width=\"2.4\"/><path d=\"M152 197 q5 8 6 21\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M146 219 q-0 8 -8 13\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M148 212 q3 8 13 23\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M155 150 Q166 192 176 228\" class=\"root\" stroke-width=\"2.4\"/><path d=\"M174 219 q-5 8 -4 19\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M169 204 q1 8 -11 18\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M164 186 q-1 8 -10 16\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M475 150 Q467 184 452 214\" class=\"root\" stroke-width=\"2.4\"/><path d=\"M467 179 q-0 8 5 16\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M465 183 q-1 8 6 12\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M460 197 q-5 8 12 14\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M475 150 Q496 181 498 220\" class=\"root\" stroke-width=\"2.4\"/><path d=\"M494 192 q-3 8 9 21\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M489 178 q-5 8 7 17\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M492 187 q-2 8 -4 19\" class=\"root\" stroke-width=\"1.1\"/></svg>",
+      "shows": "Two beds cut open: the bare one steams and is nearly dry, and the one under straw is half full of water"
+     },
+     "rests": [
+      {
+       "belief": "straw-saves",
+       "before": 0.5,
+       "then": 0.83
+      }
+     ]
+    },
+    {
+     "title": "It was the sun, and not the wind",
+     "words": "We had blamed the wind. The bed in the wind but out of the sun lost less than the one in the sun with no wind.",
+     "picture": {
+      "type": "Nothing"
+     },
+     "rests": [
+      {
+       "belief": "wind-dries",
+       "before": 0.5,
+       "then": 0.28
+      }
+     ]
+    }
+   ],
+   "open": []
+  },
+  {
+   "name": "roots-turn-to-the-water",
+   "short": "Roots",
+   "title": "Roots turn to the water, also when it is not down",
+   "at": 1797606000000,
+   "asks": "Does a root know where the water is?",
+   "goals": [],
+   "page": null,
+   "findings": [
+    {
+     "title": "Roots turn to the water, also when it is not down",
+     "words": "We tilted forty boxes and wetted one side of each. In 31 of them the roots left the way down and grew across to the wet side.",
+     "picture": {
+      "type": "Drawing",
+      "svg": "<svg viewBox=\"0 0 640 320\" role=\"img\"><rect width=\"640\" height=\"320\" class=\"air\"/><g transform=\"rotate(-9 320 190)\"><rect x=\"90\" y=\"96\" width=\"460\" height=\"176\" rx=\"6\" class=\"soil\"/><ellipse cx=\"271\" cy=\"130\" rx=\"3.4\" ry=\"3.0\" class=\"grain\"/><ellipse cx=\"437\" cy=\"219\" rx=\"4.8\" ry=\"2.2\" class=\"grain\"/><ellipse cx=\"259\" cy=\"231\" rx=\"2.3\" ry=\"2.6\" class=\"grain\"/><ellipse cx=\"165\" cy=\"205\" rx=\"3.5\" ry=\"2.7\" class=\"grain\"/><ellipse cx=\"128\" cy=\"212\" rx=\"4.5\" ry=\"1.6\" class=\"grain\"/><ellipse cx=\"401\" cy=\"153\" rx=\"4.2\" ry=\"3.0\" class=\"grain\"/><ellipse cx=\"101\" cy=\"172\" rx=\"3.5\" ry=\"3.0\" class=\"grain\"/><ellipse cx=\"507\" cy=\"114\" rx=\"2.4\" ry=\"2.1\" class=\"grain\"/><ellipse cx=\"454\" cy=\"230\" rx=\"3.7\" ry=\"2.9\" class=\"grain\"/><ellipse cx=\"461\" cy=\"243\" rx=\"3.9\" ry=\"1.9\" class=\"grain\"/><ellipse cx=\"423\" cy=\"219\" rx=\"4.8\" ry=\"1.8\" class=\"grain\"/><ellipse cx=\"110\" cy=\"162\" rx=\"2.8\" ry=\"2.1\" class=\"grain\"/><ellipse cx=\"126\" cy=\"203\" rx=\"3.3\" ry=\"1.9\" class=\"grain\"/><ellipse cx=\"145\" cy=\"197\" rx=\"2.3\" ry=\"2.8\" class=\"grain\"/><ellipse cx=\"222\" cy=\"246\" rx=\"2.4\" ry=\"2.1\" class=\"grain\"/><ellipse cx=\"442\" cy=\"189\" rx=\"3.3\" ry=\"2.8\" class=\"grain\"/><ellipse cx=\"172\" cy=\"239\" rx=\"3.5\" ry=\"1.9\" class=\"grain\"/><ellipse cx=\"254\" cy=\"152\" rx=\"3.9\" ry=\"2.2\" class=\"grain\"/><ellipse cx=\"328\" cy=\"209\" rx=\"4.6\" ry=\"2.5\" class=\"grain\"/><ellipse cx=\"230\" cy=\"211\" rx=\"4.1\" ry=\"2.9\" class=\"grain\"/><ellipse cx=\"270\" cy=\"191\" rx=\"4.3\" ry=\"2.0\" class=\"grain\"/><ellipse cx=\"244\" cy=\"204\" rx=\"3.1\" ry=\"2.8\" class=\"grain\"/><ellipse cx=\"253\" cy=\"143\" rx=\"3.8\" ry=\"2.4\" class=\"grain\"/><ellipse cx=\"536\" cy=\"253\" rx=\"3.3\" ry=\"2.2\" class=\"grain\"/><ellipse cx=\"387\" cy=\"187\" rx=\"3.8\" ry=\"2.1\" class=\"grain\"/><ellipse cx=\"478\" cy=\"246\" rx=\"4.4\" ry=\"2.6\" class=\"grain\"/><ellipse cx=\"491\" cy=\"149\" rx=\"4.8\" ry=\"1.8\" class=\"grain\"/><ellipse cx=\"145\" cy=\"185\" rx=\"2.5\" ry=\"1.9\" class=\"grain\"/><ellipse cx=\"367\" cy=\"133\" rx=\"3.2\" ry=\"2.0\" class=\"grain\"/><ellipse cx=\"515\" cy=\"122\" rx=\"3.5\" ry=\"2.2\" class=\"grain\"/><ellipse cx=\"171\" cy=\"163\" rx=\"3.1\" ry=\"2.0\" class=\"grain\"/><ellipse cx=\"345\" cy=\"195\" rx=\"3.4\" ry=\"2.2\" class=\"grain\"/><ellipse cx=\"368\" cy=\"184\" rx=\"2.4\" ry=\"2.5\" class=\"grain\"/><ellipse cx=\"280\" cy=\"240\" rx=\"2.4\" ry=\"2.3\" class=\"grain\"/><ellipse cx=\"232\" cy=\"206\" rx=\"4.5\" ry=\"2.5\" class=\"grain\"/><ellipse cx=\"352\" cy=\"252\" rx=\"2.7\" ry=\"3.0\" class=\"grain\"/><ellipse cx=\"293\" cy=\"206\" rx=\"2.4\" ry=\"1.5\" class=\"grain\"/><ellipse cx=\"170\" cy=\"193\" rx=\"2.7\" ry=\"2.7\" class=\"grain\"/><ellipse cx=\"168\" cy=\"211\" rx=\"4.7\" ry=\"2.5\" class=\"grain\"/><ellipse cx=\"506\" cy=\"235\" rx=\"4.6\" ry=\"1.6\" class=\"grain\"/><ellipse cx=\"325\" cy=\"155\" rx=\"3.3\" ry=\"2.6\" class=\"grain\"/><ellipse cx=\"422\" cy=\"141\" rx=\"2.5\" ry=\"1.6\" class=\"grain\"/><ellipse cx=\"425\" cy=\"235\" rx=\"2.3\" ry=\"1.7\" class=\"grain\"/><ellipse cx=\"161\" cy=\"261\" rx=\"2.2\" ry=\"2.4\" class=\"grain\"/><ellipse cx=\"486\" cy=\"136\" rx=\"4.0\" ry=\"2.0\" class=\"grain\"/><path d=\"M400 96 h144 q6 0 6 6 v164 q0 6 -6 6 h-210 q50 -80 66 -176z\" class=\"water\"/><path d=\"M190 96 Q285 164 372 226\" class=\"root\" stroke-width=\"2.6\"/><path d=\"M271 153 q5 8 0 24\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M315 185 q6 8 5 13\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M256 143 q6 8 5 21\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M339 202 q-2 8 7 20\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M190 96 Q248 175 330 246\" class=\"root\" stroke-width=\"2.6\"/><path d=\"M308 226 q1 8 9 13\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M265 184 q0 8 2 22\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M271 191 q1 8 1 20\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M278 198 q-1 8 -7 22\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M270 96 Q341 157 420 206\" class=\"root\" stroke-width=\"2.6\"/><path d=\"M343 154 q6 8 -9 17\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M351 160 q5 8 7 15\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M341 152 q3 8 -2 14\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M330 144 q3 8 5 22\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M270 96 Q317 176 388 250\" class=\"root\" stroke-width=\"2.6\"/><path d=\"M315 163 q1 8 -9 15\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M342 199 q-4 8 9 14\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M323 174 q3 8 -8 16\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M358 217 q1 8 10 22\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M340 96 Q414 152 462 214\" class=\"root\" stroke-width=\"2.6\"/><path d=\"M415 161 q-1 8 -7 22\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M416 162 q5 8 -14 17\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M430 177 q3 8 -1 23\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M409 155 q-2 8 -10 14\" class=\"root\" stroke-width=\"1.1\"/><path d=\"M190 96 Q195.0 66.0 200 36\" class=\"stem\"/><path d=\"M194 75 q-11 -16 -23 -6 q9 11 23 6z\" class=\"leaf\"/><path d=\"M196 63 q11 -15 21 -5 q-8 11 -21 5z\" class=\"leaf\"/><path d=\"M198 51 q-10 -13 -19 -5 q8 10 19 5z\" class=\"leaf\"/><path d=\"M200 38 q9 -12 17 -4 q-7 9 -17 4z\" class=\"leaf\"/><path d=\"M270 96 Q275.0 61.0 280 26\" class=\"stem\"/><path d=\"M274 72 q-11 -16 -23 -6 q9 11 23 6z\" class=\"leaf\"/><path d=\"M276 58 q11 -15 21 -5 q-8 11 -21 5z\" class=\"leaf\"/><path d=\"M278 44 q-10 -13 -19 -5 q8 10 19 5z\" class=\"leaf\"/><path d=\"M280 28 q9 -12 17 -4 q-7 9 -17 4z\" class=\"leaf\"/><path d=\"M340 96 Q345.0 58.0 350 20\" class=\"stem\"/><path d=\"M344 69 q-11 -16 -23 -6 q9 11 23 6z\" class=\"leaf\"/><path d=\"M346 54 q11 -15 21 -5 q-8 11 -21 5z\" class=\"leaf\"/><path d=\"M348 39 q-10 -13 -19 -5 q8 10 19 5z\" class=\"leaf\"/><path d=\"M350 22 q9 -12 17 -4 q-7 9 -17 4z\" class=\"leaf\"/></g><path d=\"M60 60 v64 m-8 -12 l8 12 l8 -12\" class=\"arrow\"/></svg>",
+      "shows": "A tilted box with three plants, whose roots all bend towards the wet side"
+     },
+     "rests": [
+      {
+       "belief": "roots-follow-water",
+       "before": 0.4,
+       "then": 0.77
+      }
+     ]
+    }
+   ],
+   "open": []
+  }
+ ],
+ "questions": [],
+ "beliefs": [
+  {
+   "name": "clay-pots",
+   "short": "A clay pot gives water as fast as the roots take it",
+   "says": "An unglazed pot, buried and full, loses water only as fast as the soil around it dries.",
+   "now": 0.91,
+   "word": "very likely",
+   "why": "A wet wall passes water until the soil on the other side is as wet.",
+   "rival": "The pot leaks at one speed, whatever the soil is like.",
+   "course": [
+    {
+     "at": 1796220000000,
+     "to": 0.5
+    },
+    {
+     "at": 1797264000000,
+     "to": 0.68
+    },
+    {
+     "at": 1798754400000,
+     "to": 0.91
+    }
+   ],
+   "evidence": [
+    {
+     "said": "Beds that were twice as dry emptied their pot twice as fast",
+     "outcome": "It held",
+     "at": 1798754400000,
+     "was": 0.68,
+     "now": 0.91,
+     "micropaper": "clay-pots-keep-a-bed-wet"
+    },
+    {
+     "said": "A pot in wet sand was still full after a week",
+     "outcome": "It held",
+     "at": 1797264000000,
+     "was": 0.5,
+     "now": 0.68,
+     "micropaper": null
+    }
+   ],
+   "tests": [],
+   "goal": null
+  },
+  {
+   "name": "wind-dries",
+   "short": "Wind dries a bed more than sun does",
+   "says": "On an open bed, a day of wind takes more water than a day of sun.",
+   "now": 0.28,
+   "word": "unlikely",
+   "why": "It was our guess, from washing on a line.",
+   "rival": "Sun does most of it, and wind only helps.",
+   "course": [
+    {
+     "at": 1796850000000,
+     "to": 0.5
+    },
+    {
+     "at": 1798390800000,
+     "to": 0.28
+    }
+   ],
+   "evidence": [
+    {
+     "said": "The shaded, windy bed lost less than the sunny, still one",
+     "outcome": "It failed",
+     "at": 1798390800000,
+     "was": 0.5,
+     "now": 0.28,
+     "micropaper": "straw-halves-the-water"
+    }
+   ],
+   "tests": [],
+   "goal": null
+  },
+  {
+   "name": "pots-help-the-dry",
+   "short": "A pot helps most where it is driest",
+   "says": "The drier a bed is without a pot, the more times longer it stays wet with one",
+   "now": 0.74,
+   "word": "likely",
+   "why": "A dry soil pulls harder on a wet wall.",
+   "rival": "A pot adds the same few days to any bed",
+   "course": [
+    {
+     "at": 1796850000000,
+     "to": 0.5
+    },
+    {
+     "at": 1798754400000,
+     "to": 0.74
+    }
+   ],
+   "evidence": [
+    {
+     "said": "The bed in sun and wind stayed wet 3.5 times as long, and the one in shade 2.4 times",
+     "outcome": "It held",
+     "at": 1798754400000,
+     "was": 0.5,
+     "now": 0.74,
+     "micropaper": "clay-pots-keep-a-bed-wet"
+    }
+   ],
+   "tests": [],
+   "goal": null
+  },
+  {
+   "name": "straw-saves",
+   "short": "Straw saves half of the water",
+   "says": "A hand's depth of straw halves what a bed loses, in any weather we have had.",
+   "now": 0.83,
+   "word": "likely",
+   "why": "Straw keeps the air over the soil still and damp.",
+   "rival": "Straw only delays the loss by some days.",
+   "course": [
+    {
+     "at": 1796850000000,
+     "to": 0.5
+    },
+    {
+     "at": 1798390800000,
+     "to": 0.83
+    }
+   ],
+   "evidence": [
+    {
+     "said": "Nine beds with straw lost 48% of what nine without it did",
+     "outcome": "It held",
+     "at": 1798390800000,
+     "was": 0.5,
+     "now": 0.83,
+     "micropaper": "straw-halves-the-water"
+    }
+   ],
+   "tests": [],
+   "goal": null
+  },
+  {
+   "name": "roots-follow-water",
+   "short": "Roots follow water before they follow gravity",
+   "says": "A root that can sense both grows towards the wet side, also where that is not down.",
+   "now": 0.77,
+   "word": "likely",
+   "why": "Seedlings in a turned jar had done it once.",
+   "rival": "Roots grow down, and those that meet water live longer.",
+   "course": [
+    {
+     "at": 1796850000000,
+     "to": 0.4
+    },
+    {
+     "at": 1797606000000,
+     "to": 0.77
+    }
+   ],
+   "evidence": [
+    {
+     "said": "In 31 of 40 tilted boxes the roots turned to the wet side",
+     "outcome": "It held",
+     "at": 1797606000000,
+     "was": 0.4,
+     "now": 0.77,
+     "micropaper": "roots-turn-to-the-water"
+    }
+   ],
+   "tests": [],
+   "goal": null
+  }
+ ],
+ "goals": [],
+ "experiments": []
+}
